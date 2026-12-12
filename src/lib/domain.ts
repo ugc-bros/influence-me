@@ -205,8 +205,11 @@ export type BrandPlan = (typeof BRAND_PLANS)[number];
 
 export function planPrice(plan: BrandPlan, currency: PlanCurrency, months: PlanMonths) {
   const prices = plan.prices[currency];
-  const total = prices[months];
-  const monthlyBillingTotal = prices[1] * months;
+  return quoteForPeriod(prices[1], prices[months], months);
+}
+
+export function quoteForPeriod(monthlyRate: number, total: number, months: PlanMonths) {
+  const monthlyBillingTotal = monthlyRate * months;
   return {
     total,
     monthlyBillingTotal,

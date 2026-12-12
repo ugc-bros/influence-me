@@ -97,7 +97,7 @@ export function LandingHeader({ signedIn }: { signedIn: boolean }) {
                 onClick={(event) => toggle(event.currentTarget, label)}>
                 {label} <ChevronDown aria-hidden="true" size={15} strokeWidth={2.4} />
               </button>
-              <div id={label} className={styles.dropdown} hidden={opened !== label}>
+              <div id={label} className={styles.dropdown} hidden={opened !== label} inert={opened !== label}>
                 {links.map(item)}
               </div>
             </div>
@@ -116,7 +116,7 @@ export function LandingHeader({ signedIn }: { signedIn: boolean }) {
             {opened === "mobile" ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
           </button>
         </div>
-        <nav className={styles.mobile} id="landing-menu" aria-label="Mobile navigation" hidden={opened !== "mobile"}>
+        <nav className={styles.mobile} id="landing-menu" aria-label="Mobile navigation" hidden={opened !== "mobile"} inert={opened !== "mobile"}>
           <Link href="/login" onClick={close}>{account}</Link>
           {navigation.flatMap(({ href, label, links }) => links ? links.map(item) : [item({ href, label })])}
         </nav>

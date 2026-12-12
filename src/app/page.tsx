@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { cookies, headers } from "next/headers";
+import { displayCurrency } from "@/lib/markets";
 import { BrandPricing } from "@/components/landing/BrandPricing";
 import { Workflow } from "@/components/landing/Workflow";
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
@@ -46,7 +48,13 @@ function Questions() {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [requestHeaders, preferences] = await Promise.all([headers(), cookies()]);
+  const currency = displayCurrency(
+    preferences.get("onset-currency")?.value,
+    requestHeaders.get("cloudfront-viewer-country") || requestHeaders.get("x-vercel-ip-country") || requestHeaders.get("cf-ipcountry"),
+    requestHeaders.get("accept-language"),
+  );
   return (
     <div className={styles.home}>
       <section aria-labelledby="hero-title" className={styles.hero}>
@@ -73,7 +81,7 @@ export default function HomePage() {
         <Workflow />
         <section id="pricing" className={styles.pricing} aria-labelledby="pricing-title">
           <h2 id="pricing-title">Plans for brands.</h2>
-          <BrandPricing />
+          <BrandPricing initialCurrency={currency} />
         </section>
         <Questions />
         <section className={styles.closer} aria-labelledby="closer-title">

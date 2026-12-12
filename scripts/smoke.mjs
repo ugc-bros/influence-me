@@ -50,8 +50,7 @@ try {
   assert.match(home, /Videos published/);
   assert.match(home, /Campaign steps/);
   assert.match(home, /Billing period/);
-  assert.match(home, /2 months free/);
-  assert.match(home, /Up to \$75 off/);
+  assert.doesNotMatch(home, /months free|month avg\.|Regular price|Up to \$75 off|2 mo free/);
   assert.match(home, /Plan currency/);
   assert.match(home, /No charges in this demo/);
   assert.doesNotMatch(home, /<select\b/);
@@ -61,6 +60,14 @@ try {
     assert.ok(home.includes("Estimate costs for " + plan) && pricing.includes("$" + price + " USD / month"));
   }
   assert.doesNotMatch(home, /Meet the creators|creator-stills/);
+  for (const [country, expected] of [["MX", "MXN"], ["BR", "BRL"], ["FR", "EUR"], ["US", "USD"]]) {
+    const page = await check("/", 200, null, { headers: { "CloudFront-Viewer-Country": country } });
+    assert.match(page, new RegExp('id="plan-currency"[^>]*><span>' + expected + '</span>'));
+  }
+  const preferred = await check("/", 200, null, {
+    headers: { "CloudFront-Viewer-Country": "MX", cookie: "onset-currency=GBP" },
+  });
+  assert.match(preferred, /id="plan-currency"[^>]*><span>GBP<\/span>/);
   const logo = await check("/onset.svg", 200, /<title>Onset<\/title>/);
   assert.match(logo, /#2948E8/);
   const font = await fetch(origin + "/fonts/geist-latin.woff2");

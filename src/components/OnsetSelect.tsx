@@ -106,7 +106,7 @@ export function OnsetSelect<T extends string>({
         <span>{options[selected].label}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
-      <ul ref={list} id={listId} role="listbox" aria-label={label} hidden={!open}
+      <ul ref={list} id={listId} role="listbox" aria-label={label} hidden={!open} inert={!open}
         data-above={above} onMouseDown={(event) => event.preventDefault()}>
         {options.map((option, index) => (
           <li key={option.value} role="option" id={listId + "-" + index}

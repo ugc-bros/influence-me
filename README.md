@@ -2,7 +2,7 @@
 
 Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
-**Influence.me** connects mobile apps and consumer brands with performance-tiered UGC & Canvas creators. Brands paste a product URL to generate creator-ready briefs with **Amazon Bedrock**, browse auto-updating creator portfolios (`/creator/@handle`), and automatically audit delivered vertical videos uploaded to **Amazon S3** against every brief requirement before releasing protected weekly payouts.
+**Influence.me** connects mobile apps and consumer brands with UGC and Canvas creators. The demo lets a brand draft a brief, compare creator portfolios, and review a sample submission. The review currently uses transcripts and form inputs. Direct audio and video analysis and real payouts remain future work.
 
 ---
 
@@ -14,7 +14,7 @@ In LatAm and global UGC marketplaces, two structural failures kill trust:
 
 **Influence.me** solves both in one unified AWS Amplify Gen 3 full-stack application:
 - **URL → AI Campaign Brief (`/brand`):** Extracts product context and generates a structured brief, 3 scroll-stopping hooks, shot list, and mandatory compliance rubric using **Amazon Bedrock**.
-- **AI Video Deliverable Reviewer (`/deliverables`):** Uploads clips straight to **Amazon S3** via presigned URLs (bypassing the 6 MB compute body limit) and audits every objective requirement via **Amazon Bedrock** before the 48-hour brand objection window and Day-9 payout release.
+- **Deliverable reviewer (`/deliverables`)** compares the transcript and submitted metadata with the brief. S3 uploads and Bedrock text analysis are optional. The local simulator is labeled in the UI.
 - **Live Creator Portfolios (`/creators` & `/creator/[handle]`):** Replaces static Canva PDFs with live, sector-filterable portfolios backed by **AWS Amplify Gen 3 PostgreSQL 17 + Row-Level Security (RLS)** and transparent Bronze / Silver / Gold pricing where leveling up drops creator fees from `7% → 5% → 0%`.
 
 ---
@@ -42,23 +42,46 @@ aws amplifygen3 local migration create --description "create ugc marketplace sch
 ## Local Development
 
 ### Prerequisites
-- **Node.js 22.12+** and **npm 10+**
-- **AWS CLI v2.43+** (with `aws amplifygen3` and `aws agent-toolkit`)
-- **Docker** (only required for the local Amplify Gen 3 Postgres/Auth stack; Demo Mode works without Docker)
+- **Node.js 22.12+** and **pnpm 10.12.3**
+- The optional local database needs Docker and AWS CLI v2.43+ with `aws amplifygen3`.
 
 ### Quick Start (Demo Mode — zero setup)
 ```bash
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
-Open `http://localhost:3000`. Click **Try Demo as Brand** or **Test AI Video Reviewer** to test every flow immediately.
+Open [localhost:3000](http://localhost:3000) and choose **Browse Portfolios**. With both Amplify backend variables unset, the home page, catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
+
+### Verify the catalog
+
+Run these checks from the project root. The tests exercise the Amplify SDK with a simulated HTTP transport. They do not require credentials or contact AWS.
+
+```bash
+pnpm test
+pnpm lint
+pnpm exec tsc --noEmit
+pnpm build
+```
+
+- Select **Fintech** at `/creators`, open Mariana’s portfolio and reload `/creator/mariana-fit`. Rates, niches and samples should match the listing.
+- Visit `/creator/unknown-creator`. Expect HTTP 404 and **Profile unavailable**.
+- Set both `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` to use the public catalog. A missing configuration value or a failed query offers a retry. An empty live catalog stays empty.
+- After editing the sample JSON, run `pnpm seed:generate` and commit both the JSON and `seed.sql`. The seed skips existing handles, preserving edits in a populated database.
 
 ### Full Local AWS Amplify Gen 3 Stack (PostgreSQL 17 + Better Auth + RLS)
 ```bash
-npm ci
+pnpm install --frozen-lockfile
 aws amplifygen3 local run
 # In a second terminal, load sample creators into local PostgreSQL:
 aws amplifygen3 local backend seed
+```
+
+### Check the Amplify build locally
+
+Use the same adapter command as `amplify.jsonc`. It packages the app into `.amplify/` without deploying it.
+
+```bash
+pnpm dlx @aws-amplifygen3/adapter-nextjs@1.1.0
 ```
 
 ---

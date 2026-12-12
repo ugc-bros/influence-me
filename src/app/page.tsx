@@ -1,3 +1,6 @@
+import { connection } from "next/server";
+import { readCreators } from "@/lib/creator-catalog";
+import { CatalogRetry } from "@/components/CatalogRetry";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -10,14 +13,14 @@ import {
 } from "lucide-react";
 import {
   BRAND_PLANS,
-  DEMO_CREATORS,
   TIER_SPECS,
   WEEKLY_CYCLE,
 } from "@/lib/domain";
 import { PayoutChip, TierBadge } from "@/components/UiBadges";
 
-export default function HomePage() {
-  const featuredCreators = DEMO_CREATORS.slice(0, 2);
+export default async function HomePage() {
+  await connection();
+  const catalog = await readCreators({ limit: 2 });
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-10 sm:pt-14 pb-8 space-y-20">
@@ -58,7 +61,7 @@ export default function HomePage() {
               Test AI Video Reviewer
             </Link>
             <Link href="/creators" className="btn btn-secondary">
-              Browse Live Portfolios
+              Browse Portfolios
             </Link>
           </div>
 
@@ -87,52 +90,61 @@ export default function HomePage() {
 
         {/* Right visual stack: Creator cards + Weekly Protected Cycle */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
-            {featuredCreators.map((creator) => (
-              <Link
-                key={creator.handle}
-                href={`/creator/${creator.handle}`}
-                className="card p-4 hover:border-action transition-colors block shadow-[var(--shadow-float)]"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-display font-bold text-base text-ink">
-                        {creator.displayName}
-                      </span>
-                      <TierBadge tier={creator.tier} />
+          {catalog.source === "demo" && (
+            <p className="text-xs font-semibold text-ink-muted">Demo profiles</p>
+          )}
+          {catalog.source === "error" ? (
+            <CatalogRetry />
+          ) : catalog.creators.length === 0 ? (
+            <p className="card p-5 text-sm text-ink-muted">No public profiles yet.</p>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
+              {catalog.creators.map((creator) => (
+                <Link
+                  key={creator.handle}
+                  href={`/creator/${creator.handle}`}
+                  className="card p-4 hover:border-action transition-colors block shadow-[var(--shadow-float)]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display font-bold text-base text-ink">
+                          {creator.displayName}
+                        </span>
+                        <TierBadge tier={creator.tier} />
+                      </div>
+                      <p className="text-xs text-ink-muted mt-0.5">
+                        {creator.location} · {creator.languages.join("/")}
+                      </p>
                     </div>
-                    <p className="text-xs text-ink-muted mt-0.5">
-                      {creator.location} · {creator.languages.join("/")}
-                    </p>
+                    <span className="text-xs font-semibold text-action bg-action-tint px-2 py-1 rounded-sm">
+                      from ${creator.ugcRateUsd}
+                    </span>
                   </div>
-                  <span className="text-xs font-semibold text-action bg-action-tint px-2 py-1 rounded-sm">
-                    from ${creator.ugcRateUsd}
-                  </span>
-                </div>
 
-                <div className="grid grid-cols-3 gap-2 mt-3">
-                  {creator.featuredClips.map((clip) => (
-                    <div
-                      key={`${creator.handle}-${clip.brand}`}
-                      className={`h-20 rounded-md bg-gradient-to-br ${clip.tone} p-2 flex flex-col justify-between text-[11px] font-medium text-ink`}
-                    >
-                      <span className="truncate font-semibold">{clip.brand}</span>
-                      <span className="bg-white/80 rounded-sm px-1.5 py-0.5 w-fit text-[10px]">
-                        {clip.views} views
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                  <div className="grid grid-cols-3 gap-2 mt-3">
+                    {creator.featuredClips.slice(0, 3).map((clip) => (
+                      <div
+                        key={`${creator.handle}-${clip.brand}-${clip.product}`}
+                        className={`h-20 rounded-md bg-gradient-to-br ${clip.tone} p-2 flex flex-col justify-between text-[11px] font-medium text-ink`}
+                      >
+                        <span className="truncate font-semibold">{clip.brand}</span>
+                        <span className="bg-white/80 rounded-sm px-1.5 py-0.5 w-fit text-[10px]">
+                          {clip.views} views
+                        </span>
+                      </div>
+                    ))}
+                  </div>
 
-                <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between text-xs text-ink-muted">
-                  <span>{creator.completedJobs} verified jobs</span>
-                  <span>★ {creator.rating.toFixed(1)}</span>
-                  <span>{creator.onTimePct}% on-time</span>
-                </div>
-              </Link>
-            ))}
-          </div>
+                  <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between text-xs text-ink-muted">
+                    <span>{creator.completedJobs} verified jobs</span>
+                    <span>★ {creator.rating.toFixed(1)}</span>
+                    <span>{creator.onTimePct}% on-time</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
 
           {/* Protected Weekly Cycle Card */}
           <div className="card p-4 bg-ink text-white border-ink">

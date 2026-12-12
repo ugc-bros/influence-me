@@ -10,6 +10,7 @@ const product = [
   { href: "/brand", label: "Brand Studio" },
   { href: "/creators", label: "Creator portfolios" },
   { href: "/deliverables", label: "AI Reviewer" },
+  { href: "#campaign", label: "Campaign overview" },
   { href: "/demo/brand", label: "Review a sample campaign" },
 ];
 

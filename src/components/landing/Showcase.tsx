@@ -1,11 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { CatalogRetry } from "@/components/CatalogRetry";
-import type { CatalogResult } from "@/lib/creator-catalog";
+import { ArrowRight, Camera, Check, Clapperboard, Music2 } from "lucide-react";
+import { Motion } from "./Motion";
 import styles from "./Showcase.module.css";
 
-// Both the illustrations and the portraits belong only to the local demo.
 const marks = [
   { name: "Parlate", path: "M3 13h5v13H3zM11 6h5v25h-5zM19 2h5v33h-5zM27 9h5v19h-5z" },
   { name: "Kora Fit", path: "M1 29 15 6h9L10 29zm13 0L28 6h7L22 29zm10 0 5-8 6 8z" },
@@ -14,66 +11,101 @@ const marks = [
   { name: "CloudFlow", path: "M1 17C2 7 15 3 23 8c5 0 9 2 12 9H1zm2 3h31l-4 4H7zm6 7h19l-5 4h-9z" },
 ];
 
-const portraits = new Map([
-  ["daniela-ugc", "0%"], ["mariana-fit", "-100%"],
-  ["sofia-apps", "-200%"], ["valentina-tech", "-300%"],
-]);
+// Illustrative activity for the public Orbit Notes example. Never customer analytics.
+const viewsInThousands = [12, 19, 29, 37, 48, 55, 61, 72, 83, 94, 98, 108, 117, 124, 133,
+  141, 152, 155, 163, 172, 181, 188, 201, 208, 213, 225, 231, 235, 242, 248.6];
+const views = viewsInThousands[viewsInThousands.length - 1];
+const payments = [
+  { name: "Daniela R.", amount: 360 },
+  { name: "Mariana G.", amount: 420 },
+  { name: "Sofía M.", amount: 240 },
+  { name: "Valentina C.", amount: 420 },
+];
+const channels = [
+  { name: "TikTok", icon: Music2, count: 12 },
+  { name: "Instagram Reels", icon: Camera, count: 8 },
+  { name: "YouTube Shorts", icon: Clapperboard, count: 4 },
+];
+const totalVideos = channels.reduce((sum, row) => sum + row.count, 0);
+const totalPaid = payments.reduce((sum, row) => sum + row.amount, 0);
 
 export function SampleMarks() {
   return (
     <div className={styles.samples}>
-      <p>Brands in our sample portfolios</p>
-      <ul className={styles.marks}>
-        {marks.map(({ name, path }) => (
-          <li key={name}>
-            <svg width="36" height="36" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d={path} /></svg>
-            {name}
-          </li>
-        ))}
-      </ul>
+      <p>Sample campaign brands</p>
+      <Motion label="brand">
+        <div className={styles.mask}>
+          <div className={styles.track}>
+            {[0, 1].map((copy) => (
+              <ul className={styles.marks} key={copy} aria-hidden={copy === 1}>
+                {marks.map(({ name, path }) => (
+                  <li key={name}>
+                    <svg viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d={path} /></svg>
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+      </Motion>
     </div>
   );
 }
 
-export function Showcase({ catalog }: { catalog: CatalogResult }) {
+export function CampaignSnapshot() {
   return (
-    <section className={styles.showcase} aria-labelledby="creators-title" id="featured">
-      <div className={styles.head}>
-        <div>
-          <h2 id="creators-title">Meet the creators.</h2>
-          <p>{catalog.source === "demo"
-            ? "Demo profiles with fictional creators and sample rates in USD."
-            : "Browse portfolios, compare rates and find a style that fits your product."}</p>
+    <section id="campaign" aria-labelledby="campaign-title" className={styles.snapshot}>
+      <h2 id="campaign-title">A month of creator content.</h2>
+      <p>Explore a sample campaign for Orbit Notes across three channels.</p>
+      <Motion label="campaign">
+        <div className={styles.cards}>
+          <article>
+            <h3><strong>{views}K</strong>Video views in 30 days</h3>
+            <div className={styles.graph} aria-hidden="true">
+              {viewsInThousands.map((value, i) => (
+                <span key={value} style={{ height: `${value / views * 100}%`, animationDelay: `${i * 42}ms` }} />
+              ))}
+            </div>
+          </article>
+          <article>
+            <h3><strong>${totalPaid.toLocaleString("en-US")}</strong>Paid to creators</h3>
+            <div className={styles.ledger}>
+              <div className={styles.reel}>
+                {[0, 1].map((copy) => (
+                  <ul key={copy} aria-hidden={copy === 1}>
+                    {payments.map(({ name, amount }) => (
+                      <li className={styles.row} key={name}>
+                        <div>{name}<small>Received <b>${amount}</b></small></div>
+                        <span className={styles.paid}><Check strokeWidth={3} size={14} aria-hidden="true" /> Paid</span>
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+              </div>
+            </div>
+          </article>
+          <article>
+            <h3><strong>{totalVideos}</strong>Videos published</h3>
+            <ul className={styles.channels}>
+              {channels.map(({ name, icon: Icon, count }, index) => (
+                <li key={name} className={styles.row}>
+                  <span className={styles.channelIcon}><Icon size={17} aria-hidden="true" /></span>
+                  <div>
+                    {name}
+                    <div className={styles.bar} aria-hidden="true">
+                      <span style={{ width: `${100 * count / totalVideos}%`, animationDelay: `${index * 300}ms` }} />
+                    </div>
+                  </div>
+                  <span className={styles.count}><Check size={14} strokeWidth={3} aria-hidden="true" />{count}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
         </div>
-        <Link className={styles.browse} href="/creators">Browse portfolios <ArrowRight size={19} aria-hidden="true" /></Link>
-      </div>
-      {catalog.source === "error" ? <CatalogRetry /> : catalog.creators.length === 0 ? (
-        <p className={styles.empty}>No public profiles yet.</p>
-      ) : (
-        <div className={styles.grid}>
-          {catalog.creators.map((creator) => {
-            const portrait = catalog.source === "demo" ? portraits.get(creator.handle) : undefined;
-            return (
-              <Link href={`/creator/${creator.handle}`} key={creator.handle} className={styles.card}>
-                {portrait ? (
-                  <span className={styles.frame}>
-                    <Image src="/demo/creator-stills.webp" alt="" width={1536} height={1024}
-                      unoptimized style={{ left: portrait }} />
-                  </span>
-                ) : (
-                  <span className={styles.monogram} aria-hidden="true">{creator.displayName.slice(0, 1)}</span>
-                )}
-                <span className={styles.details}>
-                  <strong>{creator.displayName}</strong>
-                  <span>{creator.niches.slice(0, 2).join(" · ")}</span>
-                  <span>From ${creator.ugcRateUsd} / video</span>
-                </span>
-                <span className={styles.arrow}><ArrowUpRight size={20} aria-hidden="true" /></span>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+        <p className={styles.caption}>Illustrative data · No real payouts</p>
+      </Motion>
+      <Link className={styles.cta} href="/demo/brand">Explore the demo <ArrowRight aria-hidden="true" size={20} /></Link>
     </section>
   );
 }

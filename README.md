@@ -60,9 +60,11 @@ The public product name is **Onset**. The repository, package name, local browse
 pnpm install --frozen-lockfile
 pnpm dev
 ```
-Open [localhost:3000](http://localhost:3000) and choose **Browse creators**. On mobile, use **Creator portfolios** in the menu. With both Amplify backend variables unset, the home page, catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
+Open [localhost:3000](http://localhost:3000) and choose **Browse creators**. On mobile, use **Creator portfolios** in the menu. With both Amplify backend variables unset, the catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
 
-The home page uses Onset’s shared color and type tokens in `src/app/globals.css`. Marketing styles live in `src/app/home.module.css` and `src/components/landing/`. The four AI-generated portraits in `public/demo/creator-stills.webp` and the illustrated sample brands appear only in demo mode. Live profiles use initials until creators supply their own images. Prices and payment dates illustrate the proposed model.
+The landing page uses a two-part O mark and self-hosted [Geist Sans](https://vercel.com/font) from Fontsource 5.3.1 ([font license](public/fonts/geist-OFL.txt)). Its styles live in `src/app/home.module.css` and `src/components/landing/`. Workspace typography is unchanged.
+
+The public page uses a fictional 30-day Orbit Notes campaign. Views, video counts and payouts are illustrative. The page reads no customer analytics or payment history. Visitors can pause the sample brand strip and campaign animations separately. With reduced motion enabled, all examples are static. Use **Brief**, **Creators** and **Review** under **How it works** to try each step. The catalog still has the full portfolios.
 
 ### My campaigns
 

@@ -25,7 +25,7 @@ export function SiteHeader() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 group">
           <Image src="/onset.svg" alt="" width={32} height={32} />
-          <span className="font-display font-extrabold text-xl tracking-tight text-ink">Onset</span>
+          <span className="[font-family:var(--font-landing)] font-bold text-xl tracking-tight text-ink">Onset</span>
           <span className="hidden lg:inline-flex items-center rounded-sm bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">
             Amplify Gen 3
           </span>

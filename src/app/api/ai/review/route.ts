@@ -1,7 +1,4 @@
-import { generateText } from "ai";
 import { NextResponse } from "next/server";
-import { getBedrockModel, getBedrockModelId } from "@/lib/aws-bedrock";
-import type { DeliverableReviewResult } from "@/lib/domain";
 import { evaluateDeterministic, type ReviewInput } from "@/lib/review-simulator";
 
 export async function POST(request: Request) {
@@ -32,67 +29,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const model = getBedrockModel();
-    if (!model) {
-      return NextResponse.json(evaluateDeterministic(input));
-    }
-
-    const { text } = await generateText({
-      model,
-      maxOutputTokens: 1000,
-      temperature: 0.2,
-      instructions:
-        "You are an objective UGC Deliverable Compliance Reviewer for Onset. Audit a creator video submission strictly against the campaign brief so brands never reject unfairly and creators get paid on time. Return ONLY valid JSON (no markdown code fences).",
-      prompt: `Audit this UGC video deliverable against the brief:
-- Brand: ${input.brandName}
-- Required Mentions: ${input.requiredMentions.join(", ")}
-- Required Disclosure: ${input.requiredDisclosure}
-- Expected CTA: ${input.cta}
-- Target Duration: ${input.targetDurationSec}s
-- Submitted Duration: ${input.durationSec}s
-- Creator reports disclosure overlay: ${input.hasDisclosureOverlay}
-- Creator reports face on camera: ${input.hasFaceOnCamera}
-- Creator reports clear audio: ${input.audioClear}
-- Spoken Transcript: """${input.transcript}"""
-
-Return ONLY JSON:
-{
-  "verdict": "ai_approved" | "changes_requested",
-  "score": number (0-100),
-  "summary": string,
-  "checks": [
-    {"id": "brand_mention", "label": string, "passed": boolean, "evidence": string},
-    {"id": "disclosure", "label": string, "passed": boolean, "evidence": string},
-    {"id": "cta", "label": string, "passed": boolean, "evidence": string},
-    {"id": "duration", "label": string, "passed": boolean, "evidence": string},
-    {"id": "authenticity", "label": string, "passed": boolean, "evidence": string}
-  ],
-  "transcript": string,
-  "recommendedAction": string
-}`,
-    });
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      return NextResponse.json(evaluateDeterministic(input));
-    }
-
-    const parsed = JSON.parse(jsonMatch[0]) as Omit<
-      DeliverableReviewResult,
-      "source" | "modelId"
-    >;
-    const result: DeliverableReviewResult = {
-      ...parsed,
-      transcript: input.transcript,
-      source: "amazon-bedrock",
-      modelId: getBedrockModelId(),
-    };
-    return NextResponse.json(result);
-  } catch (error) {
-    console.error("[/api/ai/review] error:", error);
-    return NextResponse.json(
-      { error: "Unable to complete AI review right now." },
-      { status: 500 },
-    );
+    // The public demo has no model credentials or billable path.
+    return NextResponse.json(evaluateDeterministic(input));
+  } catch {
+    return NextResponse.json({ error: "Invalid review inputs." }, { status: 400 });
   }
 }

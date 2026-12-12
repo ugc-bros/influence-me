@@ -31,7 +31,8 @@ function testPattern() {
 async function call(user, route, body) {
   const headers = { "Content-Type": "application/json" };
   if (user) headers.Authorization = "Bearer " + (await ok(user.client.auth.getSession())).session.access_token;
-  return fetch(origin + "/api/storage/" + route, {
+  const path = route === "video-review" ? "/api/ai/review/video" : "/api/storage/" + route;
+  return fetch(origin + path, {
     method: body ? "POST" : "GET", redirect: "error", headers, body: JSON.stringify(body),
   });
 }
@@ -97,6 +98,11 @@ test("a private video is immutable and readable only by the assigned creator and
   await assert.rejects(submitVersion(creator, job, draft, key.replace(assignmentId, randomUUID())));
   const saved = await submitVersion(creator, job, draft, key);
   assert.equal((await getHistory(brand, assignmentId))[0].s3_key, key);
+  for (const [actor, expected] of [[null, 401], [unrelated, 404], [creator, 404], [brand, 403]]) {
+    assert.equal((await call(actor, "video-review", { id: saved.id })).status, expected);
+  }
+  assert.equal((await call(brand, "video-review", { id: saved.id, key })).status, 400);
+  assert.equal((await getHistory(brand, assignmentId))[0].ai_review_json, null);
   assert.equal((await call(creator, "presign", details)).status, 409);
   for (const user of [creator, brand, unrelated]) {
     const result = await user.client.from("deliverables").update({ s3_key: null }).eq("id", saved.id);

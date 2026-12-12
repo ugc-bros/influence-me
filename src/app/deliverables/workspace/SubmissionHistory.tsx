@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, CircleAlert, Send } from "lucide-react";
 import { campaignWorkspace, type Account } from "@/lib/use-account";
-import { ClipError, uploadVideo } from "@/lib/video-client";
+import { ClipError, requestVideoReview, uploadVideo } from "@/lib/video-client";
 import { PrivateVideo } from "./PrivateVideo";
 import {
-  submitVersion, saveReview, reviewInput, decide,
+  submitVersion, saveReview, reviewInput, decide, deliverySchema,
   type Assignment, type Decision, type Delivery, type Submission,
 } from "@/lib/deliverables";
 
@@ -62,6 +62,14 @@ export function SubmissionHistory({ account, isBrand, job, initial }: Props) {
     });
   }
 
+  function reviewVideo() {
+    return persist(async () => {
+      const saved = deliverySchema.parse(await requestVideoReview(current.id));
+      if (saved.id !== current.id || !saved.ai_review_json?.video) throw new ClipError("Video review unavailable.");
+      return saved;
+    });
+  }
+
   function sendVersion(draft: Submission, file?: File) {
     return persist(async () => {
       const store = workspace();
@@ -95,7 +103,13 @@ export function SubmissionHistory({ account, isBrand, job, initial }: Props) {
             item.ai_review_json ? (
               <DecisionForm busy={busy} save={(status, notes) => persist(() => decide(workspace(), item, status, notes))} />
             ) : (
-              <button className="btn btn-accent" disabled={busy} onClick={review}>Run brief checks</button>
+              <div className="space-y-2">
+                <div className="flex gap-2 flex-wrap">
+                  {item.s3_key && <button className="btn btn-accent" disabled={busy} onClick={reviewVideo}>Review video with Bedrock</button>}
+                  <button className="btn btn-secondary" disabled={busy} onClick={review}>Run transcript simulation</button>
+                </div>
+                <p className="text-xs text-ink-muted">Choose one report for this version. Only preauthorized clips can use Bedrock. The simulator uses text and declared details.</p>
+              </div>
             )
           )}
         </Version>
@@ -127,7 +141,7 @@ function SubmitForm({ job, feedback, version, busy, send }: {
           Private video (optional)
           <input type="file" name="video" accept="video/mp4,video/quicktime,video/x-m4v,video/webm"
             className="block my-2 max-w-full text-xs font-normal file:mr-2 file:cursor-pointer file:rounded-md file:bg-action file:text-white file:px-3 file:py-2" />
-          <span className="text-xs text-ink-muted font-normal">MP4, MOV, M4V or WebM · Up to 100 MiB. Visible to you and the brand for up to 30 days. Automated checks use the transcript and your answers.</span>
+          <span className="text-xs text-ink-muted font-normal">MP4, MOV, M4V or WebM · Up to 100 MiB. Visible to you and the brand for up to 30 days. The brand can review the video or simulate a text check.</span>
         </label>
         <div className="grid sm:grid-cols-[1fr_8rem] gap-3">
           <label className="font-semibold">Submission title
@@ -171,6 +185,7 @@ function DecisionForm({ busy, save }: { busy: boolean; save: (status: Decision, 
 
 function Version({ item, number, children }: { item: Delivery; number: number; children: ReactNode }) {
   const report = item.ai_review_json;
+  const [jump, setJump] = useState<{ time: number } | null>(null);
   return (
     <article className="card p-5 space-y-4 text-sm [overflow-wrap:anywhere]">
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -178,7 +193,7 @@ function Version({ item, number, children }: { item: Delivery; number: number; c
         <span className={`rounded-md text-xs font-semibold px-2 py-1 ${colors[item.status]}`}>{labels[item.status]}</span>
       </div>
       <h2 className="font-display text-xl font-bold">{item.title}</h2>
-      {item.s3_key && <PrivateVideo id={item.id} />}
+      {item.s3_key && <PrivateVideo id={item.id} jump={jump} onClose={() => setJump(null)} />}
       <p className="whitespace-pre-wrap">{item.transcript}</p>
       <p className="text-xs text-ink-muted">
         Creator reports · Overlay {item.disclosure_overlay ? "yes" : "no"} · Face on camera {item.face_on_camera ? "yes" : "no"} · Clear audio {item.audio_clear ? "yes" : "no"}
@@ -192,14 +207,25 @@ function Version({ item, number, children }: { item: Delivery; number: number; c
       {report && (
         <details className="border-t border-line pt-3" open={item.status === "pending_review"}>
           <summary className="cursor-pointer font-semibold">Brief checks · {report.score}/100</summary>
-          <p className="text-xs text-ink-muted mt-2">{report.source === "amazon-bedrock" ? "Bedrock" : "Local simulator"} · Transcript and creator-reported details</p>
+          {report.video ? (
+            <div className="text-xs text-ink-muted mt-2 space-y-1">
+              <p>Bedrock · {report.modelId} · Video frames · {report.video.duration.toFixed(1)}s</p>
+              <p>{report.video.audioTrack ? "Audio track present" : "No audio track"} · Speech has not been verified.</p>
+              <p>{report.video.latencyMs} ms · {report.video.inputTokens} input and {report.video.outputTokens} output tokens · Estimated USD ${report.video.estimatedUsd.toFixed(6)}</p>
+            </div>
+          ) : <p className="text-xs text-ink-muted mt-2">{report.source === "amazon-bedrock" ? "Bedrock text review" : "Local simulator"} · Transcript and creator-reported details</p>}
           <p className="mt-2">{report.summary}</p>
           <ul className="mt-3 space-y-2">
             {report.checks.map((check) => (
               <li key={check.id} className="flex items-start gap-2">
                 {check.passed ? <CheckCircle2 className="shrink-0 text-paid" size={18} aria-label="Passed" />
                   : <CircleAlert className="shrink-0 text-error" size={18} aria-label="Needs attention" />}
-                <div><p className="font-semibold">{check.label}</p><p className="text-xs text-ink-muted">{check.evidence}</p></div>
+                <div><p className="font-semibold">{check.label}</p><p className="text-xs text-ink-muted">{check.evidence}</p>
+                  {item.s3_key && report.video && check.atSec != null && (
+                    <button className="mt-1 text-action font-semibold" onClick={() => setJump({ time: check.atSec! })}>
+                      View at {check.atSec.toFixed(1)}s
+                    </button>
+                  )}</div>
               </li>
             ))}
           </ul>

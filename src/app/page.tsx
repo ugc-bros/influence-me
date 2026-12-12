@@ -1,29 +1,25 @@
 import Link from "next/link";
+import { BrandPricing } from "@/components/landing/BrandPricing";
 import { Workflow } from "@/components/landing/Workflow";
 import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
 import { SampleMarks, CampaignSnapshot } from "@/components/landing/Showcase";
 import { TierBadge } from "@/components/UiBadges";
-import { BRAND_PLANS, TIER_SPECS, WEEKLY_CYCLE } from "@/lib/domain";
+import { TIER_SPECS, WEEKLY_CYCLE } from "@/lib/domain";
 import styles from "./home.module.css";
 
 function Pricing() {
   return (
     <section id="pricing" className={styles.pricing} aria-labelledby="pricing-title">
       <h2 id="pricing-title">Plans for brands.</h2>
-      <p>Sample monthly pricing in USD, plus a {TIER_SPECS.bronze.brandFeePct}% campaign fee. The demo takes no payments.</p>
-      <ul className={styles.plans}>
-        {BRAND_PLANS.map((plan) => (
-          <li key={plan.name} className={plan.featured ? styles.featured : undefined}>
-            <h3>{plan.name}</h3>
-            <p><strong>{plan.priceUsd}</strong> {plan.cadence}</p>
-            <p>{plan.summary}</p>
-          </li>
-        ))}
-      </ul>
+      <BrandPricing />
       <div className={styles.questions}>
+        <details>
+          <summary>What counts as an active campaign? <ChevronDown aria-hidden="true" /></summary>
+          <p>Each active contract with a creator counts as one campaign. With Basic you can run three contracts at once, even with the same creator. An open listing is a brief that creators can apply to.</p>
+        </details>
         <details id="rates">
           <summary>What do creators charge? <ChevronDown aria-hidden="true" /></summary>
-          <p>Classic UGC is priced per video. Canvas adds a bonus for every 1,000 verified views to a monthly base rate.</p>
+          <p>These sample rates are in USD. Classic UGC is priced per video. Canvas adds a bonus for every 1,000 verified views to a monthly base rate.</p>
           <ul className={styles.tiers}>
             {Object.values(TIER_SPECS).map((tier) => (
               <li key={tier.tier}>

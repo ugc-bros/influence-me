@@ -46,6 +46,9 @@ export interface TierSpec {
   requirement: string;
 }
 
+export const BRAND_FEE_PCT = 10;
+export const PROCESSING_ESTIMATE_PCT = 4.5;
+
 export const TIER_SPECS: Record<CreatorTier, TierSpec> = {
   bronze: {
     tier: "bronze",
@@ -55,7 +58,7 @@ export const TIER_SPECS: Record<CreatorTier, TierSpec> = {
     canvasBaseUsd: 300,
     canvasCpmUsd: 0.55,
     creatorFeePct: 7,
-    brandFeePct: 10,
+    brandFeePct: BRAND_FEE_PCT,
     requirement: "Verified identity + 1 sample video (or Academy certificate)",
   },
   silver: {
@@ -66,7 +69,7 @@ export const TIER_SPECS: Record<CreatorTier, TierSpec> = {
     canvasBaseUsd: 500,
     canvasCpmUsd: 1.0,
     creatorFeePct: 5,
-    brandFeePct: 10,
+    brandFeePct: BRAND_FEE_PCT,
     requirement: "5 deliveries across 3 brands · 90% on-time · 70% first-try approval",
   },
   gold: {
@@ -77,7 +80,7 @@ export const TIER_SPECS: Record<CreatorTier, TierSpec> = {
     canvasBaseUsd: 800,
     canvasCpmUsd: 1.5,
     creatorFeePct: 0,
-    brandFeePct: 10,
+    brandFeePct: BRAND_FEE_PCT,
     requirement: "15 deliveries across 5 brands · 95% on-time · 30% rehire rate",
   },
 };
@@ -93,6 +96,18 @@ export interface PayoutBreakdown {
   weeklyInstallmentUsd: number;
 }
 
+// Both the campaign preview and plan estimator apply fees only to creator spend.
+export function campaignCosts(budget: number, feePct = BRAND_FEE_PCT) {
+  const budgetCents = Math.round(budget * 100);
+  const feeCents = Math.round(budgetCents * feePct / 100);
+  const processingCents = Math.round((budgetCents + feeCents) * PROCESSING_ESTIMATE_PCT / 100);
+  return {
+    fee: feeCents / 100,
+    processing: processingCents / 100,
+    total: (budgetCents + feeCents + processingCents) / 100,
+  };
+}
+
 export function calculatePayoutBreakdown(
   tier: CreatorTier,
   format: CampaignFormat,
@@ -101,9 +116,8 @@ export function calculatePayoutBreakdown(
   const spec = TIER_SPECS[tier];
   const baseUsd =
     format === "canvas" ? spec.canvasBaseUsd : spec.ugcStandardUsd * videoCount;
-  const brandFeeUsd = +(baseUsd * (spec.brandFeePct / 100)).toFixed(2);
-  const processingUsd = +((baseUsd + brandFeeUsd) * 0.045).toFixed(2);
-  const brandTotalUsd = +(baseUsd + brandFeeUsd + processingUsd).toFixed(2);
+  const { fee: brandFeeUsd, processing: processingUsd, total: brandTotalUsd } =
+    campaignCosts(baseUsd, spec.brandFeePct);
   const creatorFeeUsd = +(baseUsd * (spec.creatorFeePct / 100)).toFixed(2);
   const creatorNetUsd = +(baseUsd - creatorFeeUsd).toFixed(2);
   const weeklyInstallmentUsd = +(brandTotalUsd / 4).toFixed(2);
@@ -144,29 +158,60 @@ export const WEEKLY_CYCLE = [
   },
 ];
 
+export type PlanCurrency = "USD" | "MXN";
+export type PlanMonths = 1 | 6 | 12;
+
+// Fixed prices for the whole term in each market, not exchange-rate conversions.
 export const BRAND_PLANS = [
   {
     name: "Basic",
-    priceUsd: "$19",
-    cadence: "/mo",
-    summary: "3 active campaigns · 1 seat · delivery & AI review reports",
+    description: "Run your first campaigns solo.",
+    prices: { USD: { 1: 19, 6: 99, 12: 190 }, MXN: { 1: 299, 6: 1599, 12: 2990 } },
+    campaigns: 3,
+    seats: 1,
+    listings: 1,
+    invites: 10,
+    reporting: "Delivery and publishing reports",
+    support: "Email support",
     featured: false,
   },
   {
     name: "Growth",
-    priceUsd: "$49",
-    cadence: "/mo",
-    summary: "10 active campaigns · 3 seats · views, engagement & CPM per creator",
+    description: "Track results across creators.",
+    prices: { USD: { 1: 49, 6: 265, 12: 490 }, MXN: { 1: 799, 6: 4299, 12: 7990 } },
+    campaigns: 10,
+    seats: 3,
+    listings: 3,
+    invites: 50,
+    reporting: "Views, engagement and CPM by creator",
+    support: "Chat support",
     featured: true,
   },
   {
     name: "Scale",
-    priceUsd: "$119",
-    cadence: "/mo",
-    summary: "Unlimited campaigns & seats · custom weekly executive reports",
+    description: "Manage a large creator program.",
+    prices: { USD: { 1: 119, 6: 639, 12: 1190 }, MXN: { 1: 1999, 6: 10799, 12: 19990 } },
+    campaigns: null,
+    seats: null,
+    listings: null,
+    invites: 200,
+    reporting: "Custom weekly reports",
+    support: "Dedicated priority support",
     featured: false,
   },
-];
+] as const;
+
+export type BrandPlan = (typeof BRAND_PLANS)[number];
+
+export function planPrice(plan: BrandPlan, currency: PlanCurrency, months: PlanMonths) {
+  const prices = plan.prices[currency];
+  const total = prices[months];
+  return {
+    total,
+    monthly: Math.round(total * 100 / months) / 100,
+    savings: prices[1] * months - total,
+  };
+}
 
 export interface GeneratedBrief {
   brandName: string;

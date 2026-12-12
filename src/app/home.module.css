@@ -95,24 +95,15 @@
   line-height: 1.06;
   letter-spacing: -.04em;
 }
-.pricing > p, .questions p, .schedule {
+.questions p, .schedule {
   color: var(--color-ink-muted);
   margin-top: .45rem;
   font-size: 1.025rem;
   line-height: 1.58;
   letter-spacing: -.016em;
 }
-.pricing > h2, .pricing > p { text-align: center; }
-.pricing > p { margin-top: 1rem; }
-.plans, .tiers, .schedule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
-.plans { margin-top: 2.5rem; }
-.plans li { padding: clamp(1.6rem, 2.7vw, 2.5rem); background: var(--color-canvas); border-radius: 24px; }
-.plans h3 { font-size: 1.5rem; font-weight: 620; letter-spacing: -.04em; }
-.plans p { margin-top: .8rem; color: var(--color-ink-muted); letter-spacing: -.025em; line-height: 1.55; }
-.plans strong { font: 600 3.6rem/1.12 var(--font-display); color: var(--color-ink); letter-spacing: -.055em; }
-.plans .featured { background: var(--color-ink); color: white; }
-.featured strong { color: var(--color-lime); }
-.featured p { color: var(--color-line); }
+.pricing > h2 { text-align: center; }
+.tiers, .schedule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
 .questions { margin-top: 3rem; }
 .questions details { border-bottom: 1px solid var(--color-line); }
 .questions details[open] { padding-bottom: 1.8rem; }
@@ -153,7 +144,6 @@
 @media (max-width: 980px) {
   .hero { padding-top: clamp(2.25rem, 6svh, 4rem); }
   .content { width: 90%; }
-  .plans { gap: .75rem; }
 }
 @media (max-width: 760px) {
   .hero { padding: clamp(2rem, 6svh, 4.5rem) 5% 0; background-size: 150% 100%; background-position: center; }
@@ -162,13 +152,7 @@
   .actions { margin-top: 1.75rem; }
   .actions p:last-child { font-size: .9rem; }
   .primary { min-height: 54px; font-size: 1rem; }
-  .plans, .tiers, .schedule { grid-template-columns: 1fr; gap: 1.2rem; }
-  .pricing > h2, .pricing > p { text-align: left; }
-  .plans { margin-top: 1.6rem; gap: .8rem; }
-  .plans li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
-  .plans p:last-child { grid-column: 1 / -1; }
-  .plans p:nth-child(2) { margin: 0; }
-  .plans strong { font-size: 2.35rem; }
+  .tiers, .schedule { grid-template-columns: 1fr; gap: 1.2rem; }
   .closer { padding-block: 2.25rem 5rem; }
 }
 @media (max-width: 500px) {

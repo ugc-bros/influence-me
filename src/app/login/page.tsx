@@ -105,7 +105,7 @@ export default function LoginPage() {
           </h1>
         </div>
         <p className="text-xs text-white/80 leading-relaxed">
-          Evaluating Influence.me for the AWS Amplify Your Ideas hackathon?
+          Evaluating Onset for the AWS Amplify Your Ideas hackathon?
           Jump straight into any workflow with realistic preloaded data:
         </p>
         <div className="flex flex-wrap gap-2 pt-1">

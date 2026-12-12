@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       maxOutputTokens: 1000,
       temperature: 0.2,
       instructions:
-        "You are an objective UGC Deliverable Compliance Reviewer for Influence.me. Audit a creator video submission strictly against the campaign brief so brands never reject unfairly and creators get paid on time. Return ONLY valid JSON (no markdown code fences).",
+        "You are an objective UGC Deliverable Compliance Reviewer for Onset. Audit a creator video submission strictly against the campaign brief so brands never reject unfairly and creators get paid on time. Return ONLY valid JSON (no markdown code fences).",
       prompt: `Audit this UGC video deliverable against the brief:
 - Brand: ${input.brandName}
 - Required Mentions: ${input.requiredMentions.join(", ")}

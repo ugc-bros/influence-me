@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sparkles, Video, Users, LayoutGrid, LogIn, UserRound } from "lucide-react";
@@ -21,12 +22,8 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-action text-white font-display font-extrabold text-base group-hover:bg-action-strong transition-colors">
-            I
-          </span>
-          <span className="font-display font-extrabold text-lg tracking-tight text-ink">
-            Influence<span className="text-action">.me</span>
-          </span>
+          <Image src="/onset.svg" alt="" width={32} height={32} />
+          <span className="font-display font-extrabold text-xl tracking-tight text-ink">Onset</span>
           <span className="hidden md:inline-flex items-center rounded-sm bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">
             Amplify Gen 3
           </span>

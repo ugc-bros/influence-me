@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { makeCampaign, saveCampaign, readCampaign, listCampaigns } from "../../src/lib/campaigns.ts";
+import { brief, input } from "../fixtures/campaign.mjs";
 import creators from "../../src/lib/demo-creators.json" with { type: "json" };
 
 function local(...args) {
@@ -91,5 +93,20 @@ test("two Better Auth sessions can see the catalog and only read and update thei
     await checkCatalog(owner.client);
     await checkPrivateRows(owner, other);
   }
+  await t.test("the exact campaign survives a retry and can only be reopened by its owner", async () => {
+    const owner = { kind: "amplify", client: a.client, ownerId: a.id };
+    const other = { kind: "amplify", client: b.client, ownerId: b.id };
+    const draft = makeCampaign(brief, input);
+    await saveCampaign(owner, draft);
+    await saveCampaign(owner, draft);
+    const rows = await listCampaigns(owner);
+    assert.equal(rows.filter((r) => r.id === draft.id).length, 1);
+    assert.deepEqual((await readCampaign(owner, draft.id)).brief_json, draft.brief_json);
+    assert.equal(await readCampaign(other, draft.id), null);
+    const denied = await b.client.from("campaigns")
+      .update({ title: "Changed" }).eq("id", draft.id).select("id");
+    assert.deepEqual(await ok(denied), []);
+    assert.equal((await readCampaign(owner, draft.id)).title, draft.title);
+  });
   assert.equal((await ok(anon.auth.getSession())).session, null);
 });

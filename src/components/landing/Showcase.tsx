@@ -12,8 +12,11 @@ const marks = [
 ];
 
 // Illustrative activity for the public Orbit Notes example. Never customer analytics.
-const viewsInThousands = [12, 19, 29, 37, 48, 55, 61, 72, 83, 94, 98, 108, 117, 124, 133,
-  141, 152, 155, 163, 172, 181, 188, 201, 208, 213, 225, 231, 235, 242, 248.6];
+// Cumulative samples over the month, ending at the reported total.
+const viewsInThousands = [
+  39, 45, 53, 59, 68, 79, 93, 103, 111, 124,
+  136, 144, 152, 167, 181, 192, 211, 226, 235, 248.6,
+];
 const views = viewsInThousands[viewsInThousands.length - 1];
 const payments = [
   { name: "Daniela R.", amount: 360 },
@@ -33,7 +36,7 @@ export function SampleMarks() {
   return (
     <div className={styles.samples}>
       <p>Sample campaign brands</p>
-      <Motion label="brand">
+      <Motion>
         <div className={styles.mask}>
           <div className={styles.track}>
             {[0, 1].map((copy) => (
@@ -58,18 +61,20 @@ export function CampaignSnapshot() {
     <section id="campaign" aria-labelledby="campaign-title" className={styles.snapshot}>
       <h2 id="campaign-title">A month of creator content.</h2>
       <p>Explore a sample campaign for Orbit Notes across three channels.</p>
-      <Motion label="campaign">
-        <div className={styles.cards}>
-          <article>
-            <h3><strong>{views}K</strong>Video views in 30 days</h3>
+      <div className={styles.cards}>
+        <article>
+          <h3><strong>{views}K</strong>Video views in 30 days</h3>
+          <Motion>
             <div className={styles.graph} aria-hidden="true">
-              {viewsInThousands.map((value, i) => (
-                <span key={value} style={{ height: `${value / views * 100}%`, animationDelay: `${i * 42}ms` }} />
+              {viewsInThousands.map((value, index) => (
+                <span key={value} style={{ height: `${value / views * 100}%`, animationDelay: `${index * 32}ms` }} />
               ))}
             </div>
-          </article>
-          <article>
-            <h3><strong>${totalPaid.toLocaleString("en-US")}</strong>Paid to creators</h3>
+          </Motion>
+        </article>
+        <article>
+          <h3><strong>${totalPaid.toLocaleString("en-US")}</strong>Paid to creators</h3>
+          <Motion>
             <div className={styles.ledger}>
               <div className={styles.reel}>
                 {[0, 1].map((copy) => (
@@ -77,34 +82,36 @@ export function CampaignSnapshot() {
                     {payments.map(({ name, amount }) => (
                       <li className={styles.row} key={name}>
                         <div>{name}<small>Received <b>${amount}</b></small></div>
-                        <span className={styles.paid}><Check strokeWidth={3} size={14} aria-hidden="true" /> Paid</span>
+                        <span className={styles.paid}><Check strokeWidth={3.2} size={14} aria-hidden="true" /> Paid</span>
                       </li>
                     ))}
                   </ul>
                 ))}
               </div>
             </div>
-          </article>
-          <article>
-            <h3><strong>{totalVideos}</strong>Videos published</h3>
+          </Motion>
+        </article>
+        <article>
+          <h3><strong>{totalVideos}</strong>Videos published</h3>
+          <Motion>
             <ul className={styles.channels}>
               {channels.map(({ name, icon: Icon, count }, index) => (
-                <li key={name} className={styles.row}>
+                <li key={name} className={styles.row} style={{ animationDelay: `${index * 110}ms` }}>
                   <span className={styles.channelIcon}><Icon size={17} aria-hidden="true" /></span>
                   <div>
                     {name}
                     <div className={styles.bar} aria-hidden="true">
-                      <span style={{ width: `${100 * count / totalVideos}%`, animationDelay: `${index * 300}ms` }} />
+                      <span style={{ width: `${100 * count / totalVideos}%`, animationDelay: `${160 + index * 140}ms` }} />
                     </div>
                   </div>
-                  <span className={styles.count}><Check size={14} strokeWidth={3} aria-hidden="true" />{count}</span>
+                  <span className={styles.count}><Check size={14} strokeWidth={3.2} aria-hidden="true" />{count}</span>
                 </li>
               ))}
             </ul>
-          </article>
-        </div>
-        <p className={styles.caption}>Illustrative data · No real payouts</p>
-      </Motion>
+          </Motion>
+        </article>
+      </div>
+      <p className={styles.caption}>Illustrative data · No real payouts</p>
       <Link className={styles.cta} href="/demo/brand">Explore the demo <ArrowRight aria-hidden="true" size={20} /></Link>
     </section>
   );

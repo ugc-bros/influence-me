@@ -42,6 +42,10 @@ try {
     assert.ok(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), "Missing section " + id);
   }
   assert.match(home, /Illustrative data/);
+  assert.doesNotMatch(home, /(?:Pause|Resume) (?:brand|campaign) animation/);
+  assert.match(home, /Video views in 30 days/);
+  assert.match(home, /Paid to creators/);
+  assert.match(home, /Videos published/);
   assert.match(home, /Campaign steps/);
   assert.doesNotMatch(home, /Meet the creators|creator-stills/);
   const logo = await check("/onset.svg", 200, /<title>Onset<\/title>/);

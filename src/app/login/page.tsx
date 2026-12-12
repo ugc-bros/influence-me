@@ -156,6 +156,9 @@ export default function LoginPage() {
               Signed in as <strong>{signedInEmail}</strong>
             </p>
             <div className="flex flex-wrap gap-2">
+              <Link href="/deliverables/workspace" className="btn btn-accent">
+                My assignments
+              </Link>
               <Link href="/brand/campaigns" className="btn btn-primary">
                 My campaigns
               </Link>

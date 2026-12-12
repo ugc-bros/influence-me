@@ -2,105 +2,7 @@ import { generateText } from "ai";
 import { NextResponse } from "next/server";
 import { getBedrockModel, getBedrockModelId } from "@/lib/aws-bedrock";
 import type { DeliverableReviewResult } from "@/lib/domain";
-
-interface ReviewInput {
-  brandName: string;
-  requiredMentions: string[];
-  requiredDisclosure: string;
-  cta: string;
-  targetDurationSec: number;
-  deliverableTitle: string;
-  durationSec: number;
-  transcript: string;
-  hasDisclosureOverlay: boolean;
-  hasFaceOnCamera: boolean;
-  audioClear: boolean;
-  s3Key?: string;
-}
-
-function evaluateDeterministic(input: ReviewInput): DeliverableReviewResult {
-  const lower = input.transcript.toLowerCase();
-  const brandMentioned = lower.includes(input.brandName.toLowerCase());
-  const disclosureOk =
-    input.hasDisclosureOverlay ||
-    lower.includes("#ad") ||
-    lower.includes("#publicidad") ||
-    lower.includes("sponsored") ||
-    lower.includes("partnered");
-  const ctaOk =
-    lower.includes("link") ||
-    lower.includes("bio") ||
-    lower.includes("try") ||
-    lower.includes("download") ||
-    lower.includes("free");
-  const durationOk =
-    input.durationSec >= Math.max(12, input.targetDurationSec - 15) &&
-    input.durationSec <= input.targetDurationSec + 20;
-
-  const checks = [
-    {
-      id: "brand_mention",
-      label: `Brand mention ("${input.brandName}")`,
-      passed: brandMentioned,
-      evidence: brandMentioned
-        ? `Detected "${input.brandName}" spoken clearly in the deliverable transcript.`
-        : `Could not verify spoken mention of "${input.brandName}". Ask creator to name the brand in the first 12s.`,
-    },
-    {
-      id: "disclosure",
-      label: `Paid disclosure (${input.requiredDisclosure} / #Publicidad)`,
-      passed: disclosureOk,
-      evidence: disclosureOk
-        ? "Verified visible on-screen disclosure overlay / paid partnership label."
-        : `Missing required "${input.requiredDisclosure}" overlay. Required before release.`,
-    },
-    {
-      id: "cta",
-      label: "Call-to-action clarity",
-      passed: ctaOk,
-      evidence: ctaOk
-        ? `Closing CTA aligns with brief target ("${input.cta}").`
-        : `Closing CTA not clearly spoken. Expected: "${input.cta}".`,
-    },
-    {
-      id: "duration",
-      label: `Duration window (~${input.targetDurationSec}s)`,
-      passed: durationOk,
-      evidence: durationOk
-        ? `Measured ${input.durationSec}s — within optimal short-form retention window.`
-        : `Measured ${input.durationSec}s — outside target window (~${input.targetDurationSec}s).`,
-    },
-    {
-      id: "authenticity",
-      label: "Human-creator authenticity & audio quality",
-      passed: input.hasFaceOnCamera && input.audioClear,
-      evidence:
-        input.hasFaceOnCamera && input.audioClear
-          ? "Real human face on camera, natural pacing, clean speech intelligibility (no synthetic avatar flags)."
-          : "Requires clear audio and real creator presence on camera per Influence.me policy.",
-    },
-  ];
-
-  const passedCount = checks.filter((c) => c.passed).length;
-  const score = Math.round((passedCount / checks.length) * 100);
-  const verdict = passedCount === checks.length ? "ai_approved" : "changes_requested";
-
-  return {
-    verdict,
-    score,
-    summary:
-      verdict === "ai_approved"
-        ? `All ${checks.length}/${checks.length} mandatory brief requirements passed. Ready for brand 48h sign-off and Day 9 payout release.`
-        : `${passedCount}/${checks.length} checks passed. Specific actionable edits flagged below so the creator can revise once without vague subjective rejections.`,
-    checks,
-    transcript: input.transcript,
-    recommendedAction:
-      verdict === "ai_approved"
-        ? "Approve deliverable and schedule Day 9 payout release."
-        : "Send 1-click structured revision request listing the failed brief checks.",
-    source: "demo-simulator",
-  };
-}
+import { evaluateDeterministic, type ReviewInput } from "@/lib/review-simulator";
 
 export async function POST(request: Request) {
   try {
@@ -108,7 +10,7 @@ export async function POST(request: Request) {
     const input: ReviewInput = {
       brandName: (body.brandName ?? "Parlate").trim(),
       requiredMentions: Array.isArray(body.requiredMentions)
-        ? body.requiredMentions
+        ? body.requiredMentions.filter((item) => typeof item === "string")
         : ["Parlate", "free trial"],
       requiredDisclosure: (body.requiredDisclosure ?? "#Ad").trim(),
       cta: (body.cta ?? "Try Parlate free today — link in bio").trim(),
@@ -149,9 +51,9 @@ export async function POST(request: Request) {
 - Expected CTA: ${input.cta}
 - Target Duration: ${input.targetDurationSec}s
 - Submitted Duration: ${input.durationSec}s
-- On-screen disclosure detected: ${input.hasDisclosureOverlay}
-- Real creator face visible: ${input.hasFaceOnCamera}
-- Audio clear: ${input.audioClear}
+- Creator reports disclosure overlay: ${input.hasDisclosureOverlay}
+- Creator reports face on camera: ${input.hasFaceOnCamera}
+- Creator reports clear audio: ${input.audioClear}
 - S3 Object Key: ${input.s3Key ?? "sample-demo-clip"}
 - Spoken Transcript: """${input.transcript}"""
 
@@ -183,6 +85,7 @@ Return ONLY JSON:
     >;
     const result: DeliverableReviewResult = {
       ...parsed,
+      transcript: input.transcript,
       source: "amazon-bedrock",
       modelId: getBedrockModelId(),
     };

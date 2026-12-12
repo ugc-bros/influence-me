@@ -1,0 +1,101 @@
+# Influence.me — AI-Verified UGC Marketplace on AWS Amplify Gen 3
+
+Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
+
+**Influence.me** connects mobile apps and consumer brands with performance-tiered UGC & Canvas creators. Brands paste a product URL to generate creator-ready briefs with **Amazon Bedrock**, browse auto-updating creator portfolios (`/creator/@handle`), and automatically audit delivered vertical videos uploaded to **Amazon S3** against every brief requirement before releasing protected weekly payouts.
+
+---
+
+## Why It Exists
+
+In LatAm and global UGC marketplaces, two structural failures kill trust:
+1. **Brands waste hours writing briefs and manually checking deliveries** for basic requirements (brand mention, `#Ad` / `#Publicidad` disclosure, CTA, duration, audio clarity).
+2. **Creators suffer subjective rejections and 60–120 day payout delays**, while still relying on static Canva PDFs that never reflect verified delivery stats.
+
+**Influence.me** solves both in one unified AWS Amplify Gen 3 full-stack application:
+- **URL → AI Campaign Brief (`/brand`):** Extracts product context and generates a structured brief, 3 scroll-stopping hooks, shot list, and mandatory compliance rubric using **Amazon Bedrock**.
+- **AI Video Deliverable Reviewer (`/deliverables`):** Uploads clips straight to **Amazon S3** via presigned URLs (bypassing the 6 MB compute body limit) and audits every objective requirement via **Amazon Bedrock** before the 48-hour brand objection window and Day-9 payout release.
+- **Live Creator Portfolios (`/creators` & `/creator/[handle]`):** Replaces static Canva PDFs with live, sector-filterable portfolios backed by **AWS Amplify Gen 3 PostgreSQL 17 + Row-Level Security (RLS)** and transparent Bronze / Silver / Gold pricing where leveling up drops creator fees from `7% → 5% → 0%`.
+
+---
+
+## Architecture (AWS Amplify Gen 3 + AWS First-Party Integrations)
+
+```text
+Browser (Next.js 16 App Router · Tailwind v4 · Penpot Design Tokens)
+  ├── Static & SSR hosting ──────────────► AWS Amplify Gen 3 (@aws-amplifygen3/adapter-nextjs)
+  ├── Sign-in & RLS Data API ────────────► AWS Amplify Gen 3 Backend (PostgreSQL 17 + Better Auth)
+  ├── Direct video uploads (≤100 MB) ────► Amazon S3 (Presigned PUT URLs via /api/storage/presign)
+  └── AI Brief & Deliverable Audit ──────► Amazon Bedrock (Vercel AI SDK + IAM SigV4, no API keys)
+```
+
+### AWS Agent Toolkit Proof
+This project was scaffolded and configured using the official **AWS Agent Toolkit** `aws-amplify` skill (v3):
+```bash
+aws agent-toolkit add-skill --skill-name aws-amplify --region us-east-1
+aws amplifygen3 local init --type fullstack --app influence-me
+aws amplifygen3 local migration create --description "create ugc marketplace schema"
+```
+
+---
+
+## Local Development
+
+### Prerequisites
+- **Node.js 22.12+** and **npm 10+**
+- **AWS CLI v2.43+** (with `aws amplifygen3` and `aws agent-toolkit`)
+- **Docker** (only required for the local Amplify Gen 3 Postgres/Auth stack; Demo Mode works without Docker)
+
+### Quick Start (Demo Mode — zero setup)
+```bash
+npm ci
+npm run dev
+```
+Open `http://localhost:3000`. Click **Try Demo as Brand** or **Test AI Video Reviewer** to test every flow immediately.
+
+### Full Local AWS Amplify Gen 3 Stack (PostgreSQL 17 + Better Auth + RLS)
+```bash
+npm ci
+aws amplifygen3 local run
+# In a second terminal, load sample creators into local PostgreSQL:
+aws amplifygen3 local backend seed
+```
+
+---
+
+## Deploying to AWS Amplify Gen 3 (Free Tier)
+
+1. Verify AWS credentials:
+   ```bash
+   aws amplifygen3 app list
+   ```
+2. Create the Amplify Gen 3 app and connect first-party integrations (zero passwords — least-privilege IAM):
+   ```bash
+   aws amplifygen3 create --name influence-me
+   aws amplifygen3 integration connect bedrock --name influence_ai --app influence-me --env preview
+   aws amplifygen3 var set AI_MODEL_ID us.anthropic.claude-sonnet-4-20250514-v1:0 -e preview
+   # Optional: connect an existing S3 bucket for direct video uploads
+   aws amplifygen3 integration connect s3 --name influence_videos --id <your-bucket-name> --env preview
+   ```
+3. Deploy to `preview` (applies `migrations/*.sql` automatically):
+   ```bash
+   aws amplifygen3 deploy
+   ```
+
+---
+
+## Projected Running Costs
+
+| Service | Hackathon / Free Tier (`Basic`) | Early Commercial Pilot (~50 campaigns / 1,000 videos/mo) |
+|---|---|---|
+| **AWS Amplify Gen 3** (Hosting + PostgreSQL 17 + Better Auth + Data API) | **$0 / mo** (`Basic`: 1 GB DB, 100 GB transfer, 1M reqs) | **$20 / mo** (`Pro`, disables 7-day inactivity pause) |
+| **Amazon S3** (Direct UGC video uploads) | **~$0–1 / mo** | **~$5–15 / mo** |
+| **Amazon Bedrock** (Brief generation + deliverable compliance audits) | **< $2** during testing | **~$25–60 / mo** (~$0.01–$0.04 per brief/audit) |
+| **Amazon SES** (Transactional email notifications) | **$0** | **< $1 / mo** |
+| **Estimated Total** | **~$0–3 / mo** | **~$50–95 / mo** |
+
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE) (OSI-approved Open Source License).

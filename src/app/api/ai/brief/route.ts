@@ -1,0 +1,251 @@
+import { generateText } from "ai";
+import { NextResponse } from "next/server";
+import { getBedrockModel, getBedrockModelId } from "@/lib/aws-bedrock";
+import type { CampaignFormat, CreatorTier, GeneratedBrief } from "@/lib/domain";
+
+function isSafePublicUrl(raw: string): URL | null {
+  try {
+    const parsed = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host.endsWith(".local") ||
+      host.startsWith("127.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      host === "169.254.169.254" ||
+      host === "::1"
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPublicMetadata(url: URL): Promise<{
+  title: string;
+  description: string;
+}> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(url.toString(), {
+      signal: controller.signal,
+      headers: { "user-agent": "InfluenceMeBot/1.0 (+https://influence.me)" },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return { title: "", description: "" };
+    const html = (await res.text()).slice(0, 20_000);
+    const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+    const descMatch =
+      html.match(
+        /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
+      ) ??
+      html.match(
+        /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i,
+      );
+    return {
+      title: (titleMatch?.[1] ?? "").replace(/\s+/g, " ").trim().slice(0, 120),
+      description: (descMatch?.[1] ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 260),
+    };
+  } catch {
+    return { title: "", description: "" };
+  }
+}
+
+function buildFallbackBrief(input: {
+  brandName: string;
+  productUrl: string;
+  metaTitle: string;
+  metaDescription: string;
+  format: CampaignFormat;
+  tier: CreatorTier;
+  goal: string;
+}): GeneratedBrief {
+  const cleanBrand =
+    input.brandName ||
+    input.metaTitle.split(/[|\-–·]/)[0]?.trim() ||
+    new URL(
+      input.productUrl.startsWith("http")
+        ? input.productUrl
+        : `https://${input.productUrl}`,
+    ).hostname
+      .replace(/^www\./, "")
+      .split(".")[0]
+      .replace(/^./, (c) => c.toUpperCase());
+
+  const valueProp =
+    input.metaDescription ||
+    `Helps everyday mobile users save hours each week with ${cleanBrand}'s streamlined workflow.`;
+
+  return {
+    brandName: cleanBrand,
+    category: "Consumer App / SaaS",
+    targetAudience:
+      "Mobile-first 22–35 year olds in North America & LatAm looking for faster daily workflows",
+    valueProp,
+    campaignTitle:
+      input.format === "canvas"
+        ? `${cleanBrand} · 30-Day Canvas Organic Growth Sprint`
+        : `${cleanBrand} · High-Converting UGC Hook Test (4 Videos)`,
+    format: input.format,
+    recommendedTier: input.tier,
+    targetDurationSec: 35,
+    requiredMentions: [cleanBrand, "free trial or link in bio"],
+    requiredDisclosure: "#Ad",
+    cta: `Try ${cleanBrand} free today — link in bio`,
+    hooks: [
+      {
+        angle: "Pain → Instant Relief",
+        script: `"Stop wasting 30 minutes every night doing this manually — here is how ${cleanBrand} fixed it in 10 seconds on my phone."`,
+      },
+      {
+        angle: "POV Screen + Face Walkthrough",
+        script: `"POV: You just found the one app nobody talks about yet. Watch what happens when I open ${cleanBrand}..."`,
+      },
+      {
+        angle: "Skeptic Turned Believer",
+        script: `"I honestly thought ${cleanBrand} was overhyped until I tested it for 3 days straight. Here are the real numbers."`,
+      },
+    ],
+    shotList: [
+      "0–3s: Face to camera with bold visual hook + on-screen caption",
+      "3–15s: Live screen recording or hands-on demo of the core feature",
+      "15–28s: Real result / before-and-after proof moment",
+      `28–35s: Clear spoken CTA mentioning "${cleanBrand}" + visible #Ad disclosure`,
+    ],
+    dosAndDonts: {
+      dos: [
+        "Shoot vertical 9:16 in natural light with crisp audio",
+        `Mention "${cleanBrand}" clearly within the first 12 seconds`,
+        "Display #Ad (or #Publicidad for Spanish) visibly on screen",
+      ],
+      donts: [
+        "No AI-generated avatars or synthetic cloned voices (100% real creator footage)",
+        "No copyrighted trending audio tracks for paid-ad deliverables",
+        "No unverified medical or guaranteed-income claims",
+      ],
+    },
+    source: "demo-simulator",
+  };
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      productUrl?: string;
+      brandName?: string;
+      format?: CampaignFormat;
+      tier?: CreatorTier;
+      goal?: string;
+    };
+
+    const rawUrl = (body.productUrl ?? "").trim();
+    const parsedUrl = isSafePublicUrl(rawUrl || "https://parlate.app");
+    if (!parsedUrl) {
+      return NextResponse.json(
+        { error: "Please provide a valid public https:// product URL." },
+        { status: 400 },
+      );
+    }
+
+    const format: CampaignFormat =
+      body.format === "canvas" ? "canvas" : "classic_ugc";
+    const tier: CreatorTier =
+      body.tier === "bronze" || body.tier === "gold" ? body.tier : "silver";
+    const goal = (body.goal ?? "Acquire new users with authentic UGC").trim();
+    const brandName = (body.brandName ?? "").trim();
+
+    const meta = await fetchPublicMetadata(parsedUrl);
+    const model = getBedrockModel();
+
+    if (!model) {
+      return NextResponse.json(
+        buildFallbackBrief({
+          brandName,
+          productUrl: parsedUrl.toString(),
+          metaTitle: meta.title,
+          metaDescription: meta.description,
+          format,
+          tier,
+          goal,
+        }),
+      );
+    }
+
+    const { text } = await generateText({
+      model,
+      maxOutputTokens: 1200,
+      temperature: 0.4,
+      instructions:
+        "You are a senior UGC creative strategist at Influence.me. Return ONLY valid JSON (no markdown code fences) matching the exact schema requested.",
+      prompt: `Generate a structured UGC campaign brief in English for:
+- URL: ${parsedUrl.toString()}
+- Provided Brand Name: ${brandName || "(infer from URL/title)"}
+- Page Title: ${meta.title || "N/A"}
+- Page Description: ${meta.description || "N/A"}
+- Format: ${format} ("classic_ugc" = paid per video; "canvas" = 30 videos/mo on creator account + view bonus)
+- Creator Tier: ${tier}
+- Goal: ${goal}
+
+Return JSON with keys:
+{
+  "brandName": string,
+  "category": string,
+  "targetAudience": string,
+  "valueProp": string,
+  "campaignTitle": string,
+  "format": "${format}",
+  "recommendedTier": "${tier}",
+  "targetDurationSec": number (25-45),
+  "requiredMentions": string[] (2-3 items),
+  "requiredDisclosure": "#Ad",
+  "cta": string,
+  "hooks": [{"angle": string, "script": string}] (3 items),
+  "shotList": string[] (4 items),
+  "dosAndDonts": {"dos": string[] (3 items), "donts": string[] (3 items)}
+}`,
+    });
+
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return NextResponse.json(
+        buildFallbackBrief({
+          brandName,
+          productUrl: parsedUrl.toString(),
+          metaTitle: meta.title,
+          metaDescription: meta.description,
+          format,
+          tier,
+          goal,
+        }),
+      );
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]) as Omit<
+      GeneratedBrief,
+      "source" | "modelId"
+    >;
+    const brief: GeneratedBrief = {
+      ...parsed,
+      format,
+      recommendedTier: tier,
+      source: "amazon-bedrock",
+      modelId: getBedrockModelId(),
+    };
+
+    return NextResponse.json(brief);
+  } catch (error) {
+    console.error("[/api/ai/brief] error:", error);
+    return NextResponse.json(
+      { error: "Unable to generate brief right now. Please try again." },
+      { status: 500 },
+    );
+  }
+}

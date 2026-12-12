@@ -14,7 +14,7 @@ In LatAm and global UGC marketplaces, two structural failures kill trust:
 
 Onset brings these workflows together on AWS Amplify Gen 3.
 - **URL → AI Campaign Brief (`/brand`):** Extracts product context and generates a structured brief, 3 scroll-stopping hooks, shot list, and mandatory compliance rubric using **Amazon Bedrock**.
-- **Deliverable reviewer (`/deliverables`)** compares the transcript and submitted metadata with the brief. S3 uploads and Bedrock text analysis are optional. The local simulator is labeled in the UI.
+- **Private submissions** at `/deliverables/workspace` support a video per version. The public reviewer at `/deliverables` uses sample text and form inputs. Automated checks currently use the transcript and declared clip details.
 - **Live Creator Portfolios (`/creators` & `/creator/[handle]`):** Replaces static Canva PDFs with live, sector-filterable portfolios backed by **AWS Amplify Gen 3 PostgreSQL 17 + Row-Level Security (RLS)** and transparent Bronze / Silver / Gold pricing where leveling up drops creator fees from `7% → 5% → 0%`.
 
 ---
@@ -25,7 +25,7 @@ Onset brings these workflows together on AWS Amplify Gen 3.
 Browser (Next.js 16 App Router · Tailwind v4 · Penpot Design Tokens)
   ├── Static & SSR hosting ──────────────► AWS Amplify Gen 3 (@aws-amplifygen3/adapter-nextjs)
   ├── Sign-in & RLS Data API ────────────► AWS Amplify Gen 3 Backend (PostgreSQL 17 + Better Auth)
-  ├── Direct video uploads (≤100 MB) ────► Amazon S3 (Presigned PUT URLs via /api/storage/presign)
+  ├── Private video uploads (≤100 MiB) ──► S3 staging → server validation → private version
   └── AI Brief & Deliverable Audit ──────► Amazon Bedrock (Vercel AI SDK + IAM SigV4, no API keys)
 ```
 
@@ -71,7 +71,22 @@ Use the local Amplify stack with two separate browser profiles. The standalone `
 3. In **My assignments**, refresh and open the assignment as the creator. Submit the title, duration, transcript and declared clip details. The current workflow supports one assignment per campaign and creator, with successive revisions.
 4. As the brand, refresh the assignment, run the checks and choose **Request changes** with feedback or **Approve version**. The report is advisory. Only the owning brand can decide. A revision creates a new row and retains the previous decision and comments. Approval closes the assignment without initiating payment.
 
-The simulator checks text and declared metadata. Video storage and direct audiovisual checks remain separate work. Existing standalone database submissions stay readable by their original owner. New submissions require an assignment.
+Existing standalone database submissions stay readable by their original owner. New submissions require an assignment.
+
+### Test private videos locally
+
+Run `pnpm dev:video` instead of a second dev server. It starts a dedicated [SeaweedFS](https://github.com/seaweedfs/seaweedfs) container on loopback with temporary credentials, then starts Amplify local. Docker, the AWS CLI and OpenSSL must be available. In a second terminal, run `pnpm test:video` with FFmpeg and libx264 installed. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. The test only accepts loopback addresses.
+
+The test generates a synthetic vertical MP4 and creates three local test users. It verifies multi-part playback byte for byte and checks invalid files, unauthorized reads, repeated writes, wrong assignments and replacement attempts. Stopping the launcher discards the in-memory videos. Local users, briefs and submission rows stay in PostgreSQL, so old test videos will be unavailable after a restart. Use a fresh assignment for each run.
+
+For a manual check, select a video on the creator’s submission form. Open the saved version as both participants, reload, and choose **View private video**. A revision gets a new file. Leaving the file field empty still allows a transcript-only submission.
+
+### Video limits and retention
+
+- One optional MP4, MOV, M4V or WebM per version, up to 100 MiB. Playback depends on browser codec support. The client computes SHA-256 and uploads to a staging key using a [signed PUT](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) valid for two minutes. The signed request binds the content type, size, checksum and [create-only condition](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html).
+- The server checks the assigned creator before signing and again before finalizing. It verifies bytes, checksum, container, video track and first packet before creating the private copy. Each read checks the caller’s database access to that submission. Playback downloads authenticated chunks of up to 4 MiB into a browser blob and revokes its URL when closed. The client and validator can each hold the full file in memory. Validate memory, timeouts and transfer costs at the maximum size before rollout.
+- The app refuses reads after 30 days. **Physical deletion requires separate bucket configuration.** Before cloud testing, use a private, encrypted competition bucket, block public access and require TLS. Limit [CORS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ManageCorsUsing.html) to the exact app origin, PUT and required headers. Set [lifecycle expiration](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html) for `onset/staging/` after one day and `onset/videos/` after 30 days, including noncurrent versions if versioning is enabled. Include unfinished submissions in those limits. This repository does not provision the bucket or apply lifecycle rules.
+- The local launcher sets `ONSET_LOCAL_S3_ENDPOINT`, `ONSET_LOCAL_ACCESS_KEY` and `ONSET_LOCAL_SECRET_KEY` for this process only. Keep them unset in hosted environments. Hosted storage reads the server-side `BUCKET_NAME` and `BUCKET_REGION` from the Amplify integration.
 
 ### Verify the catalog, campaigns and review logic
 

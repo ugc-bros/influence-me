@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, CircleAlert, Send } from "lucide-react";
 import { campaignWorkspace, type Account } from "@/lib/use-account";
+import { ClipError, uploadVideo } from "@/lib/video-client";
+import { PrivateVideo } from "./PrivateVideo";
 import {
   submitVersion, saveReview, reviewInput, decide,
   type Assignment, type Decision, type Delivery, type Submission,
@@ -26,6 +28,8 @@ export function SubmissionHistory({ account, isBrand, job, initial }: Props) {
   const [history, setHistory] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const upload = useRef<AbortController | null>(null);
+  useEffect(() => () => upload.current?.abort(), []);
   const current = history[0];
 
   async function persist(write: () => Promise<Delivery>) {
@@ -35,8 +39,8 @@ export function SubmissionHistory({ account, isBrand, job, initial }: Props) {
     try {
       const saved = await write();
       setHistory((rows) => [saved, ...rows.filter((r) => r.id !== saved.id)]);
-    } catch {
-      setError("Could not confirm the update. Refresh to check the latest version before retrying.");
+    } catch (e) {
+      setError(e instanceof ClipError ? e.message : "Could not confirm the update. Refresh to check the latest version before retrying.");
     } finally {
       setBusy(false);
     }
@@ -58,13 +62,29 @@ export function SubmissionHistory({ account, isBrand, job, initial }: Props) {
     });
   }
 
+  function sendVersion(draft: Submission, file?: File) {
+    return persist(async () => {
+      const store = workspace();
+      if (!file) return submitVersion(store, job, draft);
+      const controller = new AbortController();
+      upload.current = controller;
+      try {
+        const key = await uploadVideo(job, file, controller.signal);
+        controller.signal.throwIfAborted();
+        return await submitVersion(store, job, draft, key);
+      } finally {
+        upload.current = null;
+      }
+    });
+  }
+
   return (
     <section className="min-w-0 space-y-4">
       {error && <p role="alert" className="rounded-lg p-3 bg-error-bg text-error text-sm">{error}</p>}
       {busy && <p role="status" className="text-sm text-action">Saving…</p>}
       {!isBrand && (!current || current.status === "changes_requested") && (
         <SubmitForm job={job} version={history.length + 1} busy={busy} feedback={current?.brand_feedback}
-          send={(draft) => persist(() => submitVersion(workspace(), job, draft))} />
+          send={sendVersion} />
       )}
       {isBrand && !current && (
         <p className="card p-6 text-sm text-ink-muted">Waiting for the creator’s first submission. Refresh to check for updates.</p>
@@ -86,23 +106,29 @@ export function SubmissionHistory({ account, isBrand, job, initial }: Props) {
 
 function SubmitForm({ job, feedback, version, busy, send }: {
   job: Assignment; feedback?: string; version: number; busy: boolean;
-  send: (draft: Submission) => void;
+  send: (draft: Submission, file?: File) => void;
 }) {
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const file = form.get("video");
     send({
       title: String(form.get("title")), transcript: String(form.get("transcript")),
       duration_sec: Number(form.get("duration")), disclosure_overlay: form.has("overlay"),
       face_on_camera: form.has("face"), audio_clear: form.has("audio"),
-    });
+    }, file instanceof File && file.name ? file : undefined);
   }
   return (
     <form onSubmit={submit}>
       <fieldset disabled={busy} className="card min-w-0 p-5 space-y-4 text-sm">
         <h2 className="text-xl font-bold font-display">Submit version {version}</h2>
         {feedback && <p className="rounded-md p-3 bg-pending-bg text-pending whitespace-pre-wrap break-words">{feedback}</p>}
-        <p className="text-ink-muted">Share your transcript and clip details for review. Video upload is separate.</p>
+        <label className="block p-4 border border-dashed border-line rounded-lg bg-canvas font-semibold">
+          Private video (optional)
+          <input type="file" name="video" accept="video/mp4,video/quicktime,video/x-m4v,video/webm"
+            className="block my-2 max-w-full text-xs font-normal file:mr-2 file:cursor-pointer file:rounded-md file:bg-action file:text-white file:px-3 file:py-2" />
+          <span className="text-xs text-ink-muted font-normal">MP4, MOV, M4V or WebM · Up to 100 MiB. Visible to you and the brand for up to 30 days. Automated checks use the transcript and your answers.</span>
+        </label>
         <div className="grid sm:grid-cols-[1fr_8rem] gap-3">
           <label className="font-semibold">Submission title
             <input className={inputStyle} name="title" required maxLength={180} pattern=".*\S.*" placeholder="First cut" />
@@ -152,6 +178,7 @@ function Version({ item, number, children }: { item: Delivery; number: number; c
         <span className={`rounded-md text-xs font-semibold px-2 py-1 ${colors[item.status]}`}>{labels[item.status]}</span>
       </div>
       <h2 className="font-display text-xl font-bold">{item.title}</h2>
+      {item.s3_key && <PrivateVideo id={item.id} />}
       <p className="whitespace-pre-wrap">{item.transcript}</p>
       <p className="text-xs text-ink-muted">
         Creator reports · Overlay {item.disclosure_overlay ? "yes" : "no"} · Face on camera {item.face_on_camera ? "yes" : "no"} · Clear audio {item.audio_clear ? "yes" : "no"}

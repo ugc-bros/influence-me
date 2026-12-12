@@ -12,7 +12,6 @@ export interface ReviewInput {
   hasDisclosureOverlay: boolean;
   hasFaceOnCamera: boolean;
   audioClear: boolean;
-  s3Key?: string;
 }
 
 export function evaluateDeterministic(input: ReviewInput): DeliverableReviewResult {

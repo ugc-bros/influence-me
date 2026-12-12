@@ -16,15 +16,23 @@ test("subscription totals use the fixed price for each market and period", () =>
         const quote = planPrice(plan, currency, months);
         assert.equal(quote.total, prices[index][term]);
         assert.equal(quote.savings, prices[index][0] * months - quote.total);
-        assert.equal(quote.monthly, Number((quote.total / months).toFixed(2)));
+        assert.equal(quote.monthly, Math.round(quote.total / months));
       }
     }
   }
 });
 
 test("rounding a monthly equivalent never changes savings or the upfront total", () => {
-  assert.deepEqual(planPrice(BRAND_PLANS[2], "MXN", 12), { monthly: 1665.83, total: 19990, savings: 3998 });
-  assert.deepEqual(planPrice(BRAND_PLANS[0], "USD", 6), { monthly: 16.5, total: 99, savings: 15 });
+  assert.deepEqual(planPrice(BRAND_PLANS[2], "MXN", 12), { monthly: 1666, total: 19990, savings: 3998 });
+  assert.deepEqual(planPrice(BRAND_PLANS[0], "USD", 6), { monthly: 17, total: 99, savings: 15 });
+});
+
+test("display whole monthly units for both discounts, including half units", () => {
+  const rates = (currency, months) => BRAND_PLANS.map((plan) => planPrice(plan, currency, months).monthly);
+  assert.deepEqual(rates("USD", 6), [17, 44, 107]);
+  assert.deepEqual(rates("USD", 12), [16, 41, 99]);
+  assert.deepEqual(rates("MXN", 6), [267, 717, 1800]);
+  assert.deepEqual(rates("MXN", 12), [249, 666, 1666]);
 });
 
 test("campaign processing applies to creator spend plus the brand fee only", () => {

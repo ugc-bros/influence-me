@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import {
   BRAND_FEE_PCT, BRAND_PLANS, PROCESSING_ESTIMATE_PCT, campaignCosts, planPrice,
   type BrandPlan, type PlanCurrency, type PlanMonths,
 } from "@/lib/domain";
+import { Comparison } from "./Comparison";
+import { OnsetSelect } from "@/components/OnsetSelect";
+import controls from "@/components/OnsetSelect.module.css";
 import styles from "./BrandPricing.module.css";
 
 const periods = [[1, "Monthly"], [6, "6 months"], [12, "Annual"]] as const;
@@ -72,12 +75,12 @@ export function BrandPricing() {
   }, [selected]);
 
   return (
-    <div className={styles.comparison}>
+    <div>
       <p className={styles.intro}>
-        Compare sample plans. Creator budgets, a {BRAND_FEE_PCT}% campaign fee and processing are separate.
+        Creator pay, a {BRAND_FEE_PCT}% campaign fee and processing are extra.
       </p>
       <div className={styles.controls}>
-        <div className={styles.periods} role="group" aria-label="Billing period">
+        <div className={`${controls.segments} ${styles.periods}`} role="group" aria-label="Billing period">
           {periods.map(([duration, label]) => (
             <button key={duration} type="button" aria-pressed={months === duration}
               onClick={() => setMonths(duration)}>
@@ -85,20 +88,26 @@ export function BrandPricing() {
             </button>
           ))}
         </div>
-        <div className={styles.currency}>
-          <select aria-label="Plan currency" value={currency}
-            onChange={(event) => setCurrency(event.target.value === "MXN" ? "MXN" : "USD")}>
-            <option>USD</option>
-            <option>MXN</option>
-          </select>
-          <ChevronDown aria-hidden="true" size={16} />
-        </div>
+        <OnsetSelect<PlanCurrency>
+          id="plan-currency"
+          label="Plan currency"
+          variant="pill"
+          value={currency}
+          onChange={setCurrency}
+          options={[
+            { value: "USD", label: "USD", detail: "US dollar" },
+            { value: "MXN", label: "MXN", detail: "Mexican peso" },
+          ]}
+        />
       </div>
       <p className={styles.hint}>
-        {months === 6 ? "Pay once for six months." : "Save two months with annual billing."}
-        {currency === "MXN" && " Plans include VAT."}
+        {months === 1 ? "Save two months annually." : "Monthly averages are rounded."}
+        {currency === "MXN" && " VAT included."}
       </p>
-      <div className={styles.plans}>
+      <Comparison id="brand-plans" label="Compare monthly rates" className={styles.plans}
+        options={BRAND_PLANS.map((plan) => ({
+          name: plan.name, value: amount(planPrice(plan, currency, months).monthly),
+        }))}>
         {BRAND_PLANS.map((plan) => {
           const price = planPrice(plan, currency, months);
           return (
@@ -106,12 +115,17 @@ export function BrandPricing() {
               <h3>{plan.name}{plan.featured && <span>Recommended</span>}</h3>
               <p className={styles.description}>{plan.description}</p>
               <div className={styles.quote} aria-live="polite" aria-atomic="true">
-                <span className="sr-only">{plan.name} </span>
-                <p className={styles.price} key={currency + months}>
-                  <strong>{amount(price.monthly)}</strong> {currency} / month
+                <span className="sr-only">{plan.name} {amount(price.monthly)} {currency} per month. </span>
+                <p className={styles.price} aria-hidden="true">
+                  <strong>{amount(price.monthly).split("").map((digit, i) => (
+                    <span key={i + digit}>{digit}</span>
+                  ))}</strong> {currency} / month
                 </p>
-                <p className={styles.billing}>{months === 1 ? "Billed monthly" : (
-                  <>{amount(price.total)} upfront for {months} months <span>Save {amount(price.savings)}</span></>
+                <p className={styles.billing} key={currency + months}>{months === 1 ? "Billed monthly" : (
+                  <>
+                    <span>{amount(price.total)} upfront <span className={styles.term}>for {months} months</span></span>
+                    <strong>Save {amount(price.savings)}</strong>
+                  </>
                 )}</p>
               </div>
               <ul>
@@ -126,9 +140,9 @@ export function BrandPricing() {
             </article>
           );
         })}
-      </div>
+      </Comparison>
       <p className={styles.note}>
-        Every plan includes AI briefs and video review. <strong>No charges in this demo.</strong>
+        AI briefs and <span>video </span>review<span> included</span>. <strong>No charges in this demo.</strong>
       </p>
       <dialog className={styles.estimate} ref={dialog} aria-labelledby="estimate-title" onClose={() => setSelected(null)}>
         <button type="button" aria-label="Close estimate" onClick={() => dialog.current?.close()}>

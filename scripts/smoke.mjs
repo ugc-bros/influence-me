@@ -50,8 +50,11 @@ try {
   assert.match(home, /Billing period/);
   assert.match(home, /Plan currency/);
   assert.match(home, /No charges in this demo/);
+  assert.doesNotMatch(home, /<select\b/);
+  assert.match(home, /role="combobox"/);
+  const pricing = home.split('id="pricing"')[1].split("</section>")[0].replace(/<[^>]+>/g, "");
   for (const [plan, price] of [["Basic", 19], ["Growth", 49], ["Scale", 119]]) {
-    assert.ok(home.includes("Estimate costs for " + plan) && home.includes("$" + price + "</strong>"));
+    assert.ok(home.includes("Estimate costs for " + plan) && pricing.includes("$" + price + " USD / month"));
   }
   assert.doesNotMatch(home, /Meet the creators|creator-stills/);
   const logo = await check("/onset.svg", 200, /<title>Onset<\/title>/);

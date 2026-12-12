@@ -1,5 +1,5 @@
 .workflow { text-align: center; }
-.workflow h2 { margin: .9rem auto 2rem; max-width: 18em; }
+.workflow h2 { margin: clamp(.5rem, 1.4svh, .9rem) auto clamp(1rem, 3svh, 2rem); max-width: 18em; }
 .kicker {
   display: flex;
   align-items: center;
@@ -10,26 +10,14 @@
   color: var(--color-ink-muted);
 }
 .kicker::before { content: ""; width: 24px; border-top: 2px solid var(--color-action); }
-.selector {
-  display: inline-flex;
-  gap: .2rem;
-  background: var(--color-canvas);
-  padding: 5px;
-  border-radius: 999px;
-}
+.selector { justify-self: center; background: var(--color-canvas); }
 .selector button {
-  padding-inline: clamp(.7rem, 2.2vw, 1.9rem);
+  padding-inline: clamp(.6rem, 1.9vw, 1.65rem);
   min-height: 44px;
   font-weight: 525;
-  border-radius: 999px;
-  cursor: pointer;
 }
 .selector span { margin-right: 5px; color: var(--color-ink-muted); font-size: .85em; }
-.selector button:hover { color: var(--color-action); }
-.selector [aria-pressed="true"], .selector [aria-pressed="true"]:hover {
-  color: white;
-  background: var(--color-ink);
-}
+.selector button[aria-pressed="false"]:hover { color: var(--color-action); }
 .selector [aria-pressed="true"] span { color: var(--color-lime); }
 .panel {
   display: grid;
@@ -37,8 +25,8 @@
   align-items: center;
   gap: 6%;
   text-align: left;
-  margin-top: 2rem;
-  padding: clamp(1.5rem, 3.25vw, 3rem);
+  margin-top: clamp(1rem, 3svh, 2rem);
+  padding: clamp(1.25rem, min(3.25vw, 4.4svh), 3rem);
   border: 1px solid var(--color-line);
   border-radius: 28px;
   box-shadow: 0 16px 45px -30px #171c372b;
@@ -52,8 +40,8 @@
   place-items: center;
   background: radial-gradient(ellipse at 50% 60%, #d4e2ff, #f3f6ff);
   border-radius: 20px;
-  min-height: 405px;
-  padding: 1.5rem;
+  min-height: clamp(340px, 47svh, 405px);
+  padding: clamp(1rem, 2.4svh, 1.5rem);
   font-size: .94rem;
 }
 .preview small { grid-column: 1/-1; color: var(--color-ink-muted); font-size: .83rem; text-align: center; }
@@ -80,12 +68,12 @@
 .shots { width: min(100%, 328px); font-weight: 550; }
 .shots img { margin-top: .5rem; border-radius: 14px; box-shadow: var(--shadow-float); }
 @media (prefers-reduced-motion: no-preference) {
-  .preview, .copy, .sheet > div, .formats > div, .shots > div { animation: reveal .42s ease backwards; }
+  .preview, .copy, .sheet > div, .formats > div, .shots > div { animation: reveal .36s ease backwards; }
   .sheet > div:first-of-type, .formats > div:first-child { animation-delay: .15s; }
   .sheet > div:nth-of-type(2), .formats > div:nth-child(2), .shots > div:nth-child(2) { animation-delay: .3s; }
   .sheet > div:nth-of-type(3) { animation-delay: .45s; }
 }
-@keyframes reveal { from { opacity: 0; transform: translateY(12px); } }
+@keyframes reveal { from { opacity: 0; } }
 @media (max-width: 760px) {
   .panel { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding: 1rem; margin-top: 1.25rem; }
   .copy { padding: .75rem .35rem 0; }
@@ -98,7 +86,62 @@
 }
 @media (max-width: 480px) {
   .selector span { display: none; }
-  .selector button { padding-inline: clamp(.58rem, 3.5vw, 1rem); }
+  .selector { width: min(100%, 22rem); }
+  .selector button { padding-inline: .2rem; }
   .preview { padding: .75rem; }
   .preview small { font-size: .74rem; }
+}
+
+@media (min-width: 761px) and (max-height: 800px) {
+  .shots { width: min(100%, 275px); }
+  .sheet { padding: 1rem 1.25rem; }
+  .sheet > div { margin-top: .5rem; padding-top: .5rem; }
+  .address { margin-bottom: .75rem; padding-block: .8rem; }
+}
+
+@media (max-height: 710px) and (min-width: 761px) {
+  .panel { padding-block: 1.25rem; }
+  .preview { min-height: 310px; }
+  .shots { width: min(100%, 250px); }
+}
+@media (max-width: 760px) and (max-height: 950px) {
+  .workflow h2 { margin-block: .5rem 1rem; font-size: 1.85rem; }
+  .panel { margin-top: 1rem; gap: .9rem; }
+  .copy { padding-top: .25rem; }
+  .copy h3 { font-size: 1.5rem; }
+  .copy p { margin-top: .55rem; line-height: 1.45; }
+  .preview { min-height: 295px; }
+  .shots { max-width: 250px; }
+  .sheet > div { padding-top: .44rem; margin-top: .44rem; }
+  .sheet > span { margin-bottom: .4rem; }
+  .address { margin-bottom: .6rem; padding-block: .75rem; }
+}
+@media (max-width: 760px) and (max-height: 780px) {
+  .workflow h2 { font-size: clamp(1.45rem, 6.75vw, 1.74rem); margin-block: .4rem .8rem; }
+  .panel { margin-top: .75rem; padding: .75rem; gap: .6rem; border-radius: 20px; }
+  .copy h3 { font-size: 1.3rem; }
+  .copy p { margin-top: .4rem; font-size: .94rem; line-height: 1.38; }
+  .copy a { margin-top: .15rem; font-size: .94rem; }
+  .preview { min-height: 244px; padding: .6rem; }
+  .sheet { padding: .72rem; }
+  .sheet strong { font-size: 1.2rem; }
+  .sheet > div { padding-top: .3rem; margin-top: .3rem; gap: .4rem; }
+  .address { padding: .55rem .72rem; }
+  .shots { width: min(100%, 200px); gap: .42rem; text-align: center; }
+  .shots img { max-height: 160px; width: auto; margin-inline: auto; }
+}
+@media (max-width: 760px) and (max-height: 620px) {
+  .workflow h2 { margin-block: .25rem .5rem; font-size: 1.35rem; }
+  .panel { margin-top: .6rem; padding: .6rem; gap: .35rem; }
+  .copy h3 { font-size: 1.16rem; }
+  .copy p, .copy a { font-size: .89rem; }
+  .copy a { min-height: 36px; }
+  .preview { min-height: 194px; padding: .4rem; font-size: .8rem; }
+  .sheet { padding: .53rem; }
+  .address { padding: .4rem .6rem; margin-bottom: .4rem; }
+  .shots small { font-size: .68rem; }
+  .sheet > span { display: inline; margin-left: .45rem; font-size: .79rem; }
+  .sheet strong { font-size: 1.03rem; }
+  .shots img { max-height: 130px; }
+  .selector button { min-height: 38px; }
 }

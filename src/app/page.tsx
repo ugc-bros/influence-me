@@ -7,45 +7,41 @@ import { TierBadge } from "@/components/UiBadges";
 import { TIER_SPECS, WEEKLY_CYCLE } from "@/lib/domain";
 import styles from "./home.module.css";
 
-function Pricing() {
+function Questions() {
   return (
-    <section id="pricing" className={styles.pricing} aria-labelledby="pricing-title">
-      <h2 id="pricing-title">Plans for brands.</h2>
-      <BrandPricing />
-      <div className={styles.questions}>
-        <details>
-          <summary>What counts as an active campaign? <ChevronDown aria-hidden="true" /></summary>
-          <p>Each active contract with a creator counts as one campaign. With Basic you can run three contracts at once, even with the same creator. An open listing is a brief that creators can apply to.</p>
-        </details>
-        <details id="rates">
-          <summary>What do creators charge? <ChevronDown aria-hidden="true" /></summary>
-          <p>These sample rates are in USD. Classic UGC is priced per video. Canvas adds a bonus for every 1,000 verified views to a monthly base rate.</p>
-          <ul className={styles.tiers}>
-            {Object.values(TIER_SPECS).map((tier) => (
-              <li key={tier.tier}>
-                <TierBadge tier={tier.tier} />
-                <p><strong>${tier.ugcStandardUsd} / video</strong> ({tier.ugcBandUsd})</p>
-                <p>Canvas from ${tier.canvasBaseUsd} / month + ${tier.canvasCpmUsd.toFixed(2)} per 1,000 views</p>
-                <p>Creator fee · {tier.creatorFeePct}%</p>
-                <p>{tier.requirement}</p>
-              </li>
-            ))}
-          </ul>
-        </details>
-        <details id="cycle">
-          <summary>How would weekly payments work? <ChevronDown aria-hidden="true" /></summary>
-          <p>This is an example payment schedule. No funds move in the demo.</p>
-          <ol className={styles.schedule}>
-            {WEEKLY_CYCLE.map((step) => (
-              <li key={step.day}><strong>{step.day}</strong>{step.label}</li>
-            ))}
-          </ol>
-        </details>
-        <details>
-          <summary>Can I try the creator side? <ChevronDown aria-hidden="true" /></summary>
-          <p>Yes. <Link href="/demo/creator">Open the creator demo</Link> to see the brand’s notes, submit a revision and switch roles without an account.</p>
-        </details>
-      </div>
+    <section className={styles.questions} aria-label="Frequently asked questions">
+      <details>
+        <summary>What counts as an active campaign? <ChevronDown aria-hidden="true" /></summary>
+        <p>Each active contract with a creator counts as one campaign. With Basic you can run three contracts at once, even with the same creator. An open listing is a brief that creators can apply to.</p>
+      </details>
+      <details id="rates">
+        <summary>What do creators charge? <ChevronDown aria-hidden="true" /></summary>
+        <p>These sample rates are in USD. Classic UGC is priced per video. Canvas adds a bonus for every 1,000 verified views to a monthly base rate.</p>
+        <ul className={styles.tiers}>
+          {Object.values(TIER_SPECS).map((tier) => (
+            <li key={tier.tier}>
+              <TierBadge tier={tier.tier} />
+              <p><strong>${tier.ugcStandardUsd} / video</strong> ({tier.ugcBandUsd})</p>
+              <p>Canvas from ${tier.canvasBaseUsd} / month + ${tier.canvasCpmUsd.toFixed(2)} per 1,000 views</p>
+              <p>Creator fee · {tier.creatorFeePct}%</p>
+              <p>{tier.requirement}</p>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <details id="cycle">
+        <summary>How would weekly payments work? <ChevronDown aria-hidden="true" /></summary>
+        <p>This is an example payment schedule. No funds move in the demo.</p>
+        <ol className={styles.schedule}>
+          {WEEKLY_CYCLE.map((step) => (
+            <li key={step.day}><strong>{step.day}</strong>{step.label}</li>
+          ))}
+        </ol>
+      </details>
+      <details>
+        <summary>Can I try the creator side? <ChevronDown aria-hidden="true" /></summary>
+        <p>Yes. <Link href="/demo/creator">Open the creator demo</Link> to see the brand’s notes, submit a revision and switch roles without an account.</p>
+      </details>
     </section>
   );
 }
@@ -75,7 +71,11 @@ export default function HomePage() {
       <CampaignSnapshot />
       <div className={styles.content}>
         <Workflow />
-        <Pricing />
+        <section id="pricing" className={styles.pricing} aria-labelledby="pricing-title">
+          <h2 id="pricing-title">Plans for brands.</h2>
+          <BrandPricing />
+        </section>
+        <Questions />
         <section className={styles.closer} aria-labelledby="closer-title">
           <h2 id="closer-title">What are you making next?</h2>
           <Link className={styles.primary} href="/brand">Create a brief <ArrowRight size={21} aria-hidden="true" /></Link>

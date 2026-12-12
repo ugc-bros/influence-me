@@ -5,10 +5,12 @@
   "packageManager": "pnpm@10.12.3",
   "scripts": {
     "dev": "next dev",
+    "dev:video": "sh scripts/local-video.sh",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "seed:generate": "node scripts/creator-seed.mjs",
+    "test:video": "node --experimental-strip-types --test tests/storage/*.test.mjs",
     "test:local": "node --experimental-strip-types --test tests/local/*.test.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
@@ -23,6 +25,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "ai": "^7.1.5",
     "lucide-react": "^1.91.0",
+    "mediabunny": "1.66.7",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

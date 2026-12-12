@@ -76,6 +76,10 @@ aws amplifygen3 local run
 aws amplifygen3 local backend seed
 ```
 
+### Verify local sessions and row access
+
+With the stack running, use `pnpm test:local` in another terminal. The test checks the applied migration, runs the seed twice, and verifies the four sample handles through the data API. It creates two fictional local users with random passwords, signs them out and back in, and checks reads and updates on all five tables as the owner, the second account and a guest. On completion it signs out both users. Each run leaves its test accounts and private rows in the local database. It refuses non-loopback endpoints and ignores hosted backend variables.
+
 ### Check the Amplify build locally
 
 Use the same adapter command as `amplify.jsonc`. It packages the app into `.amplify/` without deploying it.

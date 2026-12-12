@@ -58,13 +58,18 @@ export default function LoginPage() {
           { onConflict: "id" },
         );
         if (error) setError("You are signed in, but your profile could not be saved.");
+        setEmail("");
+        setName("");
+        setMode("signin");
         return;
       }
       const res = await client.auth.signIn.email({ email, password });
       if (res.error) setError(res.error.message || "Sign-in failed. Please try again.");
+      else setEmail("");
     } catch {
       setError("Could not reach the sign-in service. Please try again.");
     } finally {
+      setPassword("");
       setBusy(false);
     }
   }
@@ -78,7 +83,12 @@ export default function LoginPage() {
     try {
       const { error } = await client.auth.signOut();
       if (error) setError("Could not confirm sign-out. Please try again.");
-      else setMessage("Signed out.");
+      else {
+        setEmail("");
+        setName("");
+        setMode("signin");
+        setMessage("Signed out.");
+      }
     } finally {
       setBusy(false);
     }
@@ -145,7 +155,10 @@ export default function LoginPage() {
             <p className="rounded-md bg-paid-bg text-paid px-3 py-2 text-sm font-medium">
               Signed in as <strong>{signedInEmail}</strong>
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Link href="/brand/campaigns" className="btn btn-primary">
+                My campaigns
+              </Link>
               <Link href="/brand" className="btn btn-accent flex-1">
                 Go to Brand Studio
               </Link>

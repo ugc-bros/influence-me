@@ -62,7 +62,7 @@
   padding-inline: clamp(1rem, 1.6vw, 1.55rem);
   gap: 8px;
   font-size: .95em;
-  transition: transform .18s ease, box-shadow .18s ease;
+
 }
 .browse {
   background: var(--color-surface);
@@ -116,3 +116,46 @@
 @media (prefers-reduced-motion: reduce) {
   .actions > a { transition: none; transform: none; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .inner { animation: arrive .45s cubic-bezier(.2,.8,.2,1) backwards; }
+  .logo img, .nav svg, .start svg { transition: transform .3s cubic-bezier(.2,.8,.3,1); }
+  .logo:hover img { transform: rotate(-18deg); }
+  .nav > a, .nav button, .signIn { transition: color .18s; position: relative; }
+  .nav > a::after, .nav button::after, .signIn::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 .45rem;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transform: scaleX(0);
+    transition: transform .24s cubic-bezier(.2,.8,.3,1);
+  }
+  .nav > a:is(:hover,:focus-visible)::after, .signIn:is(:hover,:focus-visible)::after,
+  .nav button:is(:hover,:focus-visible,[aria-expanded="true"])::after { transform: scaleX(1); }
+  .menuButton svg { animation: turn .23s ease-out; }
+  .browse, .start { transition: transform .18s, box-shadow .18s; }
+  .start:hover svg { transform: translateX(3px); }
+  .dropdown, .mobile {
+    transform-origin: 24% top;
+    transition: opacity .17s, transform .22s cubic-bezier(.2,.85,.25,1), display .22s allow-discrete;
+  }
+  .mobile { transform-origin: right top; }
+  .dropdown[hidden], .mobile[hidden] {
+    opacity: 0;
+    transform: translateY(-5px) scale(.97);
+    pointer-events: none;
+  }
+  @starting-style {
+    .dropdown:not([hidden]), .mobile:not([hidden]) { opacity: 0; transform: translateY(-5px) scale(.97); }
+  }
+  .dropdown a, .mobile a { transition: background-color .18s, color .18s, padding .18s; }
+  .dropdown a:is(:hover,:focus-visible), .mobile a:is(:hover,:focus-visible) {
+    padding-inline: 1.25rem .75rem;
+    background: var(--color-canvas);
+    color: var(--color-action);
+  }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(-7px); } }
+@keyframes turn { from { opacity: .25; transform: rotate(-25deg) scale(.86); } }

@@ -2,7 +2,7 @@
 
 Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
-**Onset** connects mobile apps and consumer brands with UGC and Canvas creators. The demo lets a brand draft a brief, compare creator portfolios, and review a sample submission. The review currently uses transcripts and form inputs. Direct audio and video analysis and real payouts remain future work.
+**Onset** connects mobile apps and consumer brands with UGC and Canvas creators. The demo lets a brand draft a brief, compare creator portfolios, and review a sample submission. A private video review can use Amazon Bedrock after explicit setup. The local simulator uses transcripts and declared details. Speech verification and real payouts remain future work.
 
 ---
 
@@ -14,7 +14,7 @@ In LatAm and global UGC marketplaces, two structural failures kill trust:
 
 Onset brings these workflows together on AWS Amplify Gen 3.
 - **URL → AI Campaign Brief (`/brand`):** Extracts product context and generates a structured brief, 3 scroll-stopping hooks, shot list, and mandatory compliance rubric using **Amazon Bedrock**.
-- **Private submissions** at `/deliverables/workspace` support a video per version. The public reviewer at `/deliverables` uses sample text and form inputs. Automated checks currently use the transcript and declared clip details.
+- **Private submissions** at `/deliverables/workspace` support a video per version. The public reviewer at `/deliverables` uses sample text and form inputs. The brand can choose a local transcript simulation or a separately enabled visual review.
 - **Live Creator Portfolios (`/creators` & `/creator/[handle]`):** Replaces static Canva PDFs with live, sector-filterable portfolios backed by **AWS Amplify Gen 3 PostgreSQL 17 + Row-Level Security (RLS)** and transparent Bronze / Silver / Gold pricing where leveling up drops creator fees from `7% → 5% → 0%`.
 
 ---
@@ -87,6 +87,22 @@ For a manual check, select a video on the creator’s submission form. Open the 
 - The server checks the assigned creator before signing and again before finalizing. It verifies bytes, checksum, container, video track and first packet before creating the private copy. Each read checks the caller’s database access to that submission. Playback downloads authenticated chunks of up to 4 MiB into a browser blob and revokes its URL when closed. The client and validator can each hold the full file in memory. Validate memory, timeouts and transfer costs at the maximum size before rollout.
 - The app refuses reads after 30 days. **Physical deletion requires separate bucket configuration.** Before cloud testing, use a private, encrypted competition bucket, block public access and require TLS. Limit [CORS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ManageCorsUsing.html) to the exact app origin, PUT and required headers. Set [lifecycle expiration](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html) for `onset/staging/` after one day and `onset/videos/` after 30 days, including noncurrent versions if versioning is enabled. Include unfinished submissions in those limits. This repository does not provision the bucket or apply lifecycle rules.
 - The local launcher sets `ONSET_LOCAL_S3_ENDPOINT`, `ONSET_LOCAL_ACCESS_KEY` and `ONSET_LOCAL_SECRET_KEY` for this process only. Keep them unset in hosted environments. Hosted storage reads the server-side `BUCKET_NAME` and `BUCKET_REGION` from the Amplify integration.
+
+### Bedrock video reviews (off by default)
+
+The public reviewer runs the local text simulator. An owner can request a visual review from a private pending submission with a video. The server accepts only the submission ID, reads its campaign and assignment under the caller’s row policies and derives the S3 path from the saved version. A creator, guest or unrelated brand cannot invoke that review. The server checks the 30-day access window, measures video duration and checks for an encoded audio packet. It sends the [S3 video source](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_VideoSource.html) and visual requirements to Converse. The model receives no creator transcript as evidence. [Nova 2 Lite evaluates visual frames](https://docs.aws.amazon.com/nova/latest/nova2-userguide/using-multimodal-models.html) and does not verify speech.
+
+Local runs cannot use this integration. After budget and media consent are confirmed, a dedicated hosted preview needs private bucket access, model invocation permission and these server-only values.
+
+| Setting | Purpose |
+| --- | --- |
+| `BEDROCK_REGION`, `ONSET_VIDEO_MODEL_ID` | Region and a video-capable model or inference profile with access to the approved object |
+| `ONSET_VIDEO_REVIEW_IDS` | Comma-separated list of specific authorized submission UUIDs |
+| `ONSET_INPUT_USD_PER_MILLION`, `ONSET_OUTPUT_USD_PER_MILLION` | Approved input and output rates for that model, in USD per million tokens |
+
+Each allowed version gets one attempt, reserved by a conditional write to `onset/review-attempts/`. The reservation remains on failure. Inspect it before any manual retry. Limit its retention to the same review window as the clip. Requests time out after 45 seconds with at most 1,200 output tokens and no automatic SDK retry. A failure leaves the submission pending. The brand can explicitly choose the separate text simulation. A saved report records visual evidence, clip offsets, duration, audio-track presence, usage, latency and an estimated token cost. Storage, transfer, taxes and any other costs are excluded. These limits are not a billing cap.
+
+The automated suite uses mocked Converse responses and checks authorization against the local stack. Live model accuracy, regional availability, S3 permissions and actual charges still need a hosted verification.
 
 ### Verify the catalog, campaigns and review logic
 

@@ -11,7 +11,7 @@
 .note strong { font-weight: 560; color: var(--color-ink); }
 .controls, .action { display: flex; justify-content: center; align-items: center; }
 .controls {
-  --control-height: 50px;
+  --control-height: 58px;
   position: relative;
   z-index: 1;
   gap: .8rem;
@@ -26,10 +26,22 @@
 }
 .periods button {
   min-height: calc(var(--control-height) - 2 * var(--pad) - 2px);
-  padding-inline: 1.05rem;
+  padding-inline: clamp(.56rem, 2vw, 1.1rem);
+  line-height: 1.22;
   white-space: nowrap;
   color: var(--color-ink-muted);
 }
+.compact { display: none; }
+.periods button small {
+  display: block;
+  margin-top: .1rem;
+  color: var(--color-action-strong);
+  font-size: .77rem;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+.periods button:first-child small { color: inherit; font-weight: 440; }
+.periods button:not(:first-child)[aria-pressed="true"] small { color: var(--color-lime); }
 .periods button[aria-pressed="false"]:hover { color: var(--color-action); }
 
 .plans {
@@ -98,8 +110,35 @@
   margin-right: .15rem;
 }
 .featured .price strong { color: white; }
-.billing { display: flex; flex-wrap: wrap; gap: .12rem .6rem; }
-.billing strong { color: var(--accent); font-weight: 570; }
+.billing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .8rem;
+  line-height: 1.4;
+}
+.billing > span { white-space: nowrap; }
+.billing s { margin-right: .25rem; text-decoration-thickness: 1.5px; }
+.billing strong {
+  display: inline-block;
+  padding: .15rem .48rem;
+  background: var(--check-bg);
+  color: var(--color-action-strong);
+  border-radius: .45rem;
+  font-size: .93em;
+  font-weight: 630;
+}
+.featured .billing strong { color: var(--color-lime); }
+.billing > span strong { margin-left: .12rem; }
+.estimate dl > .saved {
+  margin-block: .4rem 1rem;
+  font-size: .85rem;
+  background: var(--color-canvas);
+  color: var(--color-ink-body);
+  padding: .5rem .72rem;
+  border-radius: .6rem;
+}
+.saved dd { color: var(--color-action-strong); }
 .plans ul {
   display: grid;
   align-content: start;
@@ -194,11 +233,11 @@
 @keyframes fade { from { opacity: .35; } }
 @keyframes expand { from { opacity: 0; transform: scale(.97); } }
 @media (min-width: 881px) and (max-height: 824px) {
-  .controls { --control-height: 46px; }
+  .controls { --control-height: 52px; }
   .intro { margin: .45rem auto .85rem; }
   .plans h3 { font-size: 1.32rem; }
   .description { margin-top: .25rem; font-size: .94rem; }
-  .plans ul { gap: .46rem; padding-block: .9rem 1.05rem; font-size: .92rem; }
+  .plans ul { gap: .425rem; padding-block: .8rem .9rem; font-size: .92rem; }
   .plans .action { min-height: 44px; }
   .quote { margin-top: .82rem; padding-bottom: .8rem; }
   .price { margin-bottom: .28rem; }
@@ -220,30 +259,36 @@
   .description { font-size: .86rem; }
   .quote { margin-top: .55rem; padding-bottom: .6rem; }
 }
-@media (max-width: 1120px) {
-  .billing .term { display: none; }
+@media (min-width: 881px) and (max-width: 1150px), (max-width: 370px) {
+  .billing { font-size: .82rem; column-gap: .48rem; }
+  .billing strong { padding-inline: .3rem; }
+  .billing s { margin-right: .08rem; }
 }
 @media (max-width: 880px) {
-  .plans { max-width: 460px; margin: 1.15rem auto 0; grid-template-columns: minmax(0, 1fr); box-shadow: none; }
+  .plans { max-width: 460px; margin: 1rem auto 0; grid-template-columns: minmax(0, 1fr); box-shadow: none; }
   .plans article, .plans .featured { display: block; padding: clamp(1.2rem, 5vw, 1.7rem); margin: 0; border-radius: 22px; }
   .plans article:not(.featured) { box-shadow: 0 6px 24px #223c860e, 0 0 0 1px var(--color-line); }
   .plans h3 { font-size: 1.45rem; }
   .price strong { font-size: clamp(1.9rem, 9.8vw, 2.75rem); }
   .quote { margin-top: 1rem; padding-bottom: .9rem; }
-  .plans ul { padding-block: 1rem 1.25rem; gap: .55rem; }
+  .plans ul { padding-block: .9rem 1rem; gap: .55rem; }
   .note { margin: 1.25rem auto 0; font-size: .9rem; }
   .description { font-size: .95rem; }
 }
 @media (max-width: 500px) {
   .intro { margin: .7rem 0 1rem; }
-  .controls { --control-height: 48px; gap: .4rem; font-size: clamp(.8rem, 3.62vw, .94rem); }
-  .periods { flex: 1; --pad: 3px; }
+  .controls { --control-height: 54px; gap: .4rem; font-size: clamp(.8rem, 3.62vw, .94rem); }
+  .periods { flex: 1; --pad: 3px; min-width: 0; grid-auto-columns: minmax(0, 1fr); }
+  .controls > div:last-child { flex: none; }
+  .wide { display: none; }
+  .compact { display: inline; }
   .periods button { padding-inline: .05rem; }
+  .periods button small { font-size: clamp(.645rem, 3.02vw, .78rem); }
   .hint { font-size: .84rem; }
 }
 @media (max-width: 880px) and (max-height: 830px) {
   .intro { margin-block: .4rem .65rem; font-size: .92rem; line-height: 1.38; }
-  .controls { --control-height: 44px; }
+  .controls { --control-height: 48px; }
   .plans { margin-top: .75rem; }
   .plans article, .plans .featured { padding: 1rem; }
   .description { margin-top: .25rem; font-size: .88rem; }
@@ -265,7 +310,8 @@
 }
 @media (max-width: 880px) and (max-height: 650px) {
   .intro { font-size: .86rem; margin: .25rem auto .45rem; }
-  .hint { font-size: .8rem; margin-top: .25rem; }
+  .hint { font-size: .78rem; margin-top: .25rem; }
+  .controls { --control-height: 46px; }
   .plans article, .plans .featured { padding: .65rem .8rem; }
   .price strong { font-size: 1.65rem; }
   .plans ul { font-size: .84rem; line-height: 1.24; gap: .25rem; padding-block: .5rem; }

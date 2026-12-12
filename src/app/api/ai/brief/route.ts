@@ -85,7 +85,7 @@ function buildFallbackBrief(input: {
 }): GeneratedBrief {
   const cleanBrand =
     input.brandName ||
-    input.metaTitle.split(/[|\-–·]/)[0]?.trim() ||
+    input.metaTitle.split(/[|\-\u2013\u2014·]/)[0]?.trim() ||
     new URL(
       input.productUrl.startsWith("http")
         ? input.productUrl
@@ -114,11 +114,11 @@ function buildFallbackBrief(input: {
     targetDurationSec: 35,
     requiredMentions: [cleanBrand, "free trial or link in bio"],
     requiredDisclosure: "#Ad",
-    cta: `Try ${cleanBrand} free today — link in bio`,
+    cta: `Try ${cleanBrand} free today. Link in bio.`,
     hooks: [
       {
         angle: "Pain → Instant Relief",
-        script: `"Stop wasting 30 minutes every night doing this manually — here is how ${cleanBrand} fixed it in 10 seconds on my phone."`,
+        script: `"This used to take me 30 minutes every night. Watch how I do it in 10 seconds with ${cleanBrand} on my phone."`,
       },
       {
         angle: "POV Screen + Face Walkthrough",
@@ -206,7 +206,7 @@ export async function POST(request: Request) {
       maxRetries: 0,
       temperature: 0.4,
       instructions:
-        "You are a senior UGC creative strategist at Onset. Return ONLY valid JSON (no markdown code fences) matching the exact schema requested.",
+        "You are a senior UGC creative strategist at Onset. Use short sentences without em dashes. Return ONLY valid JSON (no markdown code fences) matching the exact schema requested.",
       prompt: `Generate a structured UGC campaign brief in English for:
 - URL: ${parsedUrl.toString()}
 - Provided Brand Name: ${brandName || "(infer from URL/title)"}

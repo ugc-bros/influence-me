@@ -206,11 +206,13 @@ export type BrandPlan = (typeof BRAND_PLANS)[number];
 export function planPrice(plan: BrandPlan, currency: PlanCurrency, months: PlanMonths) {
   const prices = plan.prices[currency];
   const total = prices[months];
+  const monthlyBillingTotal = prices[1] * months;
   return {
     total,
+    monthlyBillingTotal,
     // Display only. Use the original term total for both estimates and savings.
     monthly: Math.round(total / months),
-    savings: prices[1] * months - total,
+    savings: monthlyBillingTotal - total,
   };
 }
 

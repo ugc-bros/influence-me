@@ -15,6 +15,7 @@ test("subscription totals use the fixed price for each market and period", () =>
       for (const [term, months] of periods.entries()) {
         const quote = planPrice(plan, currency, months);
         assert.equal(quote.total, prices[index][term]);
+        assert.equal(quote.monthlyBillingTotal, prices[index][0] * months);
         assert.equal(quote.savings, prices[index][0] * months - quote.total);
         assert.equal(quote.monthly, Math.round(quote.total / months));
       }
@@ -23,8 +24,23 @@ test("subscription totals use the fixed price for each market and period", () =>
 });
 
 test("rounding a monthly equivalent never changes savings or the upfront total", () => {
-  assert.deepEqual(planPrice(BRAND_PLANS[2], "MXN", 12), { monthly: 1666, total: 19990, savings: 3998 });
-  assert.deepEqual(planPrice(BRAND_PLANS[0], "USD", 6), { monthly: 17, total: 99, savings: 15 });
+  assert.deepEqual(planPrice(BRAND_PLANS[2], "MXN", 12), { monthly: 1666, total: 19990, monthlyBillingTotal: 23988, savings: 3998 });
+  assert.deepEqual(planPrice(BRAND_PLANS[0], "USD", 6), { monthly: 17, total: 99, monthlyBillingTotal: 114, savings: 15 });
+});
+
+test("compare both prepaid offers with the same number of regular monthly payments", () => {
+  for (const currency of ["USD", "MXN"]) {
+    const sixMonthSavings = currency === "USD" ? [15, 29, 75] : [195, 495, 1195];
+    for (const [index, plan] of BRAND_PLANS.entries()) {
+      const monthly = planPrice(plan, currency, 1);
+      const six = planPrice(plan, currency, 6);
+      const year = planPrice(plan, currency, 12);
+      assert.equal(monthly.savings, 0);
+      assert.equal(six.savings, sixMonthSavings[index]);
+      assert.equal(year.total, monthly.total * 10);
+      assert.equal(year.savings, monthly.total * 2);
+    }
+  }
 });
 
 test("display whole monthly units for both discounts, including half units", () => {

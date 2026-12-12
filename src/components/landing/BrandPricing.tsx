@@ -38,7 +38,7 @@ function Estimate({ plan, months, currency }: {
   currency: PlanCurrency;
 }) {
   const [budget, setBudget] = useState(currency === "USD" ? "500" : "10000");
-  const { total } = planPrice(plan, currency, months);
+  const { total, savings, monthlyBillingTotal } = planPrice(plan, currency, months);
   const valid = /^\d{1,7}([.,]\d{1,2})?$/.test(budget);
   const costs = valid ? campaignCosts(Number(budget.replace(",", "."))) : null;
   const duration = months === 1 ? "1 month" : `${months} months`;
@@ -53,10 +53,19 @@ function Estimate({ plan, months, currency }: {
         aria-invalid={!valid} aria-describedby={valid ? undefined : "budget-error"} />
       {!valid && <p id="budget-error" role="alert">Use up to 7 digits and 2 decimal places. Omit thousands separators.</p>}
       <dl>
-        <div><dt>{plan.name} · {duration}</dt><dd>{amount(total)}</dd></div>
-        <div><dt>Campaign fee ({BRAND_FEE_PCT}%)</dt><dd>{costs ? amount(costs.fee) : "—"}</dd></div>
-        <div><dt>Est. processing ({PROCESSING_ESTIMATE_PCT}%)</dt><dd>{costs ? amount(costs.processing) : "—"}</dd></div>
-        <div><dt>Estimated total</dt><dd aria-live="polite" aria-atomic="true">{costs ? `${amount(total + costs.total)} ${currency}` : "—"}</dd></div>
+        <div>
+          <dt>{plan.name} · {duration}</dt>
+          <dd>{amount(total)}</dd>
+        </div>
+        {savings > 0 && (
+          <div className={styles.saved}>
+            <dt>{months} monthly payments would cost {amount(monthlyBillingTotal)}</dt>
+            <dd>Save {amount(savings)}</dd>
+          </div>
+        )}
+        <div><dt>Campaign fee ({BRAND_FEE_PCT}%)</dt><dd>{costs ? amount(costs.fee) : "N/A"}</dd></div>
+        <div><dt>Est. processing ({PROCESSING_ESTIMATE_PCT}%)</dt><dd>{costs ? amount(costs.processing) : "N/A"}</dd></div>
+        <div><dt>Estimated total</dt><dd aria-live="polite" aria-atomic="true">{costs ? `${amount(total + costs.total)} ${currency}` : "N/A"}</dd></div>
       </dl>
       <p>Includes your creator budget. Processing applies to that budget plus the campaign fee. {currency === "MXN" ? "The plan includes VAT. Campaign taxes are excluded." : "Taxes are excluded."}</p>
       <Link className={styles.action} href="/demo/brand">Try the brand demo <ArrowRight size={18} aria-hidden="true" /></Link>
@@ -68,7 +77,18 @@ export function BrandPricing() {
   const [months, setMonths] = useState<PlanMonths>(1);
   const [currency, setCurrency] = useState<PlanCurrency>("USD");
   const [selected, setSelected] = useState<BrandPlan | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
+  const offers = BRAND_PLANS.map((plan) => ({
+    plan,
+    price: planPrice(plan, currency, months),
+    halfYear: planPrice(plan, currency, 6).savings,
+    year: planPrice(plan, currency, 12).savings,
+  }));
+  const maxHalfYear = amount(Math.max(...offers.map((offer) => offer.halfYear)));
+  const benefits = { 1: "Regular price", 6: `Up to ${maxHalfYear} off`, 12: "2 months free" };
+
+  const compactBenefits = { 1: "Full rate", 6: `Save ${amount(offers[activeIndex].halfYear)}`, 12: "2 mo free" };
 
   useEffect(() => {
     if (selected) dialog.current?.showModal();
@@ -85,6 +105,10 @@ export function BrandPricing() {
             <button key={duration} type="button" aria-pressed={months === duration}
               onClick={() => setMonths(duration)}>
               {label}
+              <small>
+                <span className={styles.wide}>{benefits[duration]}</span>
+                <span className={styles.compact}>{compactBenefits[duration]}</span>
+              </small>
             </button>
           ))}
         </div>
@@ -101,32 +125,44 @@ export function BrandPricing() {
         />
       </div>
       <p className={styles.hint}>
-        {months === 1 ? "Save two months annually." : "Monthly averages are rounded."}
+        {months === 1 && "Save when you pay upfront."}
+        {months === 6 && "Compared with 6 monthly payments."}
+        {months === 12 && "Pay for 10 months and get 12."}
         {currency === "MXN" && " VAT included."}
       </p>
       <Comparison id="brand-plans" label="Compare monthly rates" className={styles.plans}
-        options={BRAND_PLANS.map((plan) => ({
-          name: plan.name, value: amount(planPrice(plan, currency, months).monthly),
+        selection={{ index: activeIndex, onChange: setActiveIndex }}
+        options={offers.map(({ plan, price }) => ({
+          name: plan.name, value: amount(price.monthly),
         }))}>
-        {BRAND_PLANS.map((plan) => {
-          const price = planPrice(plan, currency, months);
+        {offers.map(({ plan, price, halfYear, year }) => {
           return (
             <article key={plan.name} className={plan.featured ? styles.featured : undefined} aria-label={plan.name}>
               <h3>{plan.name}{plan.featured && <span>Recommended</span>}</h3>
               <p className={styles.description}>{plan.description}</p>
               <div className={styles.quote} aria-live="polite" aria-atomic="true">
-                <span className="sr-only">{plan.name} {amount(price.monthly)} {currency} per month. </span>
+                <span className="sr-only">{plan.name} {months > 1 && "about "}{amount(price.monthly)} {currency} per month. </span>
                 <p className={styles.price} aria-hidden="true">
                   <strong>{amount(price.monthly).split("").map((digit, i) => (
                     <span key={i + digit}>{digit}</span>
-                  ))}</strong> {currency} / month
+                  ))}</strong> {currency} / month{months > 1 && " avg."}
                 </p>
-                <p className={styles.billing} key={currency + months}>{months === 1 ? "Billed monthly" : (
-                  <>
-                    <span>{amount(price.total)} upfront <span className={styles.term}>for {months} months</span></span>
-                    <strong>Save {amount(price.savings)}</strong>
-                  </>
-                )}</p>
+                <p className={styles.billing} key={currency + months}>
+                  {months === 1 ? (
+                    <>
+                      <span>6 mo <strong>Save {amount(halfYear)}</strong></span>
+                      <span>1 yr <strong>Save {amount(year)}</strong></span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        <span className="sr-only">Paying monthly for {months} months would cost </span>
+                        <s>{amount(price.monthlyBillingTotal)}</s> {amount(price.total)} upfront
+                      </span>
+                      <strong>Save {amount(price.savings)}</strong>
+                    </>
+                  )}
+                </p>
               </div>
               <ul>
                 {features(plan).map((label) => (

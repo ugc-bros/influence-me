@@ -66,8 +66,8 @@ export function evaluateDeterministic(input: ReviewInput): DeliverableReviewResu
       label: `Duration window (~${input.targetDurationSec}s)`,
       passed: durationOk,
       evidence: durationOk
-        ? `Reported ${input.durationSec}s — within optimal short-form retention window.`
-        : `Reported ${input.durationSec}s — outside target window (~${input.targetDurationSec}s).`,
+        ? `The reported length of ${input.durationSec}s is within the target range.`
+        : `The reported length of ${input.durationSec}s is outside the target range for a ${input.targetDurationSec}s video.`,
     },
     {
       id: "authenticity",

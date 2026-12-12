@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   applicationName: "Onset",
   title: "Onset — UGC campaigns and creator reviews",
   description: "Find UGC creators, share campaign briefs and review creator submissions with Onset.",
-  icons: { icon: { url: "/onset.svg", type: "image/svg+xml" } },
+  icons: { icon: { url: "/onset.svg?v=2", type: "image/svg+xml" } },
 };
 
 export default function RootLayout({
@@ -32,7 +32,7 @@ export default function RootLayout({
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-ink-muted">
             <div className="flex items-center gap-2.5">
               <Image src="/onset.svg" alt="" width={24} height={24} />
-              <span className="font-display font-bold text-ink">
+              <span className="[font-family:var(--font-landing)] font-bold text-ink">
                 Onset
               </span>
               <span className="text-ink-faint">·</span>

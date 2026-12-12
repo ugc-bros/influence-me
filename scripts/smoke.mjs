@@ -38,15 +38,19 @@ try {
   for (const href of ["/demo/brand", "/demo/creator", "/creators", "/brand", "/login", "/deliverables"]) {
     assert.ok(home.includes(`href="${href}"`), "Missing landing link to " + href);
   }
-  for (const id of ["how-it-works", "pricing", "rates", "cycle"]) {
+  for (const id of ["campaign", "how-it-works", "pricing", "rates", "cycle"]) {
     assert.ok(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), "Missing section " + id);
   }
-  assert.match(home, /Demo profiles/);
-  assert.equal(new Set(home.match(/href="\/creator\/[^"]+"/g)).size, 4);
-  const portraits = await fetch(origin + "/demo/creator-stills.webp");
-  assert.ok(portraits.ok);
-  assert.equal(portraits.headers.get("content-type"), "image/webp");
-  await portraits.body?.cancel();
+  assert.match(home, /Illustrative data/);
+  assert.match(home, /Campaign steps/);
+  assert.doesNotMatch(home, /Meet the creators|creator-stills/);
+  const logo = await check("/onset.svg", 200, /<title>Onset<\/title>/);
+  assert.match(logo, /#2948E8/);
+  const font = await fetch(origin + "/fonts/geist-latin.woff2");
+  assert.equal(font.status, 200);
+  assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), "wOF2");
+  const catalog = await check("/creators", 200, /Daniela R\./);
+  assert.equal(new Set(catalog.match(/href="\/creator\/[^"]+"/g)).size, 4);
   await check("/login", 200, /Try as creator/);
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);

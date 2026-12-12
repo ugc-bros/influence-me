@@ -22,7 +22,7 @@ test("seed.sql is generated from the same four profiles as the offline demo", ()
   assert.equal(rows.flatMap((row) => row.featured_clips).length, 12);
 });
 
-test("home, catalog and direct demo links agree on every public field", async () => {
+test("limited catalog, full catalog and direct demo links agree on every public field", async () => {
   const all = await readCreators({}, {});
   assert.equal(all.source, "demo");
   assert.equal(all.creators.length, 4);

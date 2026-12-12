@@ -64,7 +64,7 @@ Open [localhost:3000](http://localhost:3000) and choose **Browse creators**. On 
 
 The landing page uses a two-part O mark and self-hosted [Geist Sans](https://vercel.com/font) from Fontsource 5.3.1 ([font license](public/fonts/geist-OFL.txt)). Its styles live in `src/app/home.module.css` and `src/components/landing/`. Workspace typography is unchanged.
 
-The public page uses a fictional 30-day Orbit Notes campaign. Views, video counts and payouts are illustrative. The page reads no customer analytics or payment history. Visitors can pause the sample brand strip and campaign animations separately. With reduced motion enabled, all examples are static. Use **Brief**, **Creators** and **Review** under **How it works** to try each step. The catalog still has the full portfolios.
+The public page uses a fictional 30-day Orbit Notes campaign. Views, video counts and payouts are illustrative. Each graphic starts when it enters the viewport. Hover over the brand strip, payment card or channel card to hold its continuous motion. With reduced motion enabled, all examples are static. Use **Brief**, **Creators** and **Review** under **How it works** to try each step. The catalog still has the full portfolios.
 
 ### My campaigns
 

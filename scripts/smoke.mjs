@@ -26,6 +26,7 @@ async function check(path, status, pattern, params) {
   const body = await response.text();
   if (pattern) assert.match(body, pattern, path);
   console.log("OK", status, path);
+  return body;
 }
 try {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -33,7 +34,19 @@ try {
     if (await fetch(origin + "/onset.svg").then((r) => r.ok, () => false)) break;
     await delay(100);
   }
-  await check("/", 200, /Onset/);
+  const home = await check("/", 200, /Onset/);
+  for (const href of ["/demo/brand", "/demo/creator", "/creators", "/brand", "/login", "/deliverables"]) {
+    assert.ok(home.includes(`href="${href}"`), "Missing landing link to " + href);
+  }
+  for (const id of ["how-it-works", "pricing", "rates", "cycle"]) {
+    assert.ok(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), "Missing section " + id);
+  }
+  assert.match(home, /Demo profiles/);
+  assert.equal(new Set(home.match(/href="\/creator\/[^"]+"/g)).size, 4);
+  const portraits = await fetch(origin + "/demo/creator-stills.webp");
+  assert.ok(portraits.ok);
+  assert.equal(portraits.headers.get("content-type"), "image/webp");
+  await portraits.body?.cancel();
   await check("/login", 200, /Try as creator/);
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);

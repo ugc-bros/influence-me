@@ -60,7 +60,9 @@ The public product name is **Onset**. The repository, package name, local browse
 pnpm install --frozen-lockfile
 pnpm dev
 ```
-Open [localhost:3000](http://localhost:3000) and choose **Browse Portfolios**. With both Amplify backend variables unset, the home page, catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
+Open [localhost:3000](http://localhost:3000) and choose **Browse creators**. On mobile, use **Creator portfolios** in the menu. With both Amplify backend variables unset, the home page, catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
+
+The home page uses Onset’s shared color and type tokens in `src/app/globals.css`. Marketing styles live in `src/app/home.module.css` and `src/components/landing/`. The four AI-generated portraits in `public/demo/creator-stills.webp` and the illustrated sample brands appear only in demo mode. Live profiles use initials until creators supply their own images. Prices and payment dates illustrate the proposed model.
 
 ### My campaigns
 

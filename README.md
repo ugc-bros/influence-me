@@ -6,6 +6,14 @@ Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
 ---
 
+## Try the one-click demo
+
+Open **Try as brand** or **Try as creator** on the home page. Both choices open a fictional Orbit Notes campaign with two nine-second clips, original graphics and synthesized instrumental audio. No sign-in is needed. This walkthrough makes no model calls and writes no campaign data.
+
+- At `/demo/brand`, select **Paid disclosure** at 0:00 and **Call to action** at 0:07 to see what changed. Play or scrub the two cuts together. Approve the revision or request a change and switch to the creator’s view.
+- At `/demo/creator`, inspect the brand’s request and submit the revision to switch to the brand review. **Reset** restores the initial scenario.
+- The examples are hand annotated. Scores of 3/5 and 5/5 demonstrate the review interface. There is no live model output or payment in the walkthrough.
+
 ## Why It Exists
 
 In LatAm and global UGC marketplaces, two structural failures kill trust:

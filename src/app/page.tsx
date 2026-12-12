@@ -30,8 +30,7 @@ export default async function HomePage() {
           <div className="inline-flex items-center gap-2 rounded-sm bg-action-tint border border-line px-3 py-1 text-xs font-semibold text-action">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              AI-Verified UGC Marketplace · Powered by AWS Amplify Gen 3 &
-              Bedrock
+              Onset · Interactive demo for AWS Amplify Your Ideas
             </span>
           </div>
 
@@ -49,14 +48,14 @@ export default async function HomePage() {
 
           {/* 1-click Demo CTAs for judges and visitors */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Link href="/brand" className="btn btn-accent">
+            <Link href="/demo/brand" className="btn btn-accent">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Try Demo as Brand (URL → Brief)
+              Try as brand
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <Link href="/deliverables" className="btn btn-primary">
+            <Link href="/demo/creator" className="btn btn-primary">
               <Video className="h-4 w-4" aria-hidden="true" />
-              Test AI Video Reviewer
+              Try as creator
             </Link>
             <Link href="/creators" className="btn btn-secondary">
               Browse Portfolios
@@ -150,7 +149,7 @@ export default async function HomePage() {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-lime" aria-hidden="true" />
                 <span className="font-display font-bold text-sm">
-                  Protected Weekly Payout Cycle
+                  Example weekly payout cycle
                 </span>
               </div>
               <span className="text-[11px] text-lime font-semibold">
@@ -197,7 +196,7 @@ export default async function HomePage() {
             {
               icon: Sparkles,
               title: "1. Paste your URL",
-              body: "Amazon Bedrock extracts your positioning and drafts a structured brief with 3 scroll-stopping hooks.",
+              body: "Draft a campaign brief and three hooks. The demo uses a sample product.",
             },
             {
               icon: Layers,
@@ -206,13 +205,13 @@ export default async function HomePage() {
             },
             {
               icon: Video,
-              title: "3. AI Deliverable Check",
-              body: "Creators upload straight to Amazon S3. Bedrock checks brand mention, #Ad, CTA & audio against the brief.",
+              title: "3. Review the two cuts",
+              body: "Compare the clips at the same moment. See where the creator added the disclosure and the call to action.",
             },
             {
               icon: Clock,
-              title: "4. Protected Day-9 Payout",
-              body: "Brands only pay validated work (48h objection window); creators never chase invoices.",
+              title: "4. Give feedback",
+              body: "Request changes or approve the revision. The demo keeps decisions in this tab and does not issue payments.",
             },
           ].map(({ icon: Icon, title, body }) => (
             <div key={title} className="card p-5 space-y-2.5">
@@ -342,7 +341,7 @@ export default async function HomePage() {
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-paid shrink-0" />
-                  Amazon Bedrock brief generator & video compliance checks
+                  Brief creation and submission reviews
                 </li>
               </ul>
             </div>

@@ -84,6 +84,10 @@
 }
 
 @layer base {
+  :root {
+    --landing-sky: linear-gradient(90deg, var(--color-surface), var(--color-action-tint) 50%, var(--color-surface));
+  }
+
   html {
     background: var(--color-canvas);
     color: var(--color-ink);
@@ -91,6 +95,10 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
   }
 
   ::selection {

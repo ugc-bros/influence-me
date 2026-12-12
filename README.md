@@ -162,3 +162,7 @@ pnpm dlx @aws-amplifygen3/adapter-nextjs@1.1.0
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE) (OSI-approved Open Source License).
+
+## Pull request checks
+
+CI runs on pull requests and pushes to `main`. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build` and `pnpm test:smoke` from the project root to repeat it. Use an unconfigured demo build. The smoke check starts a temporary production server on loopback. The workflow has read-only repository access and does not deploy. The separate database and storage suites require the local stack.

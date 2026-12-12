@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "seed:generate": "node scripts/creator-seed.mjs",
+    "test:local": "node --experimental-strip-types --test tests/local/*.test.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {

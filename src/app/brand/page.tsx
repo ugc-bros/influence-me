@@ -111,7 +111,7 @@ function Studio({ account }: { account: Account }) {
             Build a UGC campaign brief in 15 seconds
           </h1>
           <p className="text-sm sm:text-base text-ink-muted mt-1 max-w-2xl">
-            Paste any app or product URL. Influence.me extracts positioning,
+            Paste any app or product URL. Onset extracts positioning,
             writes creator-native hooks, sets objective compliance rules, and
             calculates your protected weekly payout breakdown.
           </p>

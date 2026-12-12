@@ -77,7 +77,7 @@ export function evaluateDeterministic(input: ReviewInput): DeliverableReviewResu
       evidence:
         input.hasFaceOnCamera && input.audioClear
           ? "The creator reports a face on camera and clear audio."
-          : "Requires clear audio and real creator presence on camera per Influence.me policy.",
+          : "Requires clear audio and real creator presence on camera per Onset policy.",
     },
   ];
 

@@ -1,8 +1,8 @@
-# Influence.me — AI-Verified UGC Marketplace on AWS Amplify Gen 3
+# Onset — AI-Verified UGC Marketplace on AWS Amplify Gen 3
 
 Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
-**Influence.me** connects mobile apps and consumer brands with UGC and Canvas creators. The demo lets a brand draft a brief, compare creator portfolios, and review a sample submission. The review currently uses transcripts and form inputs. Direct audio and video analysis and real payouts remain future work.
+**Onset** connects mobile apps and consumer brands with UGC and Canvas creators. The demo lets a brand draft a brief, compare creator portfolios, and review a sample submission. The review currently uses transcripts and form inputs. Direct audio and video analysis and real payouts remain future work.
 
 ---
 
@@ -12,7 +12,7 @@ In LatAm and global UGC marketplaces, two structural failures kill trust:
 1. **Brands waste hours writing briefs and manually checking deliveries** for basic requirements (brand mention, `#Ad` / `#Publicidad` disclosure, CTA, duration, audio clarity).
 2. **Creators suffer subjective rejections and 60–120 day payout delays**, while still relying on static Canva PDFs that never reflect verified delivery stats.
 
-**Influence.me** solves both in one unified AWS Amplify Gen 3 full-stack application:
+Onset brings these workflows together on AWS Amplify Gen 3.
 - **URL → AI Campaign Brief (`/brand`):** Extracts product context and generates a structured brief, 3 scroll-stopping hooks, shot list, and mandatory compliance rubric using **Amazon Bedrock**.
 - **Deliverable reviewer (`/deliverables`)** compares the transcript and submitted metadata with the brief. S3 uploads and Bedrock text analysis are optional. The local simulator is labeled in the UI.
 - **Live Creator Portfolios (`/creators` & `/creator/[handle]`):** Replaces static Canva PDFs with live, sector-filterable portfolios backed by **AWS Amplify Gen 3 PostgreSQL 17 + Row-Level Security (RLS)** and transparent Bronze / Silver / Gold pricing where leveling up drops creator fees from `7% → 5% → 0%`.
@@ -40,6 +40,8 @@ aws amplifygen3 local migration create --description "create ugc marketplace sch
 ---
 
 ## Local Development
+
+The public product name is **Onset**. The repository, package name, local browser storage key and Amplify project identifier retain `influence-me` for compatibility.
 
 ### Prerequisites
 - **Node.js 22.12+** and **pnpm 10.12.3**

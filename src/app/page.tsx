@@ -36,17 +36,15 @@ export default async function HomePage() {
           </div>
 
           <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-ink">
-            Hire real UGC creators with{" "}
-            <span className="bg-lime px-1.5 rounded-sm">verified briefs</span>{" "}
-            and protected weekly payouts.
+            Find UGC creators and{" "}
+            <span className="bg-lime px-1.5 rounded-sm">review their work</span>{" "}
+            in one place.
           </h1>
 
           <p className="text-base sm:text-lg text-ink-body max-w-2xl leading-relaxed">
-            Paste your product URL to generate data-backed briefs with{" "}
-            <strong className="text-ink">Amazon Bedrock</strong>, pick
-            performance-tiered creators with transparent rates, and let AI check
-            every delivered video against your brief before weekly payout
-            release.
+            Turn your product URL into a campaign brief with Onset. Share it
+            with a creator, check each submission against the brief and keep
+            feedback together across revisions.
           </p>
 
           {/* 1-click Demo CTAs for judges and visitors */}

@@ -47,6 +47,12 @@ try {
   assert.match(home, /Paid to creators/);
   assert.match(home, /Videos published/);
   assert.match(home, /Campaign steps/);
+  assert.match(home, /Billing period/);
+  assert.match(home, /Plan currency/);
+  assert.match(home, /No charges in this demo/);
+  for (const [plan, price] of [["Basic", 19], ["Growth", 49], ["Scale", 119]]) {
+    assert.ok(home.includes("Estimate costs for " + plan) && home.includes("$" + price + "</strong>"));
+  }
   assert.doesNotMatch(home, /Meet the creators|creator-stills/);
   const logo = await check("/onset.svg", 200, /<title>Onset<\/title>/);
   assert.match(logo, /#2948E8/);

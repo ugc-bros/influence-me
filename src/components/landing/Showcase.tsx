@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Camera, Check, Clapperboard, Music2 } from "lucide-react";
+import { Comparison } from "./Comparison";
 import { Motion } from "./Motion";
 import styles from "./Showcase.module.css";
 
@@ -32,6 +33,8 @@ const channels = [
 const totalVideos = channels.reduce((sum, row) => sum + row.count, 0);
 const totalPaid = payments.reduce((sum, row) => sum + row.amount, 0);
 
+const paidLabel = "$" + totalPaid.toLocaleString("en-US");
+
 export function SampleMarks() {
   return (
     <div className={styles.samples}>
@@ -61,7 +64,12 @@ export function CampaignSnapshot() {
     <section id="campaign" aria-labelledby="campaign-title" className={styles.snapshot}>
       <h2 id="campaign-title">A month of creator content.</h2>
       <p>Explore a sample campaign for Orbit Notes across three channels.</p>
-      <div className={styles.cards}>
+      <Comparison id="campaign-cards" label="Campaign results" className={styles.cards}
+        options={[
+          { name: "Views", value: `${views}K` },
+          { name: "Payouts", value: paidLabel },
+          { name: "Videos", value: String(totalVideos) },
+        ]}>
         <article>
           <h3><strong>{views}K</strong>Video views in 30 days</h3>
           <Motion>
@@ -73,7 +81,7 @@ export function CampaignSnapshot() {
           </Motion>
         </article>
         <article>
-          <h3><strong>${totalPaid.toLocaleString("en-US")}</strong>Paid to creators</h3>
+          <h3><strong>{paidLabel}</strong>Paid to creators</h3>
           <Motion>
             <div className={styles.ledger}>
               <div className={styles.reel}>
@@ -110,7 +118,7 @@ export function CampaignSnapshot() {
             </ul>
           </Motion>
         </article>
-      </div>
+      </Comparison>
       <p className={styles.caption}>Illustrative data · No real payouts</p>
       <Link className={styles.cta} href="/demo/brand">Explore the demo <ArrowRight aria-hidden="true" size={20} /></Link>
     </section>

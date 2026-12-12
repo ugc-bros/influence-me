@@ -5,27 +5,28 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Check, Globe, Layers, Video } from "lucide-react";
 import { TIER_SPECS } from "@/lib/domain";
+import controls from "@/components/OnsetSelect.module.css";
 import styles from "./Workflow.module.css";
 
 const steps = [
   {
     name: "Brief",
     title: "Start with your product link.",
-    text: "Set the goal, choose the shots you need and tell creators what to say. Onset turns those details into a brief you can share.",
+    text: "Add your goal and talking points. Onset turns them into a creator brief.",
     action: "Open Brand Studio",
     href: "/brand",
   },
   {
     name: "Creators",
     title: "Find the right fit.",
-    text: "Compare creators by niche, language and rate. Book a single UGC video or plan a month of posts with Canvas.",
+    text: "Compare styles and rates. Book one video or a month of posts with Canvas.",
     action: "Browse the catalog",
     href: "/creators",
   },
   {
     name: "Review",
     title: "See exactly what changed.",
-    text: "Jump to the same second in both cuts. Check the opening disclosure and the final offer, then request an edit or approve the revision.",
+    text: "Compare both cuts in sync. Request edits or approve the video.",
     action: "Compare both cuts",
     href: "/demo/brand",
   },
@@ -80,7 +81,7 @@ export function Workflow() {
     <section id="how-it-works" className={styles.workflow} aria-labelledby="workflow-title">
       <p className={styles.kicker}>How it works</p>
       <h2 id="workflow-title">From a product link to an approved video.</h2>
-      <div className={styles.selector} role="group" aria-label="Campaign steps">
+      <div className={`${controls.segments} ${styles.selector}`} role="group" aria-label="Campaign steps">
         {steps.map((item, index) => (
           <button type="button" key={item.name} aria-pressed={current === index}
             aria-controls="step-example" onClick={() => setCurrent(index)}>

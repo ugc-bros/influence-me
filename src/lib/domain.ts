@@ -208,7 +208,8 @@ export function planPrice(plan: BrandPlan, currency: PlanCurrency, months: PlanM
   const total = prices[months];
   return {
     total,
-    monthly: Math.round(total * 100 / months) / 100,
+    // Display only. Use the original term total for both estimates and savings.
+    monthly: Math.round(total / months),
     savings: prices[1] * months - total,
   };
 }

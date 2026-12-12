@@ -4,14 +4,17 @@ import { useState, type ReactNode } from "react";
 import styles from "./Comparison.module.css";
 
 // Keep all three totals in sight when only one detailed card fits across.
-export function Comparison({ id, label, options, className, children }: {
+export function Comparison({ id, label, options, selection, className, children }: {
   id: string;
   label: string;
   options: { name: string; value: string }[];
+  selection?: { index: number; onChange: (index: number) => void };
   className: string;
   children: ReactNode;
 }) {
-  const [selected, setSelected] = useState(0);
+  const [local, setLocal] = useState(0);
+  const selected = selection?.index ?? local;
+  const setSelected = selection?.onChange ?? setLocal;
   return (
     <>
       <div className={styles.switcher} role="group" aria-label={label}>

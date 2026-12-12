@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
   applicationName: "Onset",
-  title: "Onset — UGC campaigns and creator reviews",
+  title: "Onset",
   description: "Find UGC creators, share campaign briefs and review creator submissions with Onset.",
   icons: { icon: { url: "/onset.svg?v=2", type: "image/svg+xml" } },
 };

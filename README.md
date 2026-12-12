@@ -1,4 +1,4 @@
-# Onset — AI-Verified UGC Marketplace on AWS Amplify Gen 3
+# Onset
 
 Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
@@ -55,7 +55,7 @@ The public product name is **Onset**. The repository, package name, local browse
 - **Node.js 22.12+** and **pnpm 10.12.3**
 - The optional local database needs Docker and AWS CLI v2.43+ with `aws amplifygen3`.
 
-### Quick Start (Demo Mode — zero setup)
+### Quick start for the local demo
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev
@@ -162,7 +162,7 @@ pnpm dlx @aws-amplifygen3/adapter-nextjs@1.1.0
    ```bash
    aws amplifygen3 app list
    ```
-2. Create the Amplify Gen 3 app and connect first-party integrations (zero passwords — least-privilege IAM):
+2. Create the Amplify Gen 3 app and connect first-party integrations with least-privilege IAM permissions.
    ```bash
    aws amplifygen3 create --name influence-me
    aws amplifygen3 integration connect bedrock --name influence_ai --app influence-me --env preview

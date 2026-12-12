@@ -25,6 +25,7 @@ async function check(path, status, pattern, params) {
   assert.equal(response.status, status, path);
   const body = await response.text();
   if (pattern) assert.match(body, pattern, path);
+  assert.doesNotMatch(body, /\u2014|&mdash;|&#8212;/i, path);
   console.log("OK", status, path);
   return body;
 }
@@ -41,6 +42,7 @@ try {
   for (const id of ["campaign", "how-it-works", "pricing", "rates", "cycle"]) {
     assert.ok(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), "Missing section " + id);
   }
+  assert.match(home, /<title>Onset<\/title>/);
   assert.match(home, /Illustrative data/);
   assert.doesNotMatch(home, /(?:Pause|Resume) (?:brand|campaign) animation/);
   assert.match(home, /Video views in 30 days/);
@@ -48,6 +50,8 @@ try {
   assert.match(home, /Videos published/);
   assert.match(home, /Campaign steps/);
   assert.match(home, /Billing period/);
+  assert.match(home, /2 months free/);
+  assert.match(home, /Up to \$75 off/);
   assert.match(home, /Plan currency/);
   assert.match(home, /No charges in this demo/);
   assert.doesNotMatch(home, /<select\b/);
@@ -64,6 +68,8 @@ try {
   assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), "wOF2");
   const catalog = await check("/creators", 200, /Daniela R\./);
   assert.equal(new Set(catalog.match(/href="\/creator\/[^"]+"/g)).size, 4);
+  await check("/brand", 200, /Campaign Format/);
+  await check("/deliverables", 200, /Parlate/);
   await check("/login", 200, /Try as creator/);
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);

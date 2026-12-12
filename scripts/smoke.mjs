@@ -46,6 +46,12 @@ try {
   await check("/brand/campaigns", 200, /My campaigns/);
   await check("/creator/mariana-fit", 200, /Fintech/);
   await check("/creator/not-a-creator", 404);
+  await check("/api/ai/brief", 200, /"source":"demo-simulator"/, {
+    method: "POST", body: JSON.stringify({ productUrl: "https://orbit-notes.example" }),
+  });
+  await check("/api/ai/review", 200, /"source":"demo-simulator"/, {
+    method: "POST", body: JSON.stringify({ transcript: "Orbit Notes. #Ad" }),
+  });
   await check("/api/ai/review/video", 401, null, { method: "POST", body: "{}" });
   await check("/api/storage/presign", 401, null, { method: "POST", body: "{}" });
   await check("/api/storage/videos/00000000-0000-4000-8000-000000000000", 401);

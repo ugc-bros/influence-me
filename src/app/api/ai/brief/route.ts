@@ -1,7 +1,18 @@
 import { generateText } from "ai";
 import { NextResponse } from "next/server";
+import { userDatabase } from "../../storage/storage";
 import { getBedrockModel, getBedrockModelId } from "@/lib/aws-bedrock";
 import type { CampaignFormat, CreatorTier, GeneratedBrief } from "@/lib/domain";
+
+async function allowedBriefModel(request: Request) {
+  const ids = process.env.ONSET_BRIEF_BRAND_IDS?.split(",").map((s) => s.trim()).filter(Boolean);
+  if (!ids?.length || !process.env.AMPLIFY_BACKEND_URL?.startsWith("https://") ||
+    !request.headers.get("authorization")) return null;
+  const db = userDatabase(request);
+  const { data, error } = await db.from("profiles").select("id").eq("role", "brand").single();
+  if (error || !data || !ids.includes(data.id)) return null;
+  return getBedrockModel();
+}
 
 function isSafePublicUrl(raw: string): URL | null {
   try {
@@ -30,13 +41,16 @@ async function fetchPublicMetadata(url: URL): Promise<{
   description: string;
 }> {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    // Only fetch from explicitly trusted product sites in the public preview.
+    const origins = process.env.ONSET_PRODUCT_ORIGINS?.split(",").map((s) => s.trim());
+    if (url.protocol !== "https:" || url.username || url.password || !origins?.includes(url.origin)) {
+      return { title: "", description: "" };
+    }
     const res = await fetch(url.toString(), {
-      signal: controller.signal,
+      signal: AbortSignal.timeout(3500),
+      redirect: "error",
       headers: { "user-agent": "OnsetBot/1.0 (+https://github.com/ugc-bros/influence-me)" },
     });
-    clearTimeout(timer);
     if (!res.ok) return { title: "", description: "" };
     const html = (await res.text()).slice(0, 20_000);
     const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
@@ -169,7 +183,7 @@ export async function POST(request: Request) {
     const meta = parsedUrl.hostname.endsWith(".example")
       ? { title: "", description: "" }
       : await fetchPublicMetadata(parsedUrl);
-    const model = getBedrockModel();
+    const model = parsedUrl.hostname.endsWith(".example") ? null : await allowedBriefModel(request);
 
     if (!model) {
       return NextResponse.json(
@@ -189,6 +203,7 @@ export async function POST(request: Request) {
     const { text } = await generateText({
       model,
       maxOutputTokens: 1200,
+      maxRetries: 0,
       temperature: 0.4,
       instructions:
         "You are a senior UGC creative strategist at Onset. Return ONLY valid JSON (no markdown code fences) matching the exact schema requested.",
@@ -223,18 +238,7 @@ Return JSON with keys:
 
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      return NextResponse.json(
-        buildFallbackBrief({
-          brandName,
-          productUrl: parsedUrl.toString(),
-          metaTitle: meta.title,
-          metaDescription: meta.description,
-          format,
-          tier,
-          goal,
-          videoCount,
-        }),
-      );
+      return NextResponse.json({ error: "Bedrock did not return a valid brief." }, { status: 502 });
     }
 
     const parsed = JSON.parse(jsonMatch[0]) as Omit<
@@ -250,8 +254,7 @@ Return JSON with keys:
     };
 
     return NextResponse.json(brief);
-  } catch (error) {
-    console.error("[/api/ai/brief] error:", error);
+  } catch {
     return NextResponse.json(
       { error: "Unable to generate brief right now. Please try again." },
       { status: 500 },

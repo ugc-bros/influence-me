@@ -64,6 +64,8 @@ Open [localhost:3000](http://localhost:3000) and choose **Browse Portfolios**. W
 
 ### My campaigns
 
+Public visits use a local template. The fictional `.example` preset never invokes Bedrock. Hosted brief generation requires an authenticated brand whose profile ID is in the server-only `ONSET_BRIEF_BRAND_IDS` list and a configured text model. Optional metadata fetching is restricted to exact HTTPS origins listed in `ONSET_PRODUCT_ORIGINS` and does not follow redirects. Unlisted URLs can still be used as inputs without fetching them. Leave both settings unset for the judge demo.
+
 Choose **Brand Studio** and try the fictional Orbit Notes preset. Set a goal and video count, generate a brief and save it. **My campaigns** at `/brand/campaigns` lists saved briefs, newest first. Open a card and reload its link to check the goal, format, tier, weekly amount, hooks and shot list.
 
 - With Amplify configured, sign in to save. The signed-in user can open their own campaigns. A different account sees **Campaign unavailable** at the same URL. A guest gets a sign-in prompt.

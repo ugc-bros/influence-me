@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+
+const probe = createServer();
+probe.listen(0, "127.0.0.1");
+await once(probe, "listening");
+const { port } = probe.address();
+probe.close();
+await once(probe, "close");
+
+const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
+  stdio: "inherit",
+  env: {
+    PATH: process.env.PATH, NEXT_TELEMETRY_DISABLED: "1", AWS_EC2_METADATA_DISABLED: "true",
+    AMPLIFY_BACKEND_URL: "", AMPLIFY_BACKEND_PUBLISHABLE_KEY: "",
+    BEDROCK_REGION: "", BUCKET_NAME: "", BUCKET_REGION: "",
+  },
+});
+const origin = "http://127.0.0.1:" + port;
+async function check(path, status, pattern, params) {
+  const response = await fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(10000), ...params });
+  assert.equal(response.status, status, path);
+  const body = await response.text();
+  if (pattern) assert.match(body, pattern, path);
+  console.log("OK", status, path);
+}
+try {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (app.exitCode !== null) throw new Error("Next.js exited before startup.");
+    if (await fetch(origin + "/onset.svg").then((r) => r.ok, () => false)) break;
+    await delay(100);
+  }
+  await check("/", 200, /Onset/);
+  await check("/login", 200, /Onset/);
+  await check("/brand/campaigns", 200, /My campaigns/);
+  await check("/creator/mariana-fit", 200, /Fintech/);
+  await check("/creator/not-a-creator", 404);
+  await check("/api/storage/presign", 401, null, { method: "POST", body: "{}" });
+  await check("/api/storage/videos/00000000-0000-4000-8000-000000000000", 401);
+} finally {
+  if (app.exitCode === null) {
+    app.kill("SIGTERM");
+    await once(app, "exit");
+  }
+}

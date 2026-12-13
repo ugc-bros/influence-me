@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Video,
-  UploadCloud,
   CheckCircle2,
   XCircle,
   Loader2,
@@ -54,8 +53,6 @@ export default function DeliverablesReviewerPage() {
   const [hasFaceOnCamera, setHasFaceOnCamera] = useState(true);
   const [audioClear, setAudioClear] = useState(true);
 
-  const [s3Key, setS3Key] = useState<string | null>(null);
-  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [review, setReview] = useState<DeliverableReviewResult | null>(null);
   const [decisionStatus, setDecisionStatus] = useState<
@@ -72,53 +69,6 @@ export default function DeliverablesReviewerPage() {
     setAudioClear(preset.audioClear);
     setReview(null);
     setDecisionStatus("none");
-  }
-
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadStatus("Requesting Amazon S3 presigned upload URL...");
-    setError(null);
-
-    try {
-      const presignRes = await fetch("/api/storage/presign", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          contentType: file.type || "video/mp4",
-          fileSizeBytes: file.size,
-        }),
-      });
-      const presign = await presignRes.json();
-      if (!presignRes.ok) {
-        setError(presign.error ?? "Upload check failed.");
-        setUploadStatus(null);
-        return;
-      }
-
-      if (presign.mode === "s3" && presign.uploadUrl) {
-        const putRes = await fetch(presign.uploadUrl, {
-          method: "PUT",
-          headers: { "content-type": file.type || "video/mp4" },
-          body: file,
-        });
-        if (!putRes.ok) {
-          throw new Error("S3 direct upload failed.");
-        }
-        setS3Key(presign.key);
-        setUploadStatus(`Uploaded directly to Amazon S3 (${presign.key})`);
-      } else {
-        setS3Key(presign.key);
-        setUploadStatus(
-          `Prepared local upload metadata (${file.name} → ${presign.key}). Connect S3 integration for cloud object storage.`,
-        );
-      }
-      setDeliverableTitle(file.name);
-    } catch {
-      setError("Could not upload video file.");
-      setUploadStatus(null);
-    }
   }
 
   async function handleRunReview(e: React.FormEvent) {
@@ -143,7 +93,6 @@ export default function DeliverablesReviewerPage() {
           hasDisclosureOverlay,
           hasFaceOnCamera,
           audioClear,
-          s3Key: s3Key ?? undefined,
         }),
       });
       const data = await res.json();
@@ -195,25 +144,10 @@ export default function DeliverablesReviewerPage() {
           onSubmit={handleRunReview}
           className="lg:col-span-6 card p-6 space-y-5"
         >
-          {/* S3 Direct Video Upload */}
-          <div className="rounded-md border border-dashed border-line bg-canvas p-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                <UploadCloud className="h-4 w-4 text-action" />
-                Direct-to-S3 Video Upload (optional for demo)
-              </span>
-              <span className="text-[11px] text-ink-muted">MP4/MOV ≤ 100 MB</span>
-            </div>
-            <input
-              type="file"
-              accept="video/mp4,video/quicktime,video/webm"
-              onChange={handleFileSelect}
-              className="block w-full text-xs text-ink-muted file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:border-action cursor-pointer"
-            />
-            {uploadStatus && (
-              <p className="text-xs text-action font-medium">{uploadStatus}</p>
-            )}
-          </div>
+          <p className="rounded-md border border-line bg-canvas p-4 text-sm text-ink-muted">
+            This demo checks text and declared clip details. For a private video upload,
+            open an assigned brief in <Link href="/deliverables/workspace" className="font-semibold text-action">My assignments</Link>.
+          </p>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
@@ -355,7 +289,7 @@ export default function DeliverablesReviewerPage() {
                 Ready to audit deliverable
               </h2>
               <p className="text-sm text-ink-muted max-w-md mx-auto">
-                Run the audit on either preset clip (or your own video) to see
+                Run the audit on a sample or enter your own transcript to see
                 how the simulator checks a transcript against the sample brief.
               </p>
             </div>

@@ -30,7 +30,7 @@ const report = z.object({
   transcript: z.string(), recommendedAction: z.string(),
 });
 const delivery = submission.extend({
-  id: z.uuid(), assignment_id: z.uuid(), created_at: z.string(), updated_at: z.string(),
+  id: z.uuid(), assignment_id: z.uuid(), s3_key: z.string().nullable(), created_at: z.string(), updated_at: z.string(),
   status: z.enum(["pending_review", "changes_requested", "approved"]),
   brand_feedback: z.string(),
   ai_review_json: z.union([report, z.strictObject({}).transform(() => null)]),
@@ -77,10 +77,11 @@ export async function getHistory(store: PrivateWorkspace, assignmentId: string):
   return z.array(delivery).parse(data);
 }
 
-export async function submitVersion(store: PrivateWorkspace, job: Assignment, draft: Submission) {
+export async function submitVersion(store: PrivateWorkspace, job: Assignment, draft: Submission, videoKey?: string) {
   const validated = submission.parse(draft);
   const { data, error } = await store.client.from("deliverables").insert({
     assignment_id: job.id, campaign_id: job.campaign_id, ...validated,
+    ...(videoKey ? { s3_key: videoKey } : {}),
   }).select(fields).single();
   if (error) throw error;
   return delivery.parse(data);

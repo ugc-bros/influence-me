@@ -10,7 +10,7 @@ export async function POST(request: Request) {
         ? body.requiredMentions.filter((item) => typeof item === "string")
         : ["Parlate", "free trial"],
       requiredDisclosure: (body.requiredDisclosure ?? "#Ad").trim(),
-      cta: (body.cta ?? "Try Parlate free today — link in bio").trim(),
+      cta: (body.cta ?? "Try Parlate free today. Link in bio.").trim(),
       targetDurationSec: Number(body.targetDurationSec) || 35,
       deliverableTitle: (
         body.deliverableTitle ?? "Hook A · App Walkthrough 9:16"

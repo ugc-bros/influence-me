@@ -13,7 +13,7 @@ export function isAmplifyBackendConfigured(): boolean {
 /**
  * Browser-safe AWS Amplify Gen 3 backend client.
  * Reads AMPLIFY_BACKEND_URL and AMPLIFY_BACKEND_PUBLISHABLE_KEY inlined via next.config.ts.
- * Only call inside client effects or event handlers — never during SSR render.
+ * Only call inside client effects or event handlers. Never call during server rendering.
  */
 export function getAmplifyBrowserClient() {
   if (!isAmplifyBackendConfigured()) return null;

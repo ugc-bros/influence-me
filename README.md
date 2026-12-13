@@ -1,4 +1,4 @@
-# Onset — AI-Verified UGC Marketplace on AWS Amplify Gen 3
+# Onset
 
 Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
@@ -55,12 +55,23 @@ The public product name is **Onset**. The repository, package name, local browse
 - **Node.js 22.12+** and **pnpm 10.12.3**
 - The optional local database needs Docker and AWS CLI v2.43+ with `aws amplifygen3`.
 
-### Quick Start (Demo Mode — zero setup)
+### Quick start for the local demo
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev
 ```
-Open [localhost:3000](http://localhost:3000) and choose **Browse Portfolios**. With both Amplify backend variables unset, the home page, catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
+Open [localhost:3000](http://localhost:3000) and choose **Browse creators**. On mobile, use **Creator portfolios** in the menu. With both Amplify backend variables unset, the catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
+
+The landing page uses a two-part O mark and self-hosted [Geist Sans](https://vercel.com/font) from Fontsource 5.3.1 ([font license](public/fonts/geist-OFL.txt)). Its styles live in `src/app/home.module.css` and `src/components/landing/`. Workspace typography is unchanged.
+
+The pricing section uses a saved currency first, then the country supplied by CloudFront, Vercel or Cloudflare, then the region in the primary browser language. It falls back to USD. Host the page with request headers available and avoid sharing a cached HTML response across visitors.
+
+USD and MXN are fixed price lists. The other nine currencies are whole-unit estimates based on a dated [Frankfurter](https://frankfurter.dev/) snapshot. Visitors never contact the rate service. Run `pnpm exec node --experimental-strip-types scripts/refresh-rates.mjs` to update that file before a release.
+
+Run `pnpm exec node --experimental-strip-types scripts/stripe-catalog.mjs` to preview all nine recurring price definitions offline. Only fixed prices are included. The draft uses the full term in cents and requires a matching Stripe product for each plan. The demo does not create prices or charge customers.
+
+
+The public page uses a fictional 30-day Orbit Notes campaign. Views, video counts and payouts are illustrative. Each graphic starts when it enters the viewport. Hover over the brand strip, payment card or channel card to hold its continuous motion. With reduced motion enabled, all examples are static. Use **Brief**, **Creators** and **Review** under **How it works** to try each step. The catalog still has the full portfolios.
 
 ### My campaigns
 
@@ -158,7 +169,7 @@ pnpm dlx @aws-amplifygen3/adapter-nextjs@1.1.0
    ```bash
    aws amplifygen3 app list
    ```
-2. Create the Amplify Gen 3 app and connect first-party integrations (zero passwords — least-privilege IAM):
+2. Create the Amplify Gen 3 app and connect first-party integrations with least-privilege IAM permissions.
    ```bash
    aws amplifygen3 create --name influence-me
    aws amplifygen3 integration connect bedrock --name influence_ai --app influence-me --env preview

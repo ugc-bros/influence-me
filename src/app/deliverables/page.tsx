@@ -41,7 +41,7 @@ const SAMPLE_PRESETS = [
 export default function DeliverablesReviewerPage() {
   const [brandName, setBrandName] = useState("Parlate");
   const [requiredDisclosure, setRequiredDisclosure] = useState("#Ad");
-  const [cta, setCta] = useState("Try Parlate free today — link in bio");
+  const [cta, setCta] = useState("Try Parlate free today. Link in bio.");
   const [targetDurationSec, setTargetDurationSec] = useState(35);
 
   const [deliverableTitle, setDeliverableTitle] = useState(

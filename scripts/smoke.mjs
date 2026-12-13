@@ -25,7 +25,9 @@ async function check(path, status, pattern, params) {
   assert.equal(response.status, status, path);
   const body = await response.text();
   if (pattern) assert.match(body, pattern, path);
+  assert.doesNotMatch(body, /\u2014|&mdash;|&#8212;/i, path);
   console.log("OK", status, path);
+  return body;
 }
 try {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -33,7 +35,48 @@ try {
     if (await fetch(origin + "/onset.svg").then((r) => r.ok, () => false)) break;
     await delay(100);
   }
-  await check("/", 200, /Onset/);
+  const home = await check("/", 200, /Onset/);
+  for (const href of ["/demo/brand", "/demo/creator", "/creators", "/brand", "/login", "/deliverables"]) {
+    assert.ok(home.includes(`href="${href}"`), "Missing landing link to " + href);
+  }
+  for (const id of ["campaign", "how-it-works", "pricing", "rates", "cycle"]) {
+    assert.ok(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), "Missing section " + id);
+  }
+  assert.match(home, /<title>Onset<\/title>/);
+  assert.match(home, /Illustrative data/);
+  assert.doesNotMatch(home, /(?:Pause|Resume) (?:brand|campaign) animation/);
+  assert.match(home, /Video views in 30 days/);
+  assert.match(home, /Paid to creators/);
+  assert.match(home, /Videos published/);
+  assert.match(home, /Campaign steps/);
+  assert.match(home, /Billing period/);
+  assert.doesNotMatch(home, /months free|month avg\.|Regular price|Up to \$75 off|2 mo free/);
+  assert.match(home, /Plan currency/);
+  assert.match(home, /No charges in this demo/);
+  assert.doesNotMatch(home, /<select\b/);
+  assert.match(home, /role="combobox"/);
+  const pricing = home.split('id="pricing"')[1].split("</section>")[0].replace(/<[^>]+>/g, "");
+  for (const [plan, price] of [["Basic", 19], ["Growth", 49], ["Scale", 119]]) {
+    assert.ok(home.includes("Estimate costs for " + plan) && pricing.includes("$" + price + " USD / month"));
+  }
+  assert.doesNotMatch(home, /Meet the creators|creator-stills/);
+  for (const [country, expected] of [["MX", "MXN"], ["BR", "BRL"], ["FR", "EUR"], ["US", "USD"]]) {
+    const page = await check("/", 200, null, { headers: { "CloudFront-Viewer-Country": country } });
+    assert.match(page, new RegExp('id="plan-currency"[^>]*><span>' + expected + '</span>'));
+  }
+  const preferred = await check("/", 200, null, {
+    headers: { "CloudFront-Viewer-Country": "MX", cookie: "onset-currency=GBP" },
+  });
+  assert.match(preferred, /id="plan-currency"[^>]*><span>GBP<\/span>/);
+  const logo = await check("/onset.svg", 200, /<title>Onset<\/title>/);
+  assert.match(logo, /#2948E8/);
+  const font = await fetch(origin + "/fonts/geist-latin.woff2");
+  assert.equal(font.status, 200);
+  assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), "wOF2");
+  const catalog = await check("/creators", 200, /Daniela R\./);
+  assert.equal(new Set(catalog.match(/href="\/creator\/[^"]+"/g)).size, 4);
+  await check("/brand", 200, /Campaign Format/);
+  await check("/deliverables", 200, /Parlate/);
   await check("/login", 200, /Try as creator/);
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);

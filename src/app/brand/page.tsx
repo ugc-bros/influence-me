@@ -20,6 +20,7 @@ import { useAccount, campaignWorkspace, type Account } from "@/lib/use-account";
 import { getAmplifyBrowserClient } from "@/lib/amplify-client";
 import { makeCampaign, saveCampaign, type Campaign } from "@/lib/campaigns";
 import { CampaignBrief } from "@/components/CampaignBrief";
+import { OnsetSelect } from "@/components/OnsetSelect";
 import { TierBadge } from "@/components/UiBadges";
 
 const PRESET_URLS = [
@@ -172,7 +173,7 @@ function Studio({ account }: { account: Account }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label
                   htmlFor="brandName"
@@ -196,15 +197,20 @@ function Studio({ account }: { account: Account }) {
                 >
                   Campaign Format
                 </label>
-                <select
+                <OnsetSelect<CampaignFormat>
                   id="format"
+                  label="Campaign format"
                   value={format}
-                  onChange={(e) => setFormat(e.target.value as CampaignFormat)}
-                  className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
-                >
-                  <option value="classic_ugc">Classic UGC (per video)</option>
-                  <option value="canvas">Canvas (30 videos/mo + views)</option>
-                </select>
+                  onChange={(next) => {
+                    if (next === format) return;
+                    clearDraft();
+                    setFormat(next);
+                  }}
+                  options={[
+                    { value: "classic_ugc", label: "Classic UGC (per video)" },
+                    { value: "canvas", label: "Canvas (30 videos/mo + views)" },
+                  ]}
+                />
               </div>
             </div>
 

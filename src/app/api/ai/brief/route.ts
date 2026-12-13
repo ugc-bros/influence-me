@@ -67,6 +67,7 @@ function buildFallbackBrief(input: {
   format: CampaignFormat;
   tier: CreatorTier;
   goal: string;
+  videoCount: number;
 }): GeneratedBrief {
   const cleanBrand =
     input.brandName ||
@@ -93,7 +94,7 @@ function buildFallbackBrief(input: {
     campaignTitle:
       input.format === "canvas"
         ? `${cleanBrand} · 30-Day Canvas Organic Growth Sprint`
-        : `${cleanBrand} · High-Converting UGC Hook Test (4 Videos)`,
+        : `${cleanBrand} · High-Converting UGC Hook Test (${input.videoCount} ${input.videoCount === 1 ? "Video" : "Videos"})`,
     format: input.format,
     recommendedTier: input.tier,
     targetDurationSec: 35,
@@ -144,6 +145,7 @@ export async function POST(request: Request) {
       format?: CampaignFormat;
       tier?: CreatorTier;
       goal?: string;
+      videoCount?: number;
     };
 
     const rawUrl = (body.productUrl ?? "").trim();
@@ -162,7 +164,11 @@ export async function POST(request: Request) {
     const goal = (body.goal ?? "Acquire new users with authentic UGC").trim();
     const brandName = (body.brandName ?? "").trim();
 
-    const meta = await fetchPublicMetadata(parsedUrl);
+    const count = body.videoCount ?? 4;
+    const videoCount = Number.isInteger(count) && count >= 1 && count <= 12 ? count : 4;
+    const meta = parsedUrl.hostname.endsWith(".example")
+      ? { title: "", description: "" }
+      : await fetchPublicMetadata(parsedUrl);
     const model = getBedrockModel();
 
     if (!model) {
@@ -175,6 +181,7 @@ export async function POST(request: Request) {
           format,
           tier,
           goal,
+          videoCount,
         }),
       );
     }
@@ -191,6 +198,7 @@ export async function POST(request: Request) {
 - Page Title: ${meta.title || "N/A"}
 - Page Description: ${meta.description || "N/A"}
 - Format: ${format} ("classic_ugc" = paid per video; "canvas" = 30 videos/mo on creator account + view bonus)
+- Video count: ${format === "canvas" ? 30 : videoCount}
 - Creator Tier: ${tier}
 - Goal: ${goal}
 
@@ -224,6 +232,7 @@ Return JSON with keys:
           format,
           tier,
           goal,
+          videoCount,
         }),
       );
     }

@@ -52,7 +52,15 @@ pnpm dev
 ```
 Open [localhost:3000](http://localhost:3000) and choose **Browse Portfolios**. With both Amplify backend variables unset, the home page, catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
 
-### Verify the catalog
+### My campaigns
+
+Choose **Brand Studio** and try the fictional Orbit Notes preset. Set a goal and video count, generate a brief and save it. **My campaigns** at `/brand/campaigns` lists saved briefs, newest first. Open a card and reload its link to check the goal, format, tier, weekly amount, hooks and shot list.
+
+- With Amplify configured, sign in to save. The signed-in user can open their own campaigns. A different account sees **Campaign unavailable** at the same URL. A guest gets a sign-in prompt.
+- With both backend variables unset, **Save demo in this browser** uses local storage visible to anyone sharing that browser profile. Use fictional data. An account never reads these demo records. A partial configuration or failed private request reports an error.
+- Changes to the form clear the generated preview. Generate a fresh brief before saving. The simulator runs when no Bedrock model is configured.
+
+### Verify the catalog and campaign storage
 
 Run these checks from the project root. The tests exercise the Amplify SDK with a simulated HTTP transport. They do not require credentials or contact AWS.
 
@@ -75,6 +83,10 @@ aws amplifygen3 local run
 # In a second terminal, load sample creators into local PostgreSQL:
 aws amplifygen3 local backend seed
 ```
+
+### Verify local sessions and row access
+
+With the stack running, use `pnpm test:local` in another terminal. The test checks the applied migration, runs the seed twice, and verifies the four sample handles through the data API. It creates two fictional local users with random passwords, signs them out and back in, and checks reads and updates on all five tables as the owner, the second account and a guest. It also saves a campaign, retries the same write and reopens the original brief. On completion it signs out both users. Each run leaves its test accounts and private rows in the local database. It refuses non-loopback endpoints and ignores hosted backend variables.
 
 ### Check the Amplify build locally
 

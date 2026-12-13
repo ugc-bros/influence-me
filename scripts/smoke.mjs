@@ -34,10 +34,24 @@ try {
     await delay(100);
   }
   await check("/", 200, /Onset/);
-  await check("/login", 200, /Onset/);
+  await check("/login", 200, /Try as creator/);
+  await check("/demo/brand", 200, /Approve revision/);
+  await check("/demo/creator", 200, /Submit revision for review/);
+  for (const v of [1, 2]) {
+    const response = await fetch(origin + "/demo/orbit-v" + v + ".mp4", { headers: { Range: "bytes=0-15" } });
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get("content-type"), "video/mp4");
+    assert.equal((await response.arrayBuffer()).byteLength, 16);
+  }
   await check("/brand/campaigns", 200, /My campaigns/);
   await check("/creator/mariana-fit", 200, /Fintech/);
   await check("/creator/not-a-creator", 404);
+  await check("/api/ai/brief", 200, /"source":"demo-simulator"/, {
+    method: "POST", body: JSON.stringify({ productUrl: "https://orbit-notes.example" }),
+  });
+  await check("/api/ai/review", 200, /"source":"demo-simulator"/, {
+    method: "POST", body: JSON.stringify({ transcript: "Orbit Notes. #Ad" }),
+  });
   await check("/api/ai/review/video", 401, null, { method: "POST", body: "{}" });
   await check("/api/storage/presign", 401, null, { method: "POST", body: "{}" });
   await check("/api/storage/videos/00000000-0000-4000-8000-000000000000", 401);

@@ -24,14 +24,14 @@ export function SiteHeader() {
         <Link href="/" className="flex items-center gap-2.5 group">
           <Image src="/onset.svg" alt="" width={32} height={32} />
           <span className="font-display font-extrabold text-xl tracking-tight text-ink">Onset</span>
-          <span className="hidden md:inline-flex items-center rounded-sm bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">
+          <span className="hidden lg:inline-flex items-center rounded-sm bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">
             Amplify Gen 3
           </span>
         </Link>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden sm:flex items-center gap-1"
+          className="hidden md:flex items-center gap-1"
         >
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active =
@@ -42,7 +42,7 @@ export function SiteHeader() {
               <Link
                 key={href}
                 href={href}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 lg:px-3 py-2 text-sm font-medium transition-colors ${
                   active
                     ? "bg-action-tint text-action font-semibold"
                     : "text-ink-body hover:bg-subtle hover:text-ink"
@@ -69,7 +69,7 @@ export function SiteHeader() {
       {/* Compact mobile nav bar */}
       <nav
         aria-label="Mobile navigation"
-        className="sm:hidden border-t border-line bg-surface px-2 py-1.5 flex items-center justify-around"
+        className="md:hidden border-t border-line bg-surface px-2 py-1.5 flex items-center justify-around"
       >
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active =
@@ -80,7 +80,7 @@ export function SiteHeader() {
             <Link
               key={href}
               href={href}
-              className={`inline-flex flex-col items-center gap-0.5 rounded-md px-2.5 py-1 text-[11px] font-medium ${
+              className={`inline-flex flex-col items-center gap-0.5 rounded-md px-1 sm:px-2.5 py-1 text-[11px] font-medium ${
                 active ? "text-action font-semibold" : "text-ink-muted"
               }`}
             >

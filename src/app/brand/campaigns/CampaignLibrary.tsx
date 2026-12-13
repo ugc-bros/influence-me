@@ -7,6 +7,7 @@ import { CampaignBrief } from "@/components/CampaignBrief";
 import { TierBadge } from "@/components/UiBadges";
 import { listCampaigns, readCampaign, type Campaign, type CampaignSummary } from "@/lib/campaigns";
 import { useAccount, campaignWorkspace, type Account } from "@/lib/use-account";
+import { AssignCreator } from "./AssignCreator";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
@@ -29,7 +30,7 @@ export function CampaignLibrary({ id }: { id?: string }) {
           )}
           {account.kind === "signed-in" && (
             <p className="mt-2 text-sm text-ink-muted flex items-center gap-1.5">
-              <LockKeyhole className="h-4 w-4" /> Private to your account
+              <LockKeyhole className="h-4 w-4" /> Only assigned creators can see shared briefs
             </p>
           )}
         </div>
@@ -92,6 +93,7 @@ function SavedContent({ account, id, retry }: { account: Account; id?: string; r
           </p>
           <p className="text-action font-semibold">{money.format(c.weekly_payout_cents / 100)} / week</p>
           <p className="text-ink-muted text-xs">Saved {date.format(new Date(c.created_at))} · {c.brief_json.category}</p>
+          {account.kind === "signed-in" && <AssignCreator account={account} campaign={c} />}
         </aside>
         <CampaignBrief brief={c.brief_json} />
       </div>

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { useAccount } from "@/lib/use-account";
 import { ShieldCheck, LogOut, Sparkles, Video } from "lucide-react";
 import {
   getAmplifyBrowserClient,
@@ -14,24 +15,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<"brand" | "creator">("brand");
-  const [checking, setChecking] = useState(() => isAmplifyBackendConfigured());
-  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const account = useAccount();
+  const signedInEmail = account.kind === "signed-in" ? account.email ?? "member" : null;
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const backendReady = isAmplifyBackendConfigured();
-
-  useEffect(() => {
-    const client = getAmplifyBrowserClient();
-    if (!client) return;
-    client.auth
-      .getSession()
-      .then(({ data }) => {
-        setSignedInEmail(data?.session?.user?.email ?? null);
-      })
-      .finally(() => setChecking(false));
-  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,31 +48,28 @@ export default function LoginPage() {
           setError(res.error.message ?? "Could not create account.");
           return;
         }
-        const signInRes = await client.auth.signIn.email({ email, password });
-        if (signInRes.error) {
-          setError(signInRes.error.message ?? "Account created; sign-in failed.");
+        if (!res.data.session) {
+          setMessage("Check your inbox to verify your account, then sign in.");
+          setMode("signin");
           return;
         }
-        const { data: sessionData } = await client.auth.getSession();
-        const uid = sessionData?.session?.user?.id;
-        if (uid) {
-          await client.from("profiles").upsert(
-            { id: uid, role, display_name: name || email.split("@")[0] },
-            { onConflict: "id" },
-          );
-        }
-        setSignedInEmail(email);
-        setMessage("Signed up and authenticated via AWS Amplify Gen 3 Better Auth.");
-      } else {
-        const res = await client.auth.signIn.email({ email, password });
-        if (res.error) {
-          setError(res.error.message ?? "Invalid email or password.");
-          return;
-        }
-        setSignedInEmail(email);
-        setMessage("Signed in via AWS Amplify Gen 3 Better Auth.");
+        const { error } = await client.from("profiles").upsert(
+          { id: res.data.session.user.id, role, display_name: name || email.split("@")[0] },
+          { onConflict: "id" },
+        );
+        if (error) setError("You are signed in, but your profile could not be saved.");
+        setEmail("");
+        setName("");
+        setMode("signin");
+        return;
       }
+      const res = await client.auth.signIn.email({ email, password });
+      if (res.error) setError(res.error.message || "Sign-in failed. Please try again.");
+      else setEmail("");
+    } catch {
+      setError("Could not reach the sign-in service. Please try again.");
     } finally {
+      setPassword("");
       setBusy(false);
     }
   }
@@ -90,9 +77,21 @@ export default function LoginPage() {
   async function handleSignOut() {
     const client = getAmplifyBrowserClient();
     if (!client) return;
-    await client.auth.signOut();
-    setSignedInEmail(null);
-    setMessage("Signed out.");
+    setBusy(true);
+    setMessage(null);
+    setError(null);
+    try {
+      const { error } = await client.auth.signOut();
+      if (error) setError("Could not confirm sign-out. Please try again.");
+      else {
+        setEmail("");
+        setName("");
+        setMode("signin");
+        setMessage("Signed out.");
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -129,7 +128,7 @@ export default function LoginPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-2xl font-extrabold text-ink">
-              {mode === "signin" ? "Sign in" : "Create account"}
+              {signedInEmail ? "Your account" : mode === "signin" ? "Sign in" : "Create account"}
             </h2>
             <p className="text-xs text-ink-muted mt-0.5">
               Powered by AWS Amplify Gen 3 Better Auth + Row-Level Security
@@ -146,20 +145,27 @@ export default function LoginPage() {
           </span>
         </div>
 
-        {checking ? (
+        {error && <p role="alert" className="rounded-md bg-error-bg text-error px-3 py-2 text-sm">{error}</p>}
+        {account.kind === "loading" ? (
           <p className="text-sm text-ink-muted">Checking sign-in...</p>
+        ) : account.kind === "error" ? (
+          <p role="alert" className="text-error text-sm">Unable to check your session. Reload to try again.</p>
         ) : signedInEmail ? (
           <div className="space-y-4">
             <p className="rounded-md bg-paid-bg text-paid px-3 py-2 text-sm font-medium">
               Signed in as <strong>{signedInEmail}</strong>
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Link href="/brand/campaigns" className="btn btn-primary">
+                My campaigns
+              </Link>
               <Link href="/brand" className="btn btn-accent flex-1">
                 Go to Brand Studio
               </Link>
               <button
                 type="button"
                 onClick={handleSignOut}
+                disabled={busy}
                 className="btn btn-secondary"
               >
                 <LogOut className="h-4 w-4" />
@@ -232,11 +238,6 @@ export default function LoginPage() {
               />
             </div>
 
-            {error && (
-              <p className="rounded-md bg-error-bg text-error px-3 py-2 text-xs font-medium">
-                {error}
-              </p>
-            )}
             {message && (
               <p className="rounded-md bg-paid-bg text-paid px-3 py-2 text-xs font-medium">
                 {message}

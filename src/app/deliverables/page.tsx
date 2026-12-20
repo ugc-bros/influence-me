@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Video,
   UploadCloud,
@@ -132,7 +133,7 @@ export default function DeliverablesReviewerPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           brandName,
-          requiredMentions: [brandName, "free trial"],
+          requiredMentions: [brandName],
           requiredDisclosure,
           cta,
           targetDurationSec,
@@ -163,17 +164,16 @@ export default function DeliverablesReviewerPage() {
       <div>
         <span className="inline-flex items-center gap-1.5 rounded-sm bg-lime px-2.5 py-1 text-xs font-semibold text-ink">
           <Video className="h-3.5 w-3.5" />
-          Core Differentiator · Amazon S3 + Amazon Bedrock Compliance Reviewer
+          Reviewer demo · Transcript and form inputs
         </span>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-ink mt-2">
-          Verify every UGC video against the brief before payout release
+          Check a sample submission against a brief
         </h1>
         <p className="text-sm sm:text-base text-ink-muted mt-1 max-w-3xl">
-          Most UGC disputes happen because brands reject videos subjectively
-          (&ldquo;I just didn&apos;t love it&rdquo;). Influence.me audits
-          objective brief requirements automatically so valid work releases on
-          Day 9 and missing items get specific, 1-click revision notes.
+          Try the reviewer with a sample below. Demo decisions stay on this page.
+          Open My assignments to submit real work or save feedback for a creator.
         </p>
+        <Link href="/deliverables/workspace" className="btn btn-primary mt-4">My assignments</Link>
       </div>
 
       {/* 1-click sample buttons */}
@@ -356,8 +356,7 @@ export default function DeliverablesReviewerPage() {
               </h2>
               <p className="text-sm text-ink-muted max-w-md mx-auto">
                 Run the audit on either preset clip (or your own video) to see
-                how Influence.me validates every requirement before triggering
-                the Day 9 payout release.
+                how the simulator checks a transcript against the sample brief.
               </p>
             </div>
           ) : (
@@ -373,7 +372,7 @@ export default function DeliverablesReviewerPage() {
                       }`}
                     >
                       {review.verdict === "ai_approved"
-                        ? "AI APPROVED · READY FOR PAYOUT"
+                        ? "SAMPLE CHECKS PASSED"
                         : "CHANGES REQUESTED"}
                     </span>
                     <span className="text-xs text-ink-muted">
@@ -394,7 +393,7 @@ export default function DeliverablesReviewerPage() {
                   }
                   label={
                     decisionStatus === "approved"
-                      ? "Day 9 payout scheduled"
+                      ? "Simulated payout"
                       : "Pending release"
                   }
                 />
@@ -435,27 +434,25 @@ export default function DeliverablesReviewerPage() {
                   onClick={() => setDecisionStatus("approved")}
                   className="btn btn-accent flex-1"
                 >
-                  Approve & Schedule Day 9 Payout
+                  Simulate approval
                 </button>
                 <button
                   type="button"
                   onClick={() => setDecisionStatus("changes_sent")}
                   className="btn btn-secondary flex-1"
                 >
-                  Send Revision Checklist
+                  Simulate changes
                 </button>
               </div>
 
               {decisionStatus === "approved" && (
                 <p className="rounded-md bg-paid-bg text-paid px-3 py-2 text-xs font-semibold">
-                  Deliverable approved! 48h objection window cleared and Day 9
-                  payout scheduled for creator.
+                  Sample approved. No payment was scheduled.
                 </p>
               )}
               {decisionStatus === "changes_sent" && (
                 <p className="rounded-md bg-pending-bg text-pending px-3 py-2 text-xs font-semibold">
-                  Structured revision notes sent to creator with exact brief
-                  checks to fix.
+                  Sample changes requested. Nothing was sent to a creator.
                 </p>
               )}
             </div>

@@ -1,8 +1,8 @@
-# Influence.me — AI-Verified UGC Marketplace on AWS Amplify Gen 3
+# Onset — AI-Verified UGC Marketplace on AWS Amplify Gen 3
 
 Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
-**Influence.me** connects mobile apps and consumer brands with UGC and Canvas creators. The demo lets a brand draft a brief, compare creator portfolios, and review a sample submission. The review currently uses transcripts and form inputs. Direct audio and video analysis and real payouts remain future work.
+**Onset** connects mobile apps and consumer brands with UGC and Canvas creators. The demo lets a brand draft a brief, compare creator portfolios, and review a sample submission. The review currently uses transcripts and form inputs. Direct audio and video analysis and real payouts remain future work.
 
 ---
 
@@ -12,7 +12,7 @@ In LatAm and global UGC marketplaces, two structural failures kill trust:
 1. **Brands waste hours writing briefs and manually checking deliveries** for basic requirements (brand mention, `#Ad` / `#Publicidad` disclosure, CTA, duration, audio clarity).
 2. **Creators suffer subjective rejections and 60–120 day payout delays**, while still relying on static Canva PDFs that never reflect verified delivery stats.
 
-**Influence.me** solves both in one unified AWS Amplify Gen 3 full-stack application:
+Onset brings these workflows together on AWS Amplify Gen 3.
 - **URL → AI Campaign Brief (`/brand`):** Extracts product context and generates a structured brief, 3 scroll-stopping hooks, shot list, and mandatory compliance rubric using **Amazon Bedrock**.
 - **Deliverable reviewer (`/deliverables`)** compares the transcript and submitted metadata with the brief. S3 uploads and Bedrock text analysis are optional. The local simulator is labeled in the UI.
 - **Live Creator Portfolios (`/creators` & `/creator/[handle]`):** Replaces static Canva PDFs with live, sector-filterable portfolios backed by **AWS Amplify Gen 3 PostgreSQL 17 + Row-Level Security (RLS)** and transparent Bronze / Silver / Gold pricing where leveling up drops creator fees from `7% → 5% → 0%`.
@@ -41,6 +41,8 @@ aws amplifygen3 local migration create --description "create ugc marketplace sch
 
 ## Local Development
 
+The public product name is **Onset**. The repository, package name, local browser storage key and Amplify project identifier retain `influence-me` for compatibility.
+
 ### Prerequisites
 - **Node.js 22.12+** and **pnpm 10.12.3**
 - The optional local database needs Docker and AWS CLI v2.43+ with `aws amplifygen3`.
@@ -60,7 +62,18 @@ Choose **Brand Studio** and try the fictional Orbit Notes preset. Set a goal and
 - With both backend variables unset, **Save demo in this browser** uses local storage visible to anyone sharing that browser profile. Use fictional data. An account never reads these demo records. A partial configuration or failed private request reports an error.
 - Changes to the form clear the generated preview. Generate a fresh brief before saving. The simulator runs when no Bedrock model is configured.
 
-### Verify the catalog and campaign storage
+### Assignments and review history
+
+Use the local Amplify stack with two separate browser profiles. The standalone `/deliverables` sample stays separate from private work.
+
+1. Create a **UGC Creator** account and open **My account → My assignments**. Copy the creator code. Share it only with brands that should be able to assign work. A code cannot open an assignment.
+2. In the other browser, sign up as a **Brand**, save a campaign and open its brief. Enter the creator label and code under **Assign a creator**. The creator receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
+3. In **My assignments**, refresh and open the assignment as the creator. Submit the title, duration, transcript and declared clip details. The current workflow supports one assignment per campaign and creator, with successive revisions.
+4. As the brand, refresh the assignment, run the checks and choose **Request changes** with feedback or **Approve version**. The report is advisory. Only the owning brand can decide. A revision creates a new row and retains the previous decision and comments. Approval closes the assignment without initiating payment.
+
+The simulator checks text and declared metadata. Video storage and direct audiovisual checks remain separate work. Existing standalone database submissions stay readable by their original owner. New submissions require an assignment.
+
+### Verify the catalog, campaigns and review logic
 
 Run these checks from the project root. The tests exercise the Amplify SDK with a simulated HTTP transport. They do not require credentials or contact AWS.
 
@@ -86,7 +99,7 @@ aws amplifygen3 local backend seed
 
 ### Verify local sessions and row access
 
-With the stack running, use `pnpm test:local` in another terminal. The test checks the applied migration, runs the seed twice, and verifies the four sample handles through the data API. It creates two fictional local users with random passwords, signs them out and back in, and checks reads and updates on all five tables as the owner, the second account and a guest. It also saves a campaign, retries the same write and reopens the original brief. On completion it signs out both users. Each run leaves its test accounts and private rows in the local database. It refuses non-loopback endpoints and ignores hosted backend variables.
+With the stack running, use `pnpm test:local` in another terminal. The suite checks migrations, runs the seed twice and verifies the four sample handles through the data API. It checks the campaign and submission flows with a brand, a creator, an unrelated account and a guest. It exercises retry, role restrictions, stale decisions and version history. Each run signs out the three fictional users and leaves their local accounts and test rows in place. The suite refuses non-loopback endpoints and ignores hosted backend variables.
 
 ### Check the Amplify build locally
 

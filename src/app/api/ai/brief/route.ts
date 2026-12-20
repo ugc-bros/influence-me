@@ -34,7 +34,7 @@ async function fetchPublicMetadata(url: URL): Promise<{
     const timer = setTimeout(() => controller.abort(), 3500);
     const res = await fetch(url.toString(), {
       signal: controller.signal,
-      headers: { "user-agent": "InfluenceMeBot/1.0 (+https://influence.me)" },
+      headers: { "user-agent": "OnsetBot/1.0 (+https://github.com/ugc-bros/influence-me)" },
     });
     clearTimeout(timer);
     if (!res.ok) return { title: "", description: "" };
@@ -191,7 +191,7 @@ export async function POST(request: Request) {
       maxOutputTokens: 1200,
       temperature: 0.4,
       instructions:
-        "You are a senior UGC creative strategist at Influence.me. Return ONLY valid JSON (no markdown code fences) matching the exact schema requested.",
+        "You are a senior UGC creative strategist at Onset. Return ONLY valid JSON (no markdown code fences) matching the exact schema requested.",
       prompt: `Generate a structured UGC campaign brief in English for:
 - URL: ${parsedUrl.toString()}
 - Provided Brand Name: ${brandName || "(infer from URL/title)"}

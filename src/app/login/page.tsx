@@ -105,7 +105,7 @@ export default function LoginPage() {
           </h1>
         </div>
         <p className="text-xs text-white/80 leading-relaxed">
-          Evaluating Influence.me for the AWS Amplify Your Ideas hackathon?
+          Evaluating Onset for the AWS Amplify Your Ideas hackathon?
           Jump straight into any workflow with realistic preloaded data:
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
@@ -156,6 +156,9 @@ export default function LoginPage() {
               Signed in as <strong>{signedInEmail}</strong>
             </p>
             <div className="flex flex-wrap gap-2">
+              <Link href="/deliverables/workspace" className="btn btn-accent">
+                My assignments
+              </Link>
               <Link href="/brand/campaigns" className="btn btn-primary">
                 My campaigns
               </Link>

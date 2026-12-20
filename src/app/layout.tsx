@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import "./globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "Influence.me — AI-Verified UGC Marketplace on AWS Amplify Gen 3",
-  description:
-    "Hire vetted UGC & Canvas creators with transparent tier rates, protected weekly payouts, and automatic Amazon Bedrock brief compliance checks.",
+  applicationName: "Onset",
+  title: "Onset — UGC campaigns and creator reviews",
+  description: "Find UGC creators, share campaign briefs and review creator submissions with Onset.",
+  icons: { icon: { url: "/onset.svg", type: "image/svg+xml" } },
 };
 
 export default function RootLayout({
@@ -29,11 +31,9 @@ export default function RootLayout({
         <footer className="border-t border-line bg-surface mt-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-ink-muted">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-sm bg-action text-white font-display font-bold text-xs">
-                I
-              </span>
+              <Image src="/onset.svg" alt="" width={24} height={24} />
               <span className="font-display font-bold text-ink">
-                Influence.me
+                Onset
               </span>
               <span className="text-ink-faint">·</span>
               <span>Built for AWS Amplify Your Ideas (#commercial-potential)</span>

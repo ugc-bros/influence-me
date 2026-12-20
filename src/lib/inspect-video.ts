@@ -18,3 +18,22 @@ export async function isVideo(data: Uint8Array, type: keyof typeof formats) {
     input.dispose();
   }
 }
+
+export async function inspectClip(data: Uint8Array, type: keyof typeof formats) {
+  const input = new Input({ source: new BufferSource(data), formats: [MP4, QTFF, WEBM] });
+  try {
+    const format = await input.getFormat();
+    const video = await input.getPrimaryVideoTrack();
+    if (!video || format !== formats[type]) throw new Error("Unsupported media.");
+    const duration = await video.computeDuration();
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error("Invalid duration.");
+    const audio = await input.getPrimaryAudioTrack();
+    const packet = audio && await new EncodedPacketSink(audio).getFirstPacket();
+    return {
+      duration, audioTrack: Boolean(packet?.data.byteLength),
+      format: format === MP4 ? "mp4" as const : format === WEBM ? "webm" as const : "mov" as const,
+    };
+  } finally {
+    input.dispose();
+  }
+}

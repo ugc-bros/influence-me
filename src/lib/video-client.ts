@@ -17,6 +17,8 @@ async function mediaRequest(path: string, body?: object, signal?: AbortSignal) {
     cache: "no-store", signal,
   });
   if (!response.ok) {
+    if (response.status === 403) throw new ClipError("Bedrock is disabled for this submission. No video report was saved.");
+    if (response.status === 502) throw new ClipError("Bedrock could not verify this video. No simulation was substituted.");
     if (response.status === 422) throw new ClipError("The file does not match a supported video format.");
     if (response.status === 409) throw new ClipError("Refresh to check the latest version before trying again.");
     if (response.status === 503) throw new ClipError("Private video storage is unavailable. Please try again later.");
@@ -60,4 +62,9 @@ export async function loadVideo(id: string, signal: AbortSignal) {
     type = mime;
   }
   return new Blob(parts, { type });
+}
+
+export async function requestVideoReview(id: string) {
+  const response = await mediaRequest("/api/ai/review/video", { id });
+  return response.json();
 }

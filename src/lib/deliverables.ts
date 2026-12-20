@@ -6,7 +6,7 @@ const profile = z.object({
   role: z.enum(["brand", "creator"]),
   creator_code: z.uuid().nullable(),
 });
-const assignment = z.object({
+export const assignmentSchema = z.object({
   id: z.uuid(), campaign_id: z.uuid(), creator_label: z.string(),
   brief_json: z.object({
     campaignTitle: z.string(), brandName: z.string(), requiredDisclosure: z.string(),
@@ -24,23 +24,29 @@ const report = z.object({
   source: z.enum(["demo-simulator", "amazon-bedrock"]), modelId: z.string().optional(),
   verdict: z.enum(["ai_approved", "changes_requested"]),
   score: z.number().min(0).max(100), summary: z.string(),
+  video: z.object({
+    format: z.enum(["mp4", "mov", "webm"]), duration: z.number().positive(), audioTrack: z.boolean(),
+    inputTokens: z.int().nonnegative(), outputTokens: z.int().nonnegative(),
+    estimatedUsd: z.number().nonnegative(), latencyMs: z.int().nonnegative(),
+  }).optional(),
   checks: z.array(z.object({
+    atSec: z.number().nonnegative().nullable().optional(),
     id: z.string(), label: z.string(), passed: z.boolean(), evidence: z.string(),
   })).min(1),
   transcript: z.string(), recommendedAction: z.string(),
 });
-const delivery = submission.extend({
+export const deliverySchema = submission.extend({
   id: z.uuid(), assignment_id: z.uuid(), s3_key: z.string().nullable(), created_at: z.string(), updated_at: z.string(),
   status: z.enum(["pending_review", "changes_requested", "approved"]),
   brand_feedback: z.string(),
   ai_review_json: z.union([report, z.strictObject({}).transform(() => null)]),
 });
-export type Assignment = z.infer<typeof assignment>;
-export type Delivery = z.infer<typeof delivery>;
+export type Assignment = z.infer<typeof assignmentSchema>;
+export type Delivery = z.infer<typeof deliverySchema>;
 export type Submission = z.infer<typeof submission>;
 export type Profile = z.infer<typeof profile>;
 export type Decision = "approved" | "changes_requested";
-const fields = Object.keys(delivery.shape).join(",");
+const fields = Object.keys(deliverySchema.shape).join(",");
 
 export async function getProfile(store: PrivateWorkspace): Promise<Profile> {
   const { data, error } = await store.client.from("profiles")
@@ -63,18 +69,18 @@ export async function assignCreator(store: PrivateWorkspace, campaign: Campaign,
 export async function listAssignments(store: PrivateWorkspace, id?: string): Promise<Assignment[]> {
   if (id !== undefined && !z.uuid().safeParse(id).success) return [];
   let query = store.client.from("campaign_assignments")
-    .select(Object.keys(assignment.shape).join(",")).order("created_at", { ascending: false });
+    .select(Object.keys(assignmentSchema.shape).join(",")).order("created_at", { ascending: false });
   if (id) query = query.eq("id", id);
   const { data, error } = await query;
   if (error) throw error;
-  return z.array(assignment).parse(data);
+  return z.array(assignmentSchema).parse(data);
 }
 
 export async function getHistory(store: PrivateWorkspace, assignmentId: string): Promise<Delivery[]> {
   const { data, error } = await store.client.from("deliverables").select(fields)
     .eq("assignment_id", assignmentId).order("created_at", { ascending: false });
   if (error) throw error;
-  return z.array(delivery).parse(data);
+  return z.array(deliverySchema).parse(data);
 }
 
 export async function submitVersion(store: PrivateWorkspace, job: Assignment, draft: Submission, videoKey?: string) {
@@ -84,7 +90,7 @@ export async function submitVersion(store: PrivateWorkspace, job: Assignment, dr
     ...(videoKey ? { s3_key: videoKey } : {}),
   }).select(fields).single();
   if (error) throw error;
-  return delivery.parse(data);
+  return deliverySchema.parse(data);
 }
 
 export function reviewInput(job: Assignment, item: Delivery) {
@@ -107,7 +113,7 @@ async function updatePending(store: PrivateWorkspace, item: Delivery, values: Re
     .eq("id", item.id).eq("assignment_id", item.assignment_id)
     .eq("status", "pending_review").eq("updated_at", item.updated_at).select(fields).single();
   if (error) throw error;
-  return delivery.parse(data);
+  return deliverySchema.parse(data);
 }
 
 export async function saveReview(store: PrivateWorkspace, item: Delivery, result: unknown) {

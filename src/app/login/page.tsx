@@ -97,28 +97,27 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-xl px-4 sm:px-6 py-12 space-y-6">
       {/* 1-click Judge / Demo Access */}
-      <div className="card p-5 bg-ink text-white border-ink space-y-3">
+      <div className="rounded-xl p-5 bg-ink text-white space-y-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-lime" />
           <h1 className="font-display text-lg font-bold">
-            Instant 1-Click Demo Access (No Account Needed)
+            Explore Onset without an account
           </h1>
         </div>
         <p className="text-xs text-white/80 leading-relaxed">
-          Evaluating Onset for the AWS Amplify Your Ideas hackathon?
-          Jump straight into any workflow with realistic preloaded data:
+          Compare two nine-second videos and see how a creator addresses brand feedback.
         </p>
         <div className="flex flex-wrap gap-2 pt-1">
-          <Link href="/brand" className="btn btn-accent min-h-9 px-3 py-1.5 text-xs">
+          <Link href="/demo/brand" className="btn btn-accent min-h-9 px-3 py-1.5 text-xs">
             <Sparkles className="h-3.5 w-3.5" />
-            Demo as Brand (URL → Brief)
+            Try as brand
           </Link>
           <Link
-            href="/deliverables"
+            href="/demo/creator"
             className="btn bg-lime text-ink hover:brightness-95 min-h-9 px-3 py-1.5 text-xs"
           >
             <Video className="h-3.5 w-3.5" />
-            Demo AI Video Reviewer
+            Try as creator
           </Link>
         </div>
       </div>

@@ -6,6 +6,14 @@ Built for the **AWS Amplify Your Ideas Competition** (`#commercial-potential`).
 
 ---
 
+## Try the one-click demo
+
+Open **Try as brand** or **Try as creator** on the home page. Both choices open a fictional Orbit Notes campaign with two nine-second clips, original graphics and synthesized instrumental audio. No sign-in is needed. This walkthrough makes no model calls and writes no campaign data.
+
+- At `/demo/brand`, select **Paid disclosure** at 0:00 and **Call to action** at 0:07 to see what changed. Play or scrub the two cuts together. Approve the revision or request a change and switch to the creator’s view.
+- At `/demo/creator`, inspect the brand’s request and submit the revision to switch to the brand review. **Reset** restores the initial scenario.
+- The examples are hand annotated. Scores of 3/5 and 5/5 demonstrate the review interface. There is no live model output or payment in the walkthrough.
+
 ## Why It Exists
 
 In LatAm and global UGC marketplaces, two structural failures kill trust:
@@ -55,6 +63,8 @@ pnpm dev
 Open [localhost:3000](http://localhost:3000) and choose **Browse Portfolios**. With both Amplify backend variables unset, the home page, catalog and portfolios use the four sample creators from `src/lib/demo-creators.json`.
 
 ### My campaigns
+
+Public visits use a local template. The fictional `.example` preset never invokes Bedrock. Hosted brief generation requires an authenticated brand whose profile ID is in the server-only `ONSET_BRIEF_BRAND_IDS` list and a configured text model. Optional metadata fetching is restricted to exact HTTPS origins listed in `ONSET_PRODUCT_ORIGINS` and does not follow redirects. Unlisted URLs can still be used as inputs without fetching them. Leave both settings unset for the judge demo.
 
 Choose **Brand Studio** and try the fictional Orbit Notes preset. Set a goal and video count, generate a brief and save it. **My campaigns** at `/brand/campaigns` lists saved briefs, newest first. Open a card and reload its link to check the goal, format, tier, weekly amount, hooks and shot list.
 

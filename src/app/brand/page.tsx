@@ -17,6 +17,7 @@ import {
   type CreatorTier,
 } from "@/lib/domain";
 import { useAccount, campaignWorkspace, type Account } from "@/lib/use-account";
+import { getAmplifyBrowserClient } from "@/lib/amplify-client";
 import { makeCampaign, saveCampaign, type Campaign } from "@/lib/campaigns";
 import { CampaignBrief } from "@/components/CampaignBrief";
 import { TierBadge } from "@/components/UiBadges";
@@ -67,9 +68,11 @@ function Studio({ account }: { account: Account }) {
     setLoading(true);
 
     try {
+      const session = account.kind === "signed-in" ? await getAmplifyBrowserClient()?.auth.getSession() : null;
+      const token = session?.data.session?.access_token;
       const res = await fetch("/api/ai/brief", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
         body: JSON.stringify({ productUrl, brandName, format, tier, goal, videoCount }),
       });
       const data = await res.json();
@@ -105,15 +108,14 @@ function Studio({ account }: { account: Account }) {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-sm bg-action-tint px-2.5 py-1 text-xs font-semibold text-action">
             <Sparkles className="h-3.5 w-3.5" />
-            Brand Studio · URL → Amazon Bedrock Brief
+            Brand Studio · Campaign planner
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-ink mt-2">
-            Build a UGC campaign brief in 15 seconds
+            Build a UGC campaign brief
           </h1>
           <p className="text-sm sm:text-base text-ink-muted mt-1 max-w-2xl">
-            Paste any app or product URL. Onset extracts positioning,
-            writes creator-native hooks, sets objective compliance rules, and
-            calculates your protected weekly payout breakdown.
+            Choose a sample or enter a product URL to draft a brief with three hooks,
+            a shot list and a weekly cost estimate. Sample briefs use a local template.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-col shrink-0">

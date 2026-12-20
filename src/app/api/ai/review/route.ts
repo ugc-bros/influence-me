@@ -23,12 +23,11 @@ export async function POST(request: Request) {
       hasDisclosureOverlay: body.hasDisclosureOverlay !== false,
       hasFaceOnCamera: body.hasFaceOnCamera !== false,
       audioClear: body.audioClear !== false,
-      s3Key: body.s3Key,
     };
 
     if (!input.transcript) {
       return NextResponse.json(
-        { error: "Please provide video audio transcript or upload a sample clip." },
+        { error: "Please provide a transcript for the review." },
         { status: 400 },
       );
     }
@@ -54,7 +53,6 @@ export async function POST(request: Request) {
 - Creator reports disclosure overlay: ${input.hasDisclosureOverlay}
 - Creator reports face on camera: ${input.hasFaceOnCamera}
 - Creator reports clear audio: ${input.audioClear}
-- S3 Object Key: ${input.s3Key ?? "sample-demo-clip"}
 - Spoken Transcript: """${input.transcript}"""
 
 Return ONLY JSON:

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sparkles, Video, Users, LayoutGrid, LogIn, UserRound } from "lucide-react";
 import { useAccount } from "@/lib/use-account";
+import { LandingHeader } from "./landing/LandingHeader";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutGrid },
@@ -17,13 +18,14 @@ export function SiteHeader() {
   const pathname = usePathname();
   const signedIn = useAccount().kind === "signed-in";
   const AccountIcon = signedIn ? UserRound : LogIn;
+  if (pathname === "/") return <LandingHeader signedIn={signedIn} />;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5 group">
           <Image src="/onset.svg" alt="" width={32} height={32} />
-          <span className="font-display font-extrabold text-xl tracking-tight text-ink">Onset</span>
+          <span className="[font-family:var(--font-landing)] font-bold text-xl tracking-tight text-ink">Onset</span>
           <span className="hidden lg:inline-flex items-center rounded-sm bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">
             Amplify Gen 3
           </span>

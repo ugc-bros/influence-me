@@ -46,7 +46,7 @@ export async function analyzeClip(
     "Do not infer speech, audio quality or identity. Return JSON only.",
     'Return {"checks":[{"id":"brand","passed":true,"evidence":"observed text or action","atSec":1.5}]}',
     "Include brand, product, disclosure and cta exactly once each, in that order.",
-    "Use the first visible time in seconds for each match. Use null if absent. Explain missing evidence.",
+    "Use the first visible time in seconds for each match. Use null if absent. Explain missing evidence in short sentences without em dashes.",
   ].join(" ");
   const command = new ConverseCommand({
     modelId: settings.modelId,

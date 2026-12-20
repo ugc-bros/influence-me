@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, CheckCircle2, ArrowUpRight } from "lucide-react";
 import type { CreatorProfile, CreatorTier } from "@/lib/domain";
+import { OnsetSelect } from "@/components/OnsetSelect";
 import { TierBadge } from "@/components/UiBadges";
 
 export function CreatorCatalog({
@@ -94,18 +95,14 @@ export function CreatorCatalog({
           ))}
         </div>
 
-        <select
-          aria-label="Filter by niche"
+        <OnsetSelect
+          id="creator-niche"
+          label="Filter by niche"
+          variant="filter"
           value={nicheFilter}
-          onChange={(e) => setNicheFilter(e.target.value)}
-          className="rounded-md border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink"
-        >
-          {allNiches.map((niche) => (
-            <option key={niche} value={niche}>
-              {niche === "All" ? "All niches" : niche}
-            </option>
-          ))}
-        </select>
+          onChange={setNicheFilter}
+          options={allNiches.map((value) => ({ value, label: value === "All" ? "All niches" : value }))}
+        />
       </div>
 
       {filtered.length === 0 && (

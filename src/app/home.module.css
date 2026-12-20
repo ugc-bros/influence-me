@@ -1,0 +1,187 @@
+.home {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  --font-display: var(--font-landing);
+  font-family: var(--font-landing);
+  --header-height: 84px;
+}
+.home details[id] { scroll-margin-top: 44px; }
+/* Center each destination without fixing its height or intercepting scroll. */
+.home section[id] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-height: 100svh;
+  padding-block: clamp(1.25rem, 3.2svh, 3rem);
+}
+.hero {
+  min-height: calc(100svh - var(--header-height));
+  padding: clamp(2.25rem, 7svh, 5rem) 5% 0;
+  text-align: center;
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse 54% 80% at 50% 25%, #e1e9ff, #edf2ff 53%, transparent);
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--landing-sky);
+  mask-image: linear-gradient(black, transparent 48%);
+}
+.compact { display: none; }
+.hero h1 {
+  margin: auto;
+  max-width: 17em;
+  font-size: clamp(3.15rem, min(5.08vw, 8.8svh), 5rem);
+  font-weight: 550;
+  line-height: 1.1;
+  letter-spacing: -.038em;
+  text-wrap: balance;
+}
+.hero h1 span { color: var(--color-action); }
+.lede {
+  margin: clamp(1.25rem, 3.25svh, 2.25rem) auto 0;
+  max-width: 41em;
+  color: var(--color-ink-muted);
+  font-size: clamp(1.15rem, 1.52vw, 1.45rem);
+  font-weight: 410;
+  letter-spacing: -.02em;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.actions {
+  margin-top: clamp(1.4rem, 3.7svh, 2.75rem);
+  color: var(--color-ink-muted);
+  font-size: .93rem;
+  letter-spacing: -.02em;
+  font-weight: 510;
+}
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  min-height: 58px;
+  padding: .85rem 1.75rem;
+  border-radius: 999px;
+  background: linear-gradient(113deg, #10152c 2%, #30395a 30%, var(--color-ink) 54%, #0e1328 74%, #273253);
+  color: var(--color-surface);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -.025em;
+  box-shadow: inset 0 1px 2px #ffffff66, 0 3px 6px #171c3730, 0 1px 2px #171c3744;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.primary svg { color: var(--color-lime); transition: transform .18s ease; }
+.actions .primary { margin: .65rem 0 .82rem; }
+.actions p:last-child { font-size: 1rem; }
+.actions p a, .questions a {
+  color: var(--color-action-strong);
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  gap: 3px;
+}
+.actions p a:hover, .questions a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (min-width: 761px) and (max-height: 740px) {
+  .hero { padding-top: clamp(1.6rem, 5svh, 2.5rem); }
+  .lede { font-size: clamp(1.08rem, 2.72svh, 1.25rem); }
+  .actions { margin-top: 1.25rem; }
+  .actions .primary { margin-block: .46rem; min-height: 52px; }
+}
+.content {
+  width: min(88%, 1200px);
+  margin: 0 auto;
+}
+.content h2 {
+  font-size: clamp(2rem, min(3.1vw, 5.5svh), 2.875rem);
+  font-weight: 590;
+  line-height: 1.06;
+  letter-spacing: -.04em;
+}
+.questions p, .schedule {
+  color: var(--color-ink-muted);
+  margin-top: .45rem;
+  font-size: 1.025rem;
+  line-height: 1.58;
+  letter-spacing: -.016em;
+}
+.pricing > h2 { text-align: center; }
+.tiers, .schedule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+.questions { margin-top: clamp(2rem, 5svh, 4rem); }
+.questions details { border-bottom: 1px solid var(--color-line); }
+.questions details[open] { padding-bottom: 1.8rem; }
+.questions summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.5rem;
+  font: 570 clamp(1.2rem, 1.8vw, 1.5rem)/1.25 var(--font-display);
+  letter-spacing: -.03em;
+}
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary svg { flex-shrink: 0; }
+.questions summary:hover, .questions details[open] summary { color: var(--color-action); }
+.questions details[open] summary svg { transform: rotate(180deg); }
+.tiers, .schedule { margin-top: 1.5rem; }
+.tiers p { font-size: .95rem; }
+.schedule strong, .tiers strong { color: var(--color-ink); display: block; }
+.closer {
+  padding-block: clamp(4rem, 8vw, 7.5rem);
+  text-align: center;
+  background: radial-gradient(ellipse closest-side, var(--color-action-tint), transparent);
+}
+.closer .primary { margin-top: 2rem; }
+:global(body):has(.home) > footer { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .primary:hover { transform: translateY(-2px); box-shadow: 0 5px 12px #171c3733; }
+  .primary:hover svg { transform: translateX(3px); }
+  .hero h1, .lede, .actions { animation: enter .45s cubic-bezier(.2,.75,.25,1) backwards; }
+  .lede { animation-delay: .06s; }
+  .actions { animation-delay: .12s; }
+}
+@keyframes enter {
+  from { opacity: 0; transform: translateY(9px); }
+}
+@media (max-width: 980px) {
+  .home { --header-height: 72px; }
+  .hero { padding-top: clamp(2.25rem, 6svh, 4rem); }
+  .content { width: 90%; }
+}
+@media (max-width: 880px) {
+  .home section[id] { padding-block: clamp(1rem, 3svh, 3.5rem); }
+}
+@media (max-width: 600px) {
+  .home { --header-height: 68px; }
+}
+@media (max-width: 760px) {
+  .hero { padding: clamp(2rem, 6svh, 4.5rem) 5% 0; background-size: 150% 100%; background-position: center; }
+  .hero h1 { font-size: clamp(2.25rem, 7.1vw, 3.2rem); text-wrap: balance; }
+  .lede { max-width: 31rem; font-size: clamp(1.04rem, 3.1vw, 1.2rem); line-height: 1.5; margin-top: 1.4rem; }
+  .actions { margin-top: 1.75rem; }
+  .actions p:last-child { font-size: .9rem; }
+  .primary { min-height: 54px; font-size: 1rem; }
+  .tiers, .schedule { grid-template-columns: 1fr; gap: 1.2rem; }
+  .closer { padding-block: 2.25rem 5rem; }
+}
+@media (max-width: 500px) {
+  .hero h1 { font-size: clamp(1.65rem, 8.35vw, 2.6rem); letter-spacing: -.036em; line-height: 1.09; }
+  .compact { display: inline; }
+  .wide { display: none; }
+  .hero { padding-top: clamp(1.9rem, 5.4svh, 3rem); }
+}
+@media (max-width: 760px) and (max-height: 720px) {
+  .hero { padding-top: 4.5svh; }
+  .lede { margin-top: 1rem; font-size: 1rem; }
+  .actions { margin-top: 1.1rem; }
+  .actions .primary { margin-block: .4rem; min-height: 48px; }
+}
+@media (max-width: 880px) and (max-height: 710px) {
+  .content .pricing h2 { font-size: 1.65rem; }
+  .home section[id] { padding-block: .8rem; }
+}

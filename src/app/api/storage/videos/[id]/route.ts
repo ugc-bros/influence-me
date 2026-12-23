@@ -11,7 +11,7 @@ export function GET(request: Request, { params }: { params: Promise<{ id: string
     const id = z.uuid().parse((await params).id);
     const part = z.coerce.number().int().min(0).max(Math.ceil(maxVideoBytes / videoPartBytes) - 1)
       .parse(new URL(request.url).searchParams.get("part") ?? "0");
-    const { data, error } = await db.from("deliverables").select("campaign_id,assignment_id,s3_key")
+    const { data, error } = await db.from("workspace_deliverables").select("campaign_id,assignment_id,s3_key")
       .eq("id", id).single();
     if (error || !data?.s3_key || !data.assignment_id || !data.campaign_id
       || !matchesVideoKey(data.s3_key, data.campaign_id, data.assignment_id)) throw new MediaError(404);

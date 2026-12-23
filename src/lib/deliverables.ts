@@ -77,7 +77,7 @@ export async function listAssignments(store: PrivateWorkspace, id?: string): Pro
 }
 
 export async function getHistory(store: PrivateWorkspace, assignmentId: string): Promise<Delivery[]> {
-  const { data, error } = await store.client.from("deliverables").select(fields)
+  const { data, error } = await store.client.from("workspace_deliverables").select(fields)
     .eq("assignment_id", assignmentId).order("created_at", { ascending: false });
   if (error) throw error;
   return z.array(deliverySchema).parse(data);
@@ -85,7 +85,7 @@ export async function getHistory(store: PrivateWorkspace, assignmentId: string):
 
 export async function submitVersion(store: PrivateWorkspace, job: Assignment, draft: Submission, videoKey?: string) {
   const validated = submission.parse(draft);
-  const { data, error } = await store.client.from("deliverables").insert({
+  const { data, error } = await store.client.from("workspace_deliverables").insert({
     assignment_id: job.id, campaign_id: job.campaign_id, ...validated,
     ...(videoKey ? { s3_key: videoKey } : {}),
   }).select(fields).single();
@@ -109,7 +109,7 @@ export function reviewInput(job: Assignment, item: Delivery) {
 
 async function updatePending(store: PrivateWorkspace, item: Delivery, values: Record<string, unknown>) {
   if (item.status !== "pending_review") throw new Error("Decision already recorded.");
-  const { data, error } = await store.client.from("deliverables").update(values)
+  const { data, error } = await store.client.from("workspace_deliverables").update(values)
     .eq("id", item.id).eq("assignment_id", item.assignment_id)
     .eq("status", "pending_review").eq("updated_at", item.updated_at).select(fields).single();
   if (error) throw error;

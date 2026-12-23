@@ -105,7 +105,7 @@ test("a private video is immutable and readable only by the assigned creator and
   assert.equal((await getHistory(brand, assignmentId))[0].ai_review_json, null);
   assert.equal((await call(creator, "presign", details)).status, 409);
   for (const user of [creator, brand, unrelated]) {
-    const result = await user.client.from("deliverables").update({ s3_key: null }).eq("id", saved.id);
+    const result = await user.client.from("workspace_deliverables").update({ s3_key: null }).eq("id", saved.id);
     assert.ok(result.error);
   }
   const route = "videos/" + saved.id;

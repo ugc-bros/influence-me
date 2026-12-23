@@ -3,7 +3,7 @@ import { ApiError, parseInput, queryData, readBody, requireSession, route, textF
 
 type Context = { params: Promise<{ brandId: string }> };
 
-const fields = "id,name,website_url,category";
+const fields = "id,name,website_url,category,logo_file_key,country,charge_currency,onboarding_step,status";
 const website = "Escribe una dirección web válida, con http:// o https://.";
 const params = z.object({ brand_id: z.uuid("El identificador de la Marca no es válido.") });
 // A field that is missing or null stays as it is.
@@ -34,9 +34,13 @@ export const PATCH = route(async (request, context: Context) => {
   const id = await brandId(context);
   const input = await readBody(request, changes);
   const update = Object.fromEntries(Object.entries(input).filter(([, value]) => value != null));
-  const brands = db.from("brands");
-  const query = Object.keys(update).length
-    ? brands.update({ ...update, updated_at: new Date().toISOString() }).eq("id", id).select(fields)
-    : brands.select(fields).eq("id", id);
-  return found(queryData(await query.maybeSingle()));
+  const read = () => db.from("brands").select(fields).eq("id", id).maybeSingle();
+  if (!Object.keys(update).length) return found(queryData(await read()));
+  const saved = queryData(await db.from("brands")
+    .update({ ...update, updated_at: new Date().toISOString() }).eq("id", id).select(fields).maybeSingle());
+  // Members can read the brand, but only its owner can change it.
+  if (!saved && queryData(await read())) {
+    throw new ApiError(403, "not_brand_owner", "Solo el dueño de la Marca puede cambiar sus datos.");
+  }
+  return found(saved);
 });

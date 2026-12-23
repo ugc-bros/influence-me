@@ -36,8 +36,7 @@ async function checkPrivateRows(owner, other) {
       owner_id: id, is_public: false, handle: "test-" + randomUUID().slice(0, 18),
       display_name: "Private", location: "Test", age_range: "25-34",
     }, "display_name"],
-    ["brands", { name: "Test", website_url: "https://example.com" }, "name"],
-    ["campaigns", { title: "Test", format: "canvas" }, "title"],
+    ["workspace_campaigns", { title: "Test", format: "canvas" }, "title"],
   ];
   for (const [table, input, column] of rows) {
     const saved = await ok(client.from(table).insert(input).select("id").single());
@@ -76,7 +75,7 @@ test("two Better Auth sessions can see the catalog and only read and update thei
     assert.equal(rows.filter((r) => r.id === draft.id).length, 1);
     assert.deepEqual((await readCampaign(owner, draft.id)).brief_json, draft.brief_json);
     assert.equal(await readCampaign(other, draft.id), null);
-    const denied = await b.client.from("campaigns")
+    const denied = await b.client.from("workspace_campaigns")
       .update({ title: "Changed" }).eq("id", draft.id).select("id");
     assert.deepEqual(await ok(denied), []);
     assert.equal((await readCampaign(owner, draft.id)).title, draft.title);
@@ -88,7 +87,7 @@ test("two Better Auth sessions can see the catalog and only read and update thei
     const brand = { kind: "amplify", client: a.client, ownerId: a.id };
     const stranger = { kind: "amplify", client: b.client, ownerId: b.id };
     const creator = { kind: "amplify", client: c.client, ownerId: c.id };
-    assert.ok((await c.client.from("deliverables").insert({ title: "Unassigned" })).error);
+    assert.ok((await c.client.from("workspace_deliverables").insert({ title: "Unassigned" })).error);
     const code = (await getProfile(creator)).creator_code;
     assert.ok(code);
     assert.equal((await getProfile(brand)).creator_code, null);
@@ -106,7 +105,7 @@ test("two Better Auth sessions can see the catalog and only read and update thei
       title: "First cut", duration_sec: 30, transcript: "Missing disclosure",
       disclosure_overlay: false, face_on_camera: true, audio_clear: true,
     };
-    assert.ok((await c.client.from("deliverables").insert({
+    assert.ok((await c.client.from("workspace_deliverables").insert({
       ...draft, assignment_id: id, campaign_id: campaign.id, status: "approved",
     })).error);
     await assert.rejects(submitVersion(stranger, job, draft));
@@ -116,14 +115,14 @@ test("two Better Auth sessions can see the catalog and only read and update thei
     await assert.rejects(submitVersion(creator, job, draft));
     assert.equal(v1.status, "pending_review");
     assert.equal(v1.ai_review_json, null);
-    const update = (client, patch) => client.from("deliverables")
+    const update = (client, patch) => client.from("workspace_deliverables")
       .update(patch).eq("id", v1.id).select("id");
     const decision = { status: "approved" };
     assert.ok((await update(a.client, decision)).error);
     assert.deepEqual(await ok(update(c.client, decision)), []);
     assert.deepEqual(await ok(update(b.client, decision)), []);
     assert.ok((await update(anon, decision)).error);
-    assert.ok((await anon.from("deliverables").select("id").eq("id", v1.id)).error);
+    assert.ok((await anon.from("workspace_deliverables").select("id").eq("id", v1.id)).error);
     assert.ok((await update(a.client, { transcript: "Replacement" })).error);
     assert.deepEqual(await getHistory(stranger, job.id), []);
     const result = {

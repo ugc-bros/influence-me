@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 
 function local(...args) {
   return JSON.parse(execFileSync("aws", ["amplifygen3", "local", ...args, "--output", "json"],
     { encoding: "utf8", env: { ...process.env, AWS_PAGER: "" } })).data;
+}
+
+/** Runs SQL on the local database as its administrator, who skips row policies. */
+async function sql(statement) {
+  const { stdout } = await promisify(execFile)("aws", ["amplifygen3", "local", "db", "query", statement, "--output", "json"],
+    { encoding: "utf8", env: { ...process.env, AWS_PAGER: "" } });
+  return JSON.parse(stdout || "null");
 }
 
 // Always resolve the current project's local stack. Never use hosted env vars.
@@ -29,7 +37,7 @@ async function register() {
   await ok(client.auth.signIn.email(login));
   const { session } = await ok(client.auth.getSession());
   assert.equal(session.user.email, login.email);
-  return { client, id: session.user.id };
+  return { client, id: session.user.id, email: login.email };
 }
 
-export { local, anon, ok, register };
+export { local, sql, anon, ok, register };

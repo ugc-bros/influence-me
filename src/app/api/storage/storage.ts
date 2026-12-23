@@ -35,7 +35,7 @@ export async function assignedCreator(db: ReturnType<typeof userDatabase>, id: s
   ]);
   if (me.error || job.error || !me.data?.creator_code ||
       job.data?.creator_code !== me.data.creator_code) throw new MediaError(404);
-  const open = await db.from("deliverables").select("id")
+  const open = await db.from("workspace_deliverables").select("id")
     .eq("assignment_id", id).neq("status", "changes_requested").limit(1);
   if (open.error) throw new MediaError(503);
   if (open.data?.length) throw new MediaError(409);

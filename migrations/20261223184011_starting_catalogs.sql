@@ -1,0 +1,60 @@
+-- Catálogos de arranque.
+-- Para sacar una opción se pone is_active en falso; no se borra.
+
+INSERT INTO niches (key, name) VALUES
+    ('beauty',    'Maquillaje y cabello'),
+    ('skincare',  'Cuidado de la piel'),
+    ('fashion',   'Moda'),
+    ('fitness',   'Fitness y deporte'),
+    ('wellness',  'Salud y bienestar'),
+    ('food',      'Comida y recetas'),
+    ('parenting', 'Maternidad y familia'),
+    ('pets',      'Mascotas'),
+    ('home',      'Hogar y decoración'),
+    ('crafts',    'Manualidades'),
+    ('tech',      'Tecnología y apps'),
+    ('gaming',    'Videojuegos'),
+    ('travel',    'Viajes'),
+    ('finance',   'Finanzas y negocios'),
+    ('education', 'Educación'),
+    ('lifestyle', 'Estilo de vida');
+
+INSERT INTO sectors (key, name) VALUES
+    ('beauty_personal_care', 'Belleza y cuidado personal'),
+    ('fashion_accessories',  'Moda y accesorios'),
+    ('food_beverages',       'Alimentos y bebidas'),
+    ('alcohol',              'Bebidas alcohólicas'),
+    ('restaurants',          'Restaurantes y comida a domicilio'),
+    ('health_supplements',   'Salud, farmacia y suplementos'),
+    ('sports',               'Deportes y fitness'),
+    ('baby_kids',            'Bebés y niños'),
+    ('pets',                 'Mascotas'),
+    ('home',                 'Hogar y muebles'),
+    ('household_products',   'Limpieza y cuidado del hogar'),
+    ('electronics',          'Electrónica y electrodomésticos'),
+    ('apps_software',        'Apps y software'),
+    ('toys_games',           'Juguetes y videojuegos'),
+    ('travel',               'Viajes y turismo'),
+    ('financial_services',   'Servicios financieros'),
+    ('education',            'Educación'),
+    ('other',                'Otro');
+
+INSERT INTO formats (key, name) VALUES
+    ('testimonial',     'Testimonial'),
+    ('unboxing',        'Unboxing'),
+    ('demo',            'Demo'),
+    ('tutorial',        'Tutorial'),
+    ('comparison',      'Comparación'),
+    ('haul',            'Haul'),
+    ('recipe',          'Receta'),
+    ('app_walkthrough', 'Recorrido de app'),
+    ('trend',           'Trend'),
+    ('asmr',            'ASMR'),
+    ('green_screen',    'Pantalla verde'),
+    ('voice_over',      'Voz en off'),
+    ('talking_head',    'A cámara'),
+    ('transitions',     'Transiciones'),
+    ('before_after',    'Antes y después'),
+    ('routine',         'Rutina o GRWM'),
+    ('listicle',        'Lista'),
+    ('skit',            'Sketch');

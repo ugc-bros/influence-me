@@ -48,7 +48,7 @@ function demoRows(storage: Extract<Workspace, { kind: "demo" }>["storage"]) {
 
 export async function listCampaigns(store: Workspace): Promise<CampaignSummary[]> {
   if (store.kind === "demo") return demoRows(store.storage).map((c) => summary.parse(c));
-  const { data, error } = await store.client.from("campaigns")
+  const { data, error } = await store.client.from("workspace_campaigns")
     .select(Object.keys(summary.shape).join(","))
     .eq("owner_id", store.ownerId).order("created_at", { ascending: false });
   if (error) throw error;
@@ -58,7 +58,7 @@ export async function listCampaigns(store: Workspace): Promise<CampaignSummary[]
 export async function readCampaign(store: Workspace, id: string): Promise<Campaign | null> {
   if (!z.uuid().safeParse(id).success) return null;
   if (store.kind === "demo") return demoRows(store.storage).find((c) => c.id === id) ?? null;
-  const { data, error } = await store.client.from("campaigns")
+  const { data, error } = await store.client.from("workspace_campaigns")
     .select(Object.keys(row.shape).join(","))
     .eq("owner_id", store.ownerId).eq("id", id);
   if (error) throw error;
@@ -74,7 +74,7 @@ export async function saveCampaign(store: Workspace, campaign: Campaign): Promis
     return;
   }
   const b = saved.brief_json;
-  const { data, error } = await store.client.from("campaigns").insert({
+  const { data, error } = await store.client.from("workspace_campaigns").insert({
     id: saved.id, owner_id: store.ownerId, title: saved.title, product_url: saved.product_url,
     format: saved.format, tier: saved.tier, target_duration_sec: b.targetDurationSec,
     required_mentions: b.requiredMentions, required_disclosure: b.requiredDisclosure,

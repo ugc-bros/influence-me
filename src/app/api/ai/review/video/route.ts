@@ -12,14 +12,14 @@ export function POST(request: Request) {
   return mediaResponse(async () => {
     const db = userDatabase(request);
     const { id } = z.strictObject({ id: z.uuid() }).parse(await request.json());
-    const delivery = await db.from("deliverables").select("*").eq("id", id).single();
+    const delivery = await db.from("workspace_deliverables").select("*").eq("id", id).single();
     if (delivery.error || !delivery.data?.assignment_id) throw new MediaError(404);
     const item = deliverySchema.parse(delivery.data);
     const job = await db.from("campaign_assignments").select("*").eq("id", item.assignment_id).single();
     if (job.error || !job.data) throw new MediaError(404);
     const assignment = assignmentSchema.parse(job.data);
     // Campaign RLS is owner-only. The creator sees the shared assignment but not the campaign.
-    const campaign = await db.from("campaigns").select("id").eq("id", assignment.campaign_id).single();
+    const campaign = await db.from("workspace_campaigns").select("id").eq("id", assignment.campaign_id).single();
     if (campaign.error || !campaign.data || !item.s3_key ||
         !matchesVideoKey(item.s3_key, assignment.campaign_id, assignment.id)) throw new MediaError(404);
     if (item.status !== "pending_review" || item.ai_review_json) throw new MediaError(409);
@@ -44,7 +44,7 @@ export function POST(request: Request) {
       const report = await analyzeClip(settings, `s3://${bucket}/${item.s3_key}`, clip,
         assignment.brief_json, item.transcript,
         (command) => client.send(command, { abortSignal: AbortSignal.timeout(45000) }));
-      const saved = await db.from("deliverables").update({ ai_review_json: report })
+      const saved = await db.from("workspace_deliverables").update({ ai_review_json: report })
         .eq("id", id).eq("status", "pending_review").eq("updated_at", item.updated_at).select("*").single();
       if (saved.error) throw new MediaError(409);
       return Response.json(deliverySchema.parse(saved.data));

@@ -153,6 +153,17 @@ aws amplifygen3 local backend seed
 
 With the stack running, use `pnpm test:local` in another terminal. The suite checks migrations, runs the seed twice and verifies the four sample handles through the data API. It checks the campaign and submission flows with a brand, a creator, an unrelated account and a guest. It exercises retry, role restrictions, stale decisions and version history. Each run signs out the three fictional users and leaves their local accounts and test rows in place. The suite refuses non-loopback endpoints and ignores hosted backend variables.
 
+Two more files cover the marketplace tables. `access.test.mjs` builds two complete markets and checks which rows each brand owner, brand member and creator can read. A new table fails it until you list who reads the table. `rules.test.mjs` tries to break the rules that live in the database, inside a transaction that is rolled back.
+
+### Database schema
+
+`migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one.
+
+- `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. Set its status to `deleted` to free the email.
+- People reach a brand through `brand_members`. Only a member with the `owner` role can change it.
+- The browser can only read the marketplace tables, limited to the caller's own rows. Writes belong to the server. Tables without a grant are internal.
+- `workspace_campaigns` and `workspace_deliverables` store the briefs and submissions of the current screens. `campaigns` and `deliverables` belong to contracts and have no screens yet.
+
 ### API
 
 The API lives in Next.js route handlers under `/v1`. `GET /health` stays outside: it answers 200 when the database responds and 503 when it does not. The shared pieces are in `src/lib/api.ts`.
@@ -161,7 +172,7 @@ The API lives in Next.js route handlers under `/v1`. `GET /health` stays outside
 - `requireSession` verifies the Amplify Auth token in `Authorization: Bearer <token>` and answers 401 with `unauthenticated` without one. It returns the user ID and a database client that acts as the caller, so row policies apply. Read its results with `queryData`.
 - `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`.
 
-`src/app/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its two local accounts and one brand in place.
+`src/app/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its three local accounts and one brand in place.
 
 ### Check the Amplify build locally
 

@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { marketSql } from "../fixtures/market.mjs";
+import { anon, local, ok, register, sql } from "./helpers.mjs";
+
+// Rows each person of one market reads: [brand owner, brand member, creator].
+const both = [1, 1, 1], brand = [1, 1, 0], creator = [0, 0, 1];
+const visible = {
+  users: both, brands: brand, brand_members: [2, 2, 0], brand_tax_profiles: [1, 0, 0],
+  // Two system roles and their six permissions, plus the brand's own role.
+  brand_roles: [3, 3, 2], brand_role_permissions: [7, 7, 6],
+  creators: creator, creator_private_details: creator, creator_tax_profiles: creator, creator_payout_accounts: creator,
+  creator_test_videos: creator, creator_niches: creator, social_accounts: creator, portfolio_videos: creator,
+  subscriptions: brand, subscription_charges: brand, referral_bonuses: creator,
+  campaigns: both, campaign_add_ons: both, candidacies: both, contracts: both, contract_classic_terms: both,
+  contract_canvas_terms: both, contract_add_ons: both, justified_days: creator, periods: both,
+  deliverables: both, deliverable_versions: both, publications: both, view_readings: both,
+  objections: both, objection_deliverables: both,
+  breakdowns: both, current_breakdowns: both, breakdown_lines: [4, 4, 5], tax_documents: both, tax_document_lines: creator,
+  ambassador_videos: creator, ambassador_months: creator, ambassador_discount_uses: creator,
+  warnings: creator, appeals: creator, terms_acceptances: creator,
+  signed_documents: both, document_signers: both, document_evidences: both,
+};
+const catalogs = [
+  "brand_permissions", "niches", "sectors", "formats", "plans", "plan_versions", "plan_prices", "rate_cards",
+  "rate_card_level_rates", "add_on_types", "rate_card_add_ons", "breakdown_line_types", "legal_templates", "legal_template_versions",
+];
+const internal = [
+  "creator_level_changes", "staff_members", "staff_roles", "staff_permissions", "staff_role_permissions", "staff_member_roles",
+  "impersonation_sessions", "admin_audit_log", "obligations", "money_movements", "movement_allocations", "stripe_webhook_events",
+];
+// Covered by rls.test.mjs.
+const workspace = ["profiles", "creator_profiles", "campaign_assignments", "workspace_campaigns", "workspace_deliverables"];
+
+const denied = async (request) => assert.equal((await request).error?.code, "42501");
+
+async function market(t) {
+  const people = await Promise.all([0, 1, 2, 3].map(register));
+  t.after(() => Promise.all(people.map((p) => ok(p.client.auth.signOut()))));
+  const [owner, member, creator, admin] = people;
+  await sql(marketSql({
+    tag: randomUUID().replaceAll("-", ""), owner: owner.id, member: member.id, creator: creator.id, admin: admin.id,
+  }));
+  return people;
+}
+
+test("each table shows a person only the rows of their own brand or creator profile", async (t) => {
+  // Two complete markets: whatever leaks from the other one changes the counts.
+  const [first, second] = await Promise.all([market(t), market(t)]);
+  const relations = await sql(`select relname from pg_class
+    where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'm', 'p') order by 1`);
+  assert.deepEqual([...Object.keys(visible), ...catalogs, ...internal, ...workspace].sort(),
+    relations.map((r) => r.relname).sort(), "every table needs an expected reader");
+
+  const read = (who, table) => who.from(table)
+    .select(table === "creator_payout_accounts" ? "synced_at" : "created_at");
+  for (const [table, counts] of Object.entries(visible)) {
+    await Promise.all([first, second].flatMap((people) => counts.map(async (count, i) => {
+      assert.equal((await ok(read(people[i].client, table))).length, count, `${table} for person ${i}`);
+    })));
+    await denied(read(anon, table));
+  }
+  await Promise.all(catalogs.map(async (table) => {
+    assert.ok((await ok(read(first[2].client, table).limit(1))).length, table);
+    await denied(read(anon, table));
+  }));
+  await Promise.all(internal.flatMap((table) => [...first.map((p) => p.client), anon].map((who) => denied(read(who, table)))));
+
+  const [owner, member, creator] = first.map((p) => p.client);
+  await t.test("the brand reads the charge and the creator reads the settlement", async () => {
+    for (const [who, kind] of [[owner, "charge"], [member, "charge"], [creator, "settlement"]]) {
+      assert.deepEqual(await ok(who.from("current_breakdowns").select("kind")), [{ kind }]);
+    }
+    assert.deepEqual(await ok(owner.from("tax_documents").select("kind")), [{ kind: "brand_fee_invoice" }]);
+    assert.deepEqual(await ok(creator.from("tax_documents").select("kind")), [{ kind: "withholding_certificate" }]);
+  });
+
+  await t.test("internal columns stay on the server", async () => {
+    for (const [who, table, column] of [
+      [owner, "brands", "stripe_customer_id"], [owner, "rate_cards", "notes"], [owner, "document_signers", "ip"],
+      [owner, "objections", "resolved_by"], [creator, "creator_payout_accounts", "disabled_reason"],
+      [creator, "creator_test_videos", "review_note"], [creator, "warnings", "issued_by"],
+    ]) await denied(who.from(table).select(column));
+  });
+
+  await t.test("the browser writes nothing except the public profile of an owned brand", async () => {
+    const grants = await sql(`select distinct table_name, privilege_type, column_name from information_schema.column_privileges
+      where table_schema = 'public' and grantee in ('anon', 'authenticated', 'PUBLIC') and privilege_type <> 'SELECT'
+        and table_name not in (${workspace.map((name) => `'${name}'`)}) order by column_name`);
+    assert.deepEqual(grants.map((g) => [g.table_name, g.privilege_type, g.column_name]),
+      ["category", "name", "updated_at", "website_url"].map((column) => ["brands", "UPDATE", column]));
+    const deletes = await sql(`select table_name from information_schema.table_privileges
+      where table_schema = 'public' and grantee in ('anon', 'authenticated', 'PUBLIC') and privilege_type in ('DELETE', 'TRUNCATE')
+        and table_name not in (${workspace.map((name) => `'${name}'`)})`);
+    assert.deepEqual(deletes, []);
+
+    const [{ id }] = await ok(owner.from("brands").select("id"));
+    const rename = (who, name) => who.from("brands").update({ name }).eq("id", id).select("name");
+    assert.deepEqual(await ok(rename(owner, "Órbita")), [{ name: "Órbita" }]);
+    for (const who of [member, creator, second[0].client]) assert.deepEqual(await ok(rename(who, "Taken")), []);
+    await denied(rename(anon, "Taken"));
+    await denied(owner.from("brands").update({ status: "active" }).eq("id", id));
+    await denied(owner.from("brands").insert({ name: "New", country: "MX", charge_currency: "MXN" }));
+    await denied(member.from("brand_members").update({ user_id: first[1].id }).eq("brand_id", id));
+    await denied(creator.from("creators").update({ level: "gold" }).eq("user_id", first[2].id));
+  });
+});
+
+test("deleting an account keeps its user row and frees its email", async () => {
+  const { id, email } = await register();
+  const add = (user) => sql(`insert into users (id, email, display_name) values ('${user}', '${email}', 'Ana')`);
+  await add(id);
+  local("backend", "user", "delete", "--email", email, "--yes");
+  assert.deepEqual(await sql(`select id from auth."user" where id = '${id}'`), []);
+  assert.deepEqual(await sql(`select status from users where id = '${id}'`), [{ status: "active" }]);
+  await assert.rejects(add(randomUUID()), /users_email_key/);
+  await sql(`update users set status = 'deleted' where id = '${id}'`);
+  await add(randomUUID());
+});

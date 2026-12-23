@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { marketSql } from "../fixtures/market.mjs";
+import { sql } from "./helpers.mjs";
+
+const people = () => ({
+  tag: randomUUID().replaceAll("-", ""), owner: randomUUID(), member: randomUUID(), creator: randomUUID(), admin: randomUUID(),
+});
+
+/**
+ * Runs each case in one transaction that is rolled back, over a market of its own.
+ * Checks left for the commit run at the end of each case. Returns the SQLSTATE and
+ * constraint that refused each case, or "ok".
+ */
+async function outcomes(cases) {
+  const blocks = Object.entries(cases).map(([name, statements]) => `
+    begin
+      ${statements}
+      set constraints all immediate;
+      set constraints all deferred;
+      insert into outcome values ('${name}', 'ok');
+    exception when others then
+      get stacked diagnostics failed = constraint_name;
+      insert into outcome values ('${name}', sqlstate || ' ' || failed);
+    end;`);
+  const rows = await sql(`begin;
+    create temp table outcome (name text, result text) on commit drop;
+    ${marketSql(people())}
+    set constraints all immediate;
+    set constraints all deferred;
+    do $cases$
+    declare
+      failed text; other uuid;
+      period uuid := (select id from periods order by created_at desc limit 1);
+      contract uuid := (select contract_id from periods where id = period);
+      subscription uuid := (select subscription_id from subscription_charges order by created_at desc limit 1);
+      bonus uuid := (select id from referral_bonuses where qualifying_period_id = period);
+      movement uuid := (select movement_id from movement_allocations where obligation_id = period);
+      bill uuid := (select id from breakdowns where period_id = period and kind = 'charge');
+      pay uuid := (select id from breakdowns where period_id = period and kind = 'settlement');
+    begin ${blocks.join("\n")}
+    end $cases$;
+    select name, result from outcome;
+    rollback;`);
+  return Object.fromEntries(rows.map((r) => [r.name, r.result]));
+}
+
+const newPeriod = (id, sequence) => `insert into periods (id, contract_id, period_kind, sequence, starts_on, ends_on, agreed_pay_cents)
+  values (${id}, contract, 'video', ${sequence}, '2026-11-02', '2026-11-09', 60000);`;
+const allocate = (amount, category) => `insert into movement_allocations (movement_id, obligation_id, amount_cents, category, purpose)
+  values (movement, period, ${amount}, '${category}', 'regular');`;
+const obligation = (kind) => `insert into obligations (obligation_kind) values ('${kind}') returning id into other;`;
+
+test("business_date uses the calendar of Mexico City", async () => {
+  const days = [
+    ["2026-12-01 03:00+00", "2026-11-30"],
+    ["2026-11-30 22:30 America/Tijuana", "2026-12-01"],
+    ["2026-12-01 00:30 America/Cancun", "2026-11-30"],
+    ["2022-07-01 05:30+00", "2022-07-01"], // Daylight saving time, UTC-5.
+    ["2023-07-01 05:30+00", "2023-06-30"], // Without it, UTC-6.
+  ];
+  const [row] = await sql(`begin; set local timezone = 'Asia/Tokyo';
+    select ${days.map(([instant], i) => `business_date('${instant}'::timestamptz)::text as d${i}`)}; commit;`);
+  assert.deepEqual(Object.values(row), days.map(([, day]) => day));
+});
+
+test("the starting catalogs are in place", async () => {
+  const tables = {
+    breakdown_line_types: 15, add_on_types: 6, plans: 3, staff_roles: 3, staff_permissions: 9,
+    brand_permissions: 4, niches: 16, sectors: 18, formats: 18,
+  };
+  const [row] = await sql(`select ${Object.keys(tables).map((name) => `(select count(*)::int from ${name}) as ${name}`)},
+    (select count(*)::int from legal_templates where key = 'platform_terms') as terms,
+    (select string_agg(r.key || ':' || p.permission_key, ' ' order by r.key, p.permission_key) from brand_roles r
+      join brand_role_permissions p on p.role_id = r.id where r.brand_id is null) as roles`);
+  const { terms, roles, ...counts } = row;
+  assert.deepEqual(Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number(v)])), tables);
+  assert.equal(Number(terms), 1);
+  assert.equal(roles, "member:campaigns.manage member:contracts.sign owner:campaigns.manage owner:contracts.sign " +
+    "owner:members.manage owner:subscription.manage");
+});
+
+test("the database refuses what would break money, contracts and records", async () => {
+  const subtype = "23514 obligations_has_subtype";
+  const audit = "23514 admin_audit_log_immutable";
+  const overdrawn = "23514 movement_allocations_within_movement";
+  const cases = {
+    // Every obligation has exactly one subtype row.
+    lonely_obligation: [obligation("period"), subtype],
+    lonely_bonus: [obligation("referral_bonus"), subtype],
+    period_with_obligation: [obligation("period") + newPeriod("other", 10), "ok"],
+    period_without_id: [`insert into periods (contract_id, period_kind, sequence, starts_on, ends_on, agreed_pay_cents)
+      values (contract, 'video', 11, '2026-11-02', '2026-11-09', 60000);`, "23502 "],
+    period_without_obligation: [newPeriod("gen_random_uuid()", 12), "23503 periods_id_obligation_kind_fkey"],
+    two_subtypes: [`insert into subscription_charges (id, subscription_id, amount_cents, tax_cents, currency, covers_from, covers_to, stripe_invoice_id)
+      values (period, subscription, 1, 0, 'MXN', '2026-11-01', '2026-12-01', 'in_two');`, "23503 subscription_charges_id_obligation_kind_fkey"],
+    second_bonus: [obligation("referral_bonus") + `insert into referral_bonuses (id, creator_id, brand_id, qualifying_period_id, amount_cents)
+      select other, creator_id, brand_id, qualifying_period_id, 1 from referral_bonuses where id = bonus;`, "23505 referral_bonuses_brand_id_key"],
+    delete_only_bonus: ["delete from referral_bonuses where id = bonus;", subtype],
+    delete_bonus_and_obligation: ["delete from referral_bonuses where id = bonus; delete from obligations where id = bonus;", "ok"],
+    move_period: [obligation("period") + newPeriod("other", 13) + obligation("period") +
+      "update periods set id = other where contract_id = contract and sequence = 13;", subtype],
+    change_kind: ["update obligations set obligation_kind = 'referral_bonus' where id = period;", "23503 periods_id_obligation_kind_fkey"],
+    // The market already allocates 100 of the 1000 cents in the movement.
+    allocate_all: [allocate(900, "tax"), "ok"],
+    allocate_more: [allocate(1, "processing"), overdrawn],
+    movement_without_date: [`insert into money_movements (kind, amount_cents, currency, status, stripe_object_id, idempotency_key)
+      values ('charge', 1, 'MXN', 'succeeded', 'ch_none', 'key_none');`, "23514 money_movements_succeeded_has_date"],
+    // A breakdown is replaced once, with known line types.
+    replace_breakdown: [`insert into breakdowns (period_id, kind, currency, total_cents, supersedes_id) values (period, 'settlement', 'MXN', 0, pay);`, "ok"],
+    replace_again: [`insert into breakdowns (period_id, kind, currency, total_cents, supersedes_id) values (period, 'settlement', 'MXN', 0, pay);`,
+      "23505 breakdowns_supersedes_id_key"],
+    unknown_line: ["insert into breakdown_lines (breakdown_id, line_type, amount_cents, position) values (bill, 'tip', 1, 9);",
+      "23503 breakdown_lines_line_type_fkey"],
+    edit_audit: ["update admin_audit_log set reason = 'edited';", audit],
+    delete_audit: ["delete from admin_audit_log;", audit],
+    truncate_audit: ["truncate admin_audit_log;", audit],
+    second_system_owner: ["insert into brand_roles (key, name) values ('owner', 'Other');", "23505 brand_roles_brand_id_key_key"],
+    accept_terms_twice: [`insert into terms_acceptances (user_id, template_version_id, ip, user_agent)
+      select user_id, template_version_id, ip, user_agent from terms_acceptances;`, "23505 terms_acceptances_user_version_brand_key"],
+    long_impersonation: [`insert into impersonation_sessions (staff_user_id, target_user_id, reason, read_only, expires_at)
+      select staff_user_id, target_user_id, reason, true, now() + interval '61 minutes' from impersonation_sessions limit 1;`,
+      "23514 impersonation_sessions_max_60_minutes"],
+    // A replaced breakdown no longer counts, so only the brand fee is revenue.
+    revenue: [`if (select sum(l.amount_cents * t.platform_revenue_sign) from breakdown_lines l
+        join breakdown_line_types t on t.key = l.line_type join current_breakdowns b on b.id = l.breakdown_id
+        where b.period_id = period) <> 6000 then raise exception 'wrong revenue'; end if;`, "ok"],
+    occurred_on: [`insert into money_movements (kind, amount_cents, currency, status, stripe_object_id, idempotency_key, occurred_at)
+        values ('charge', 1, 'MXN', 'succeeded', 'ch_day', 'key_day', '2026-12-01 03:00+00');
+      if (select occurred_on from money_movements where stripe_object_id = 'ch_day') <> '2026-11-30' then
+        raise exception 'wrong day'; end if;`, "ok"],
+  };
+  const results = await outcomes(Object.fromEntries(Object.entries(cases).map(([name, [statements]]) => [name, statements])));
+  assert.deepEqual(results, Object.fromEntries(Object.entries(cases).map(([name, [, expected]]) => [name, expected])));
+});
+
+test("a real commit refuses an obligation without its subtype", async () => {
+  await assert.rejects(sql("insert into obligations (obligation_kind) values ('period')"), /23514/);
+});
+
+test("every kind of obligation has its table, composite key and trigger", async () => {
+  const [{ definition }] = await sql(`select pg_get_constraintdef(oid) as definition from pg_constraint
+    where conrelid = 'obligations'::regclass and conname = 'obligations_obligation_kind_check'`);
+  const kinds = [...definition.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+  const tables = await sql(`select distinct pg_get_constraintdef(k.oid) as key, t.tgname as trigger, s.relname as table,
+      substring(pg_get_constraintdef(c.oid) from '''([a-z_]+)''') as kind
+    from pg_constraint k join pg_class s on s.oid = k.conrelid
+    join pg_constraint c on c.conrelid = s.oid and c.conname = s.relname || '_obligation_kind_check'
+    join pg_trigger t on t.tgrelid = s.oid and t.tgname = s.relname || '_keep_obligation_subtype'
+    where k.contype = 'f' and k.confrelid = 'obligations'::regclass
+      and pg_get_constraintdef(k.oid) like 'FOREIGN KEY (id, obligation_kind)%'`);
+  assert.deepEqual(tables.map((row) => row.kind).sort(), kinds);
+});
+
+test("two simultaneous allocations cannot exceed the movement", async () => {
+  const { tag, ...ids } = people();
+  await sql(marketSql({ tag, ...ids }));
+  const allocation = (category) => sql(`begin;
+    insert into movement_allocations (movement_id, obligation_id, amount_cents, category, purpose)
+      select m.id, a.obligation_id, 600, '${category}', 'regular' from money_movements m
+        join movement_allocations a on a.movement_id = m.id and a.category = 'third_party'
+        where m.stripe_object_id = 'ch_${tag}';
+    select pg_sleep(2); commit;`);
+  const results = await Promise.allSettled([allocation("tax"), allocation("processing")]);
+  assert.deepEqual(results.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+  assert.match(results.find((r) => r.status === "rejected").reason.message, /23514/);
+  const [{ total }] = await sql(`select sum(a.amount_cents)::int as total from movement_allocations a
+    join money_movements m on m.id = a.movement_id where m.stripe_object_id = 'ch_${tag}'`);
+  assert.equal(Number(total), 700);
+});

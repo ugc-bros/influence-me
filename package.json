@@ -12,6 +12,7 @@
     "seed:generate": "node scripts/creator-seed.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:video": "node --experimental-strip-types --test tests/storage/*.test.mjs",
+    "test:api": "node --experimental-strip-types --test tests/api/*.test.mjs",
     "test:local": "node --experimental-strip-types --test tests/local/*.test.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
@@ -26,6 +27,7 @@
     "@aws-sdk/credential-providers": "^3.1189.0",
     "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "ai": "^7.1.5",
+    "jose": "6.3.1",
     "lucide-react": "^1.91.0",
     "mediabunny": "1.66.7",
     "next": "16.5.1",

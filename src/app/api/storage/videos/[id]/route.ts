@@ -1,7 +1,8 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { z } from "zod";
+import { userDatabase } from "@/lib/api";
 import { bytes, matchesVideoKey, maxVideoBytes, mediaType, videoPartBytes } from "@/lib/video";
-import { MediaError, mediaResponse, privateBucket, userDatabase } from "../../storage";
+import { MediaError, mediaResponse, privateBucket } from "@/app/api/storage/storage";
 
 // Return bounded chunks. No reusable read URL or bucket credentials reach the browser.
 export function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

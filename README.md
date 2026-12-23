@@ -153,6 +153,16 @@ aws amplifygen3 local backend seed
 
 With the stack running, use `pnpm test:local` in another terminal. The suite checks migrations, runs the seed twice and verifies the four sample handles through the data API. It checks the campaign and submission flows with a brand, a creator, an unrelated account and a guest. It exercises retry, role restrictions, stale decisions and version history. Each run signs out the three fictional users and leaves their local accounts and test rows in place. The suite refuses non-loopback endpoints and ignores hosted backend variables.
 
+### API
+
+The API lives in Next.js route handlers under `/v1`. `GET /health` stays outside: it answers 200 when the database responds and 503 when it does not. The shared pieces are in `src/lib/api.ts`.
+
+- Wrap each handler in `route`. Errors are `{"error": {"code", "message"}}`. Clients branch on `code`; `message` is for display. Unexpected failures answer 500 with `internal` and log the cause on the server.
+- `requireSession` verifies the Amplify Auth token in `Authorization: Bearer <token>` and answers 401 with `unauthenticated` without one. It returns the user ID and a database client that acts as the caller, so row policies apply. Read its results with `queryData`.
+- `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`.
+
+`src/app/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its two local accounts and one brand in place.
+
 ### Check the Amplify build locally
 
 Use the same adapter command as `amplify.jsonc`. It packages the app into `.amplify/` without deploying it.
@@ -202,4 +212,4 @@ Licensed under the [Apache License 2.0](LICENSE) (OSI-approved Open Source Licen
 
 ## Pull request checks
 
-CI runs on pull requests and pushes to `main`. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build` and `pnpm test:smoke` from the project root to repeat it. Use an unconfigured demo build. The smoke check starts a temporary production server on loopback. The workflow has read-only repository access and does not deploy. The separate database and storage suites require the local stack.
+CI runs on pull requests and pushes to `main`. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build` and `pnpm test:smoke` from the project root to repeat it. Use an unconfigured demo build. The smoke check starts a temporary production server on loopback. The workflow has read-only repository access and does not deploy. The separate API, database and storage suites require the local stack.

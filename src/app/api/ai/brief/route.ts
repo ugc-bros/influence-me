@@ -1,6 +1,6 @@
 import { generateText } from "ai";
 import { NextResponse } from "next/server";
-import { userDatabase } from "../../storage/storage";
+import { userDatabase } from "@/lib/api";
 import { getBedrockModel, getBedrockModelId } from "@/lib/aws-bedrock";
 import type { CampaignFormat, CreatorTier, GeneratedBrief } from "@/lib/domain";
 

@@ -9,7 +9,7 @@ export BUCKET_NAME=onset-test-private BUCKET_REGION=us-east-1
 server=$(AWS_ACCESS_KEY_ID="$ONSET_LOCAL_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$ONSET_LOCAL_SECRET_KEY" \
   docker run -d --rm --tmpfs /data:rw,size=650m -p 127.0.0.1::8333 \
     -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e S3_BUCKET="$BUCKET_NAME" \
-    chrislusf/seaweedfs:4.51 mini -dir=/data -admin.ui=false)
+    docker.io/chrislusf/seaweedfs:4.51 mini -dir=/data -admin.ui=false)
 trap 'docker stop "$server" >/dev/null' EXIT
 trap 'exit 130' INT TERM
 ONSET_LOCAL_S3_ENDPOINT="http://$(docker port "$server" 8333/tcp)"

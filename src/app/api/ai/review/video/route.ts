@@ -1,11 +1,12 @@
 import { BedrockRuntimeClient } from "@aws-sdk/client-bedrock-runtime";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { z } from "zod";
+import { userDatabase } from "@/lib/api";
 import { analyzeClip, videoSettings } from "@/lib/bedrock-review";
 import { assignmentSchema, deliverySchema } from "@/lib/deliverables";
 import { inspectClip } from "@/lib/inspect-video";
 import { bytes, matchesVideoKey, mediaType } from "@/lib/video";
-import { MediaError, mediaResponse, privateBucket, userDatabase } from "../../../storage/storage";
+import { MediaError, mediaResponse, privateBucket } from "@/app/api/storage/storage";
 
 export function POST(request: Request) {
   return mediaResponse(async () => {

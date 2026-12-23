@@ -1,7 +1,8 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { userDatabase } from "@/lib/api";
 import { uploadRequest } from "@/lib/video";
-import { assignedCreator, mediaResponse, privateBucket, userDatabase } from "../storage";
+import { assignedCreator, mediaResponse, privateBucket } from "@/app/api/storage/storage";
 
 export function POST(request: Request) {
   return mediaResponse(async () => {

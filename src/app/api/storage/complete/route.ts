@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { userDatabase } from "@/lib/api";
 import { completeRequest, videoKey } from "@/lib/video";
 import { isVideo } from "@/lib/inspect-video";
-import { assignedCreator, MediaError, mediaResponse, privateBucket, userDatabase } from "../storage";
+import { assignedCreator, MediaError, mediaResponse, privateBucket } from "@/app/api/storage/storage";
 
 export function POST(request: Request) {
   return mediaResponse(async () => {

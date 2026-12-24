@@ -19,7 +19,8 @@ La API se construye en Next.js dentro de este repositorio y Amplify Auth es el �
 
 ## Consecuencias
 
-- La duración de la sesión es igual para todos los usuarios. El límite más corto de un Admin (30 minutos sin uso y 8 horas como máximo) se programa en la aplicación.
+- La duración de la sesión es igual para todos los usuarios: 30 días. El límite más corto de un Admin (30 minutos sin uso y 8 horas como máximo) se programa en la aplicación. `admin_sessions` solo guarda cuándo se abrió y se usó cada sesión; la sesión sigue siendo de Amplify Auth.
+- Volver a identificarse es volver a entrar: abre otra sesión y las 8 horas empiezan de nuevo.
+- Las políticas de Postgres no saben de qué sesión viene una consulta, así que los límites de Admin solo se aplican en las rutas. Ninguna política da permisos de Admin.
 - El bloqueo hasta aceptar los términos se aplica en las rutas y también en las políticas de Postgres. Si solo estuviera en las rutas, el navegador podría saltárselo.
 - Amplify admite 3 intentos por código de correo y no permite cambiarlo.
-- Hoy `amplify.jsonc` y la pantalla de acceso todavía usan correo con contraseña; falta cambiarlos a lo decidido aquí.

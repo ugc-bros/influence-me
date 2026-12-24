@@ -2,26 +2,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { ok, register, sql } from "../local/helpers.mjs";
+import { call as send, origin, refused } from "./call.mjs";
 
-const origin = process.env.ONSET_TEST_ORIGIN ?? "http://localhost:3000";
-assert.match(origin, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
-
-async function call(user, path, body) {
-  const headers = {};
-  if (user) headers.Authorization = "Bearer " + (await ok(user.client.auth.getSession())).session.access_token;
-  const response = await fetch(origin + path, {
-    method: body === undefined ? "GET" : "PATCH", headers, redirect: "error",
-    body: typeof body === "string" ? body : JSON.stringify(body),
-  });
-  return { status: response.status, headers: response.headers, body: await response.json() };
-}
-function refused(response, status, code) {
-  assert.equal(response.status, status, JSON.stringify(response.body));
-  assert.deepEqual(Object.keys(response.body), ["error"]);
-  assert.equal(response.body.error.code, code);
-  assert.ok(response.body.error.message);
-}
-
+const call = (user, path, body) => send(user, path, body === undefined ? {} : { method: "PATCH", body });
 test("health reports the running database", async () => {
   const { status, body } = await call(null, "/health");
   assert.equal(status, 200);
@@ -37,8 +20,6 @@ test("a brand is read and changed only by its owner", async (t) => {
   t.after(() => ok(other.client.auth.signOut()));
   const id = randomUUID();
   await sql(`
-    insert into users (id, email, display_name)
-      select id, email, name from auth."user" where id in ('${owner.id}', '${member.id}');
     insert into brands (id, name, website_url, country, charge_currency, onboarding_step)
       values ('${id}', 'Orbit Notes', 'https://orbit-notes.example', 'MX', 'MXN', 'goal');
     insert into brand_members (brand_id, user_id, role_id)

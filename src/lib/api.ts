@@ -1,4 +1,6 @@
+import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import { createRemoteJWKSet, errors as jose, jwtVerify } from "jose";
 import { z } from "zod";
 
@@ -85,12 +87,25 @@ function backend() {
   return { url, key };
 }
 
+function noStore(signal?: AbortSignal) {
+  return { fetch: ((input, init) => fetch(input, { ...init, cache: "no-store", ...(signal && { signal }) })) as typeof fetch };
+}
+
 function connect(token?: string, signal?: AbortSignal) {
   const { url, key } = backend();
-  return createClient(url, key, {
-    ...(token && { webTokenProvider: () => token }),
-    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store", ...(signal && { signal }) }) },
-  });
+  return createClient(url, key, { ...(token && { webTokenProvider: () => token }), global: noStore(signal) });
+}
+
+const awsCredentialsProvider = fromNodeProviderChain();
+
+/** Skips row policies. Filter every query by the verified user, and never return this client's errors. */
+export function serverDatabase() {
+  return createClient(backend().url, { awsCredentialsProvider, global: noStore() });
+}
+
+/** Calls a database function that only the server may run, and returns its rows. */
+export async function callServer<Row>(name: string, args?: Record<string, unknown>) {
+  return serverData(await serverDatabase().rpc(name, args)) as Row[];
 }
 
 function bearer(request: Request) {
@@ -106,16 +121,15 @@ export function userDatabase(request: Request) {
 
 let keys: { url: string; resolve: ReturnType<typeof createRemoteJWKSet> } | undefined;
 
-/** The verified caller of the request, with a database client that acts as them. */
-export async function requireSession(request: Request) {
-  const token = bearer(request);
+/** The user and session IDs of a token signed by this backend. */
+async function verify(token: string) {
   const { url } = backend();
   if (keys?.url !== url) keys = { url, resolve: createRemoteJWKSet(new URL(`${url}/auth/jwks`)) };
   try {
     const { payload } = await jwtVerify(token, keys.resolve, {
-      issuer: url, audience: url, requiredClaims: ["sub", "exp"],
+      issuer: url, audience: url, requiredClaims: ["sub", "sid", "exp"],
     });
-    return { userId: payload.sub!, db: connect(token) };
+    return { userId: payload.sub!, sessionId: String(payload.sid) };
   } catch (error) {
     // Failing to fetch the keys is our fault, not a bad token.
     if (!(error instanceof jose.JOSEError) || error instanceof jose.JWKSTimeout ||
@@ -124,11 +138,78 @@ export async function requireSession(request: Request) {
   }
 }
 
+/**
+ * The verified caller of the request, with a database client that acts as them. The first
+ * call of a new account creates its users row. Only the routes needed to accept the terms
+ * set pendingTerms, which lets in someone who has not accepted them.
+ */
+export async function requireSession(request: Request, { pendingTerms = false } = {}) {
+  const token = bearer(request);
+  const { userId, sessionId } = await verify(token);
+  const [state] = await callServer<SessionState | undefined>("open_session", { account_id: userId });
+  if (state?.status !== "active") throw unauthenticated();
+  const recentlyIdentified = state.is_admin && await trackAdminSession(userId, sessionId);
+  if (state.terms_pending && !pendingTerms) {
+    throw new ApiError(403, "terms_pending", "Acepta los términos para continuar.");
+  }
+  return { userId, isAdmin: state.is_admin, recentlyIdentified, db: connect(token) };
+}
+
+type SessionState = { status: string; terms_pending: boolean; is_admin: boolean };
+
+/** Like requireSession, for Admins only. Sensitive actions also need a sign-in in the last 10 minutes. */
+export async function requireAdmin(request: Request, { sensitive = false } = {}) {
+  const session = await requireSession(request);
+  if (!session.isAdmin) throw new ApiError(403, "not_admin", "Esta acción es solo para Admins.");
+  if (sensitive && !session.recentlyIdentified) {
+    throw new ApiError(403, "identification_required", "Vuelve a identificarte para continuar.");
+  }
+  return session;
+}
+
+/** Records the use of an Admin session, or ends it after 30 idle minutes or 8 hours. */
+async function trackAdminSession(userId: string, sessionId: string): Promise<boolean> {
+  const record = async (startedAt?: string) => (await callServer<{ outcome: string; recently_identified: boolean }>(
+    "use_admin_session",
+    { account_id: userId, auth_session_id: sessionId, ...(startedAt && { auth_started_at: startedAt }) },
+  ))[0];
+  let used = await record();
+  if (used.outcome === "active") return used.recently_identified;
+
+  const session = await findAuthSession(userId, sessionId);
+  // Signed out in Amplify Auth, which still leaves the token valid for minutes.
+  if (!session?.createdAt) throw unauthenticated();
+  if (used.outcome === "unknown") used = await record(session.createdAt);
+  if (used.outcome === "active") return used.recently_identified;
+
+  // This also stops the browser from reading the database with the ended session.
+  const { error } = await authAdmin().revokeSession({ token: session.token });
+  if (error) console.error("Could not revoke an expired Admin session", error.code);
+  throw unauthenticated();
+}
+
+const authAdmin = () => createServerAdmin({ baseUrl: `${backend().url}/auth`, awsCredentialsProvider });
+
+async function findAuthSession(userId: string, sessionId: string) {
+  const limit = 100;
+  for (let offset = 0; ; offset += limit) {
+    const { data, error } = await authAdmin().listUserSessions({ userId, limit, offset });
+    if (error) throw new Error(`Could not list sessions: ${error.code} ${error.message}`);
+    const found = data.sessions.find((session) => session.id === sessionId);
+    if (found || data.sessions.length < limit) return found;
+  }
+}
+
 /** Returns the data of a query. The backend refuses a token whose session has ended. */
 export function queryData<T>(result: { data: T; error: { code?: string; message: string } | null }) {
-  if (!result.error) return result.data;
-  if (result.error.code === "invalid_credential") throw unauthenticated();
-  throw new Error(`Query failed: ${result.error.code} ${result.error.message}`);
+  if (result.error?.code === "invalid_credential") throw unauthenticated();
+  return serverData(result);
+}
+
+/** Like queryData for serverDatabase, where a refused credential is ours and not the caller's. */
+export function serverData<T>(result: { data: T; error: { code?: string; message: string } | null }) {
+  if (result.error) throw new Error(`Query failed: ${result.error.code} ${result.error.message}`);
+  return result.data;
 }
 
 /** Whether Postgres answers a signed-out read of the public catalog in time. */

@@ -43,3 +43,6 @@ next-env.d.ts
 
 .secrets/
 /amplify.local.json
+
+# Terms that tests/api publishes for a moment
+/legal/test-*.md

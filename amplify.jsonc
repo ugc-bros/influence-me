@@ -13,7 +13,24 @@
     "auth": {
       "appName": "Onset",
       "emailAndPassword": {
-        "enabled": true
+        "enabled": false
+      },
+      "session": {
+        "expiresIn": 2592000,
+        "updateAge": 86400
+      },
+      "plugins": {
+        "emailOtp": {
+          "enabled": true,
+          "otpLength": 6,
+          "expiresIn": 600
+        }
+      },
+      "socialProviders": {
+        "google": {
+          "clientId": "714018095642-hlecpmpgcr1ss099sb8a205se5ibtirp.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
       }
     }
   }

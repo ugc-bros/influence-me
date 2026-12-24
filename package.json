@@ -13,6 +13,7 @@
     "test:smoke": "node scripts/smoke.mjs",
     "test:video": "node --experimental-strip-types --test tests/storage/*.test.mjs",
     "test:api": "node --experimental-strip-types --test tests/api/*.test.mjs",
+    "test:terms": "node --experimental-strip-types --test tests/terms/*.test.mjs",
     "test:local": "node --experimental-strip-types --test tests/local/*.test.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { marketSql } from "../fixtures/market.mjs";
-import { anon, local, ok, register, sql } from "./helpers.mjs";
+import { anon, authAdmin, local, makeClient, ok, register, sql } from "./helpers.mjs";
 
 // Rows each person of one market reads: [brand owner, brand member, creator].
 const both = [1, 1, 1], brand = [1, 1, 0], creator = [0, 0, 1];
@@ -28,7 +28,7 @@ const catalogs = [
 ];
 const internal = [
   "creator_level_changes", "staff_members", "staff_roles", "staff_permissions", "staff_role_permissions", "staff_member_roles",
-  "impersonation_sessions", "admin_audit_log", "obligations", "money_movements", "movement_allocations", "stripe_webhook_events",
+  "impersonation_sessions", "admin_audit_log", "admin_sessions", "obligations", "money_movements", "movement_allocations", "stripe_webhook_events",
 ];
 // Covered by rls.test.mjs.
 const workspace = ["profiles", "creator_profiles", "campaign_assignments", "workspace_campaigns", "workspace_deliverables"];
@@ -117,4 +117,39 @@ test("deleting an account keeps its user row and frees its email", async () => {
   await assert.rejects(add(randomUUID()), /users_email_key/);
   await sql(`update users set status = 'deleted' where id = '${id}'`);
   await add(randomUUID());
+});
+
+test("there is no way in with a password", async () => {
+  const { auth } = makeClient();
+  const login = { email: `test-${randomUUID()}@example.com`, password: randomUUID() };
+  assert.equal((await auth.signUp.email({ ...login, name: "Test" })).error?.code, "EMAIL_PASSWORD_SIGN_UP_DISABLED");
+  assert.equal((await auth.signIn.email(login)).error?.code, "EMAIL_PASSWORD_DISABLED");
+  const { data } = await auth.getMethods();
+  assert.equal(data.emailAndPassword.enabled, false);
+  assert.equal(data.emailOtp, true);
+});
+
+test("a session lasts 30 days", async () => {
+  const { client, id } = await register();
+  const { session } = await ok(client.auth.getSession());
+  assert.equal(session.user.id, id);
+  const { sessions } = await ok(authAdmin.listUserSessions({ userId: id }));
+  assert.equal(new Date(sessions[0].expiresAt) - new Date(sessions[0].createdAt) > 29.9 * 86400000, true);
+});
+
+test("every table a person reads also holds back blocked accounts", async () => {
+  // What a blocked account still needs to read and accept the terms.
+  const open = ["legal_template_versions", "legal_templates", "terms_acceptances", "users"];
+  const missing = await sql(`select distinct tablename from pg_policies p where schemaname = 'public'
+    and not exists (select 1 from pg_policies b where b.schemaname = 'public' and b.tablename = p.tablename
+      and b.permissive = 'RESTRICTIVE' and b.policyname like 'can_use_app%') order by 1`);
+  assert.deepEqual(missing.map((r) => r.tablename), open);
+});
+
+test("only the server runs the session functions", async () => {
+  const { client, id } = await register();
+  for (const [name, args] of [
+    ["open_session", { account_id: id }], ["use_admin_session", { account_id: id, auth_session_id: "x" }],
+    ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}],
+  ]) for (const who of [client, anon]) assert.equal((await who.rpc(name, args)).error?.code, "42501", name);
 });

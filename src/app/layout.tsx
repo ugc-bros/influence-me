@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import "./globals.css";
+import { AccountGate } from "@/components/AccountGate";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
@@ -25,6 +26,7 @@ export default function RootLayout({
           Skip to main content
         </a>
         <SiteHeader />
+        <AccountGate />
         <main id="main-content" className="flex-1">
           {children}
         </main>

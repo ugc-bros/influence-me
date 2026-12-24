@@ -87,8 +87,8 @@ Choose **Brand Studio** and try the fictional Orbit Notes preset. Set a goal and
 
 Use the local Amplify stack with two separate browser profiles. The standalone `/deliverables` sample stays separate from private work.
 
-1. Create a **UGC Creator** account and open **My account → My assignments**. Copy the creator code. Share it only with brands that should be able to assign work. A code cannot open an assignment.
-2. In the other browser, sign up as a **Brand**, save a campaign and open its brief. Enter the creator label and code under **Assign a creator**. The creator receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
+1. Sign in with an email code, choose **UGC Creator** in your profile and open **My account → My assignments**. Copy the creator code. Share it only with brands that should be able to assign work. A code cannot open an assignment.
+2. In the other browser, sign in with another email, choose **Brand**, save a campaign and open its brief. Enter the creator label and code under **Assign a creator**. The creator receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
 3. In **My assignments**, refresh and open the assignment as the creator. Submit the title, duration, transcript and declared clip details. The current workflow supports one assignment per campaign and creator, with successive revisions.
 4. As the brand, refresh the assignment, run the checks and choose **Request changes** with feedback or **Approve version**. The report is advisory. Only the owning brand can decide. A revision creates a new row and retains the previous decision and comments. Approval closes the assignment without initiating payment.
 
@@ -144,6 +144,7 @@ pnpm build
 ### Full Local AWS Amplify Gen 3 Stack (PostgreSQL 17 + Better Auth + RLS)
 ```bash
 pnpm install --frozen-lockfile
+# First put GOOGLE_CLIENT_SECRET in .secrets/client_secrets.env (see Sign-in)
 aws amplifygen3 local run
 # In a second terminal, load sample creators into local PostgreSQL:
 aws amplifygen3 local backend seed
@@ -151,17 +152,18 @@ aws amplifygen3 local backend seed
 
 ### Verify local sessions and row access
 
-With the stack running, use `pnpm test:local` in another terminal. The suite checks migrations, runs the seed twice and verifies the four sample handles through the data API. It checks the campaign and submission flows with a brand, a creator, an unrelated account and a guest. It exercises retry, role restrictions, stale decisions and version history. Each run signs out the three fictional users and leaves their local accounts and test rows in place. The suite refuses non-loopback endpoints and ignores hosted backend variables.
+With the stack running, use `pnpm test:local` in another terminal. The suite checks migrations, runs the seed twice and verifies the four sample handles through the data API. It checks the campaign and submission flows with a brand, a creator, an unrelated account and a guest. It exercises retry, role restrictions, stale decisions and version history. Its users sign in with real codes read from the stack's Mailpit. Each run leaves its local accounts and test rows in place. The suite refuses non-loopback endpoints and ignores hosted backend variables.
 
-Two more files cover the marketplace tables. `access.test.mjs` builds two complete markets and checks which rows each brand owner, brand member and creator can read. A new table fails it until you list who reads the table. `rules.test.mjs` tries to break the rules that live in the database, inside a transaction that is rolled back.
+Two more files cover the marketplace tables. `access.test.mjs` builds two complete markets and checks which rows each brand owner, brand member and creator can read. A new table fails it until you list who reads the table and give it a `can_use_app` policy. `rules.test.mjs` tries to break the rules that live in the database, inside a transaction that is rolled back.
 
 ### Database schema
 
 `migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one.
 
-- `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. Set its status to `deleted` to free the email.
+- `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. The server creates the row on the account's first `/v1` call. When an email signs up again after its account was deleted, the old row becomes `deleted`. A suspended row keeps its email.
 - People reach a brand through `brand_members`. Only a member with the `owner` role can change it.
 - The browser can only read the marketplace tables, limited to the caller's own rows. Writes belong to the server. Tables without a grant are internal.
+- Every table the browser reaches has a restrictive `can_use_app` policy. It hides everything from a suspended person and from anyone who has not accepted the current terms, except what they need to read and accept them.
 - `workspace_campaigns` and `workspace_deliverables` store the briefs and submissions of the current screens. `campaigns` and `deliverables` belong to contracts and have no screens yet.
 
 ### API
@@ -169,10 +171,48 @@ Two more files cover the marketplace tables. `access.test.mjs` builds two comple
 The API lives in Next.js route handlers under `/v1`. `GET /health` stays outside: it answers 200 when the database responds and 503 when it does not. The shared pieces are in `src/lib/api.ts`.
 
 - Wrap each handler in `route`. Errors are `{"error": {"code", "message"}}`. Clients branch on `code`; `message` is for display. Unexpected failures answer 500 with `internal` and log the cause on the server.
-- `requireSession` verifies the Amplify Auth token in `Authorization: Bearer <token>` and answers 401 with `unauthenticated` without one. It returns the user ID and a database client that acts as the caller, so row policies apply. Read its results with `queryData`.
+- `requireSession` verifies the Amplify Auth token in `Authorization: Bearer <token>` and answers 401 with `unauthenticated` without one. It answers 403 with `terms_pending` until the caller accepts the current terms. It returns the user ID and a database client that acts as the caller, so row policies apply. Read its results with `queryData`.
+- `requireAdmin` is for Admin routes. It answers 403 with `not_admin`, and with `{ sensitive: true }` also `identification_required` when the last sign-in is more than 10 minutes old.
+- `serverDatabase` skips row policies. Filter its queries by the verified user and read its results with `serverData`.
 - `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`.
 
-`src/app/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its three local accounts and one brand in place.
+`src/app/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its local accounts and brands in place.
+
+| Route | Answer |
+| --- | --- |
+| `GET /v1/me` | The signed-in person, whether they are a creator or an Admin, and their brands |
+| `GET /v1/terms` | The current terms in Markdown, without a session. 404 `terms_not_published` when there are none |
+| `POST /v1/me/terms-acceptances` | Records that the caller accepts `template_version_id`. 409 `terms_outdated` when it is not the current version |
+
+`pnpm test:terms` checks the terms. It publishes a version for a few seconds, which blocks every account of the stack, so do not run it at the same time as the other suites. [legal/README.md](legal/README.md) explains how to publish the real ones.
+
+### Sign-in
+
+People enter with Google, Apple or a 6-digit code sent by email that lasts 10 minutes. There are no passwords. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.
+
+Locally the email code works without credentials, and Mailpit receives it. `aws amplifygen3 local status` prints its address. The login screen shows Google and Apple when the backend has them.
+
+Google is on in the root `backend.auth` block of `amplify.jsonc`, so `local run` and `deploy` need `GOOGLE_CLIENT_SECRET` and stop without it. For Apple and Amazon SES, add a whole `backend.auth` block under `env.preview` and `env.production`. It replaces the root one, so repeat its settings.
+
+```jsonc
+"socialProviders": {
+  "google": { "clientId": "<id>", "clientSecret": "${env:GOOGLE_CLIENT_SECRET}" },
+  "apple": { "clientId": "<services id>", "clientSecret": "${env:APPLE_CLIENT_SECRET}" }
+},
+"platform": {
+  "customEmail": {
+    "smtp": {
+      "host": "email-smtp.<region>.amazonaws.com", "port": 587,
+      "username": "${env:SES_SMTP_USERNAME}", "password": "${env:SES_SMTP_PASSWORD}",
+      "from": "<verified sender>"
+    }
+  }
+}
+```
+
+Store each secret with `printf %s "$VALUE" | aws amplifygen3 var set <NAME> --secret --scope BACKEND --env <env>` before deploying. Register `<backend URL>/auth/callback/google` and `<backend URL>/auth/callback/apple` with each provider.
+
+Before the first `aws amplifygen3 local run`, put `GOOGLE_CLIENT_SECRET=<secret>` in `.secrets/client_secrets.env`, which Git ignores. Without the real secret, any placeholder value lets the stack start; the email code still works and Google does not. Google sign-in also needs `http://localhost:<backend port>/auth/callback/google` registered in the Google client. Apple does not accept `localhost`.
 
 ### Check the Amplify build locally
 

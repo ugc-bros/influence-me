@@ -2,26 +2,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { ok, register, sql } from "../local/helpers.mjs";
+import { call as send, origin, refused } from "./call.mjs";
 
-const origin = process.env.ONSET_TEST_ORIGIN ?? "http://localhost:3000";
-assert.match(origin, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
-
-async function call(user, path, body) {
-  const headers = {};
-  if (user) headers.Authorization = "Bearer " + (await ok(user.client.auth.getSession())).session.access_token;
-  const response = await fetch(origin + path, {
-    method: body === undefined ? "GET" : "PATCH", headers, redirect: "error",
-    body: typeof body === "string" ? body : JSON.stringify(body),
-  });
-  return { status: response.status, headers: response.headers, body: await response.json() };
-}
-function refused(response, status, code) {
-  assert.equal(response.status, status, JSON.stringify(response.body));
-  assert.deepEqual(Object.keys(response.body), ["error"]);
-  assert.equal(response.body.error.code, code);
-  assert.ok(response.body.error.message);
-}
-
+const call = (user, path, body) => send(user, path, body === undefined ? {} : { method: "PATCH", body });
 test("health reports the running database", async () => {
   const { status, body } = await call(null, "/health");
   assert.equal(status, 200);

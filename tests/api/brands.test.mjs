@@ -20,8 +20,6 @@ test("a brand is read and changed only by its owner", async (t) => {
   t.after(() => ok(other.client.auth.signOut()));
   const id = randomUUID();
   await sql(`
-    insert into users (id, email, display_name)
-      select id, email, name from auth."user" where id in ('${owner.id}', '${member.id}');
     insert into brands (id, name, website_url, country, charge_currency, onboarding_step)
       values ('${id}', 'Orbit Notes', 'https://orbit-notes.example', 'MX', 'MXN', 'goal');
     insert into brand_members (brand_id, user_id, role_id)

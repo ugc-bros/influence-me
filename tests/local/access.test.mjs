@@ -19,7 +19,9 @@ const visible = {
   objections: both, objection_deliverables: both,
   breakdowns: both, current_breakdowns: both, breakdown_lines: [4, 4, 5], tax_documents: both, tax_document_lines: creator,
   ambassador_videos: creator, ambassador_months: creator, ambassador_discount_uses: creator,
-  warnings: creator, appeals: creator, terms_acceptances: creator,
+  warnings: creator, appeals: creator,
+  // Everyone accepts the platform terms, and the creator one more document.
+  terms_acceptances: [1, 1, 2],
   signed_documents: both, document_signers: both, document_evidences: both,
 };
 const catalogs = [
@@ -36,7 +38,7 @@ const workspace = ["profiles", "creator_profiles", "campaign_assignments", "work
 const denied = async (request) => assert.equal((await request).error?.code, "42501");
 
 async function market(t) {
-  const people = await Promise.all([0, 1, 2, 3].map(register));
+  const people = await Promise.all([0, 1, 2, 3].map(() => register()));
   t.after(() => Promise.all(people.map((p) => ok(p.client.auth.signOut()))));
   const [owner, member, creator, admin] = people;
   await sql(marketSql({
@@ -108,7 +110,7 @@ test("each table shows a person only the rows of their own brand or creator prof
 });
 
 test("deleting an account keeps its user row and frees its email", async () => {
-  const { id, email } = await register();
+  const { id, email } = await register({ terms: false });
   const add = (user) => sql(`insert into users (id, email, display_name) values ('${user}', '${email}', 'Ana')`);
   await add(id);
   local("backend", "user", "delete", "--email", email, "--yes");

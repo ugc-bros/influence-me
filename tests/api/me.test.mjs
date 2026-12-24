@@ -7,7 +7,7 @@ import { call, refused } from "./call.mjs";
 const rows = (email) => sql(`select id, email, display_name, status from users where lower(email) = '${email}' order by created_at`);
 
 test("the first call of an account creates its users row", async () => {
-  const user = await register();
+  const user = await register({ terms: false });
   const name = user.email.split("@")[0];
   assert.deepEqual(await rows(user.email), []);
   const answers = await Promise.all([1, 2, 3, 4].map(() => call(user, "/v1/me")));
@@ -66,7 +66,7 @@ test("a suspended person stays out, even with a new account", async () => {
 });
 
 test("an email left behind by another live account is brought up to date", async () => {
-  const [before, now] = await Promise.all([register(), register()]);
+  const [before, now] = await Promise.all([register(), register({ terms: false })]);
   await call(before, "/v1/me");
   // As if the first account had owned this address before changing it.
   await sql(`update users set email = '${now.email}' where id = '${before.id}'`);

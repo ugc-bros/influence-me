@@ -56,6 +56,16 @@ async function signIn(email) {
   return { client, id: session.user.id, email };
 }
 
-const register = () => signIn(`test-${randomUUID()}@example.com`);
+/** Creates an account that has accepted the current terms, or one with nothing done yet. */
+async function register({ terms = true } = {}) {
+  const user = await signIn(`test-${randomUUID()}@example.com`);
+  if (terms) {
+    await sql(`do $$ begin
+      perform open_session('${user.id}');
+      perform accept_terms('${user.id}', (select id::text from current_terms()), '127.0.0.1', 'test');
+    end $$`);
+  }
+  return user;
+}
 
 export { endpoint, key, authAdmin, local, sql, anon, ok, makeClient, register, signIn };

@@ -23,12 +23,15 @@ async function publish(t, { published = "now()", hash } = {}) {
       from legal_templates t where key = 'platform_terms' returning id, version`);
   return { id: version.id, version: Number(version.version), content };
 }
+/** Moves the versions of the migrations out of the way, or back. */
+const shift = (sign) => sql(`update legal_template_versions set published_at = published_at ${sign} interval '100 years'
+  where file_key like 'platform_terms-%'`);
 const accept = (user, id, headers) => call(user, "/v1/me/terms-acceptances", {
   method: "POST", body: { template_version_id: id }, headers: { "User-Agent": "Terms test", ...headers },
 });
 
 test("terms block an account until it accepts the current version", async (t) => {
-  const [user, other] = await Promise.all([register(), register()]);
+  const [user, other] = await Promise.all([1, 2].map(() => register({ terms: false })));
   const brand = "/v1/brands/" + randomUUID();
   const profile = { id: user.id, role: "brand", display_name: "Test" };
   const reads = async () => [
@@ -37,7 +40,16 @@ test("terms block an account until it accepts the current version", async (t) =>
     (await ok(user.client.from("creator_profiles").select("id").eq("owner_id", user.id))).length,
   ];
 
+  await t.test("the version of the migrations is the current one", async () => {
+    const { status, body } = await call(null, "/v1/terms");
+    assert.equal(status, 200, "its file must match the published hash");
+    assert.ok(body.content);
+    refused(await call(user, brand), 403, "terms_pending");
+  });
+
   await t.test("nothing is asked while no version is published", async (t) => {
+    await shift("+");
+    t.after(() => shift("-"));
     await publish(t, { published: "now() + interval '1 day'" });
     refused(await call(null, "/v1/terms"), 404, "terms_not_published");
     refused(await accept(user, randomUUID()), 404, "terms_not_published");

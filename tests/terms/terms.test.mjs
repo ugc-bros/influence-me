@@ -26,13 +26,13 @@ async function publish(t, { published = "now()", hash } = {}) {
 /** Moves the versions of the migrations out of the way, or back. */
 const shift = (sign) => sql(`update legal_template_versions set published_at = published_at ${sign} interval '100 years'
   where file_key like 'platform_terms-%'`);
-const accept = (user, id, headers) => call(user, "/v1/me/terms-acceptances", {
+const accept = (user, id, headers) => call(user, "/api/v1/me/terms-acceptances", {
   method: "POST", body: { template_version_id: id }, headers: { "User-Agent": "Terms test", ...headers },
 });
 
 test("terms block an account until it accepts the current version", async (t) => {
   const [user, other] = await Promise.all([1, 2].map(() => register({ terms: false })));
-  const brand = "/v1/brands/" + randomUUID();
+  const brand = "/api/v1/brands/" + randomUUID();
   const profile = { id: user.id, role: "brand", display_name: "Test" };
   const reads = async () => [
     (await ok(user.client.from("profiles").select("id"))).length,
@@ -41,7 +41,7 @@ test("terms block an account until it accepts the current version", async (t) =>
   ];
 
   await t.test("the version of the migrations is the current one", async () => {
-    const { status, body } = await call(null, "/v1/terms");
+    const { status, body } = await call(null, "/api/v1/terms");
     assert.equal(status, 200, "its file must match the published hash");
     assert.ok(body.content);
     refused(await call(user, brand), 403, "terms_pending");
@@ -51,7 +51,7 @@ test("terms block an account until it accepts the current version", async (t) =>
     await shift("+");
     t.after(() => shift("-"));
     await publish(t, { published: "now() + interval '1 day'" });
-    refused(await call(null, "/v1/terms"), 404, "terms_not_published");
+    refused(await call(null, "/api/v1/terms"), 404, "terms_not_published");
     refused(await accept(user, randomUUID()), 404, "terms_not_published");
     refused(await call(user, brand), 404, "brand_not_found");
     await ok(user.client.from("profiles").insert(profile));
@@ -64,7 +64,7 @@ test("terms block an account until it accepts the current version", async (t) =>
 
   const first = await publish(t);
   await t.test("anyone reads the current version", async () => {
-    const { status, body } = await call(null, "/v1/terms");
+    const { status, body } = await call(null, "/api/v1/terms");
     assert.equal(status, 200);
     const { published_at, ...rest } = body;
     assert.deepEqual(rest, { template_version_id: first.id, version: first.version, content: first.content });
@@ -75,7 +75,7 @@ test("terms block an account until it accepts the current version", async (t) =>
     refused(await call(user, brand), 403, "terms_pending");
     refused(await call(null, brand), 401, "unauthenticated");
     assert.equal((await call(user, "/api/storage/videos/" + randomUUID())).status, 403);
-    assert.equal((await call(user, "/v1/me")).status, 200);
+    assert.equal((await call(user, "/api/v1/me")).status, 200);
     assert.deepEqual(await reads(), [0, 0, 0]);
     // The backend reports a row refused by a policy as a conflict.
     assert.equal((await user.client.from("workspace_campaigns").insert({ title: "Test", format: "canvas" })).error?.code, "WRITE_CONFLICT");
@@ -90,7 +90,7 @@ test("terms block an account until it accepts the current version", async (t) =>
     refused(await accept(null, first.id), 401, "unauthenticated");
     for (const id of [randomUUID(), "old", undefined]) refused(await accept(user, id), 409, "terms_outdated");
     refused(await accept(user, 7), 400, "invalid_body");
-    refused(await call(user, "/v1/me/terms-acceptances", { method: "POST", body: "{" }), 400, "invalid_body");
+    refused(await call(user, "/api/v1/me/terms-acceptances", { method: "POST", body: "{" }), 400, "invalid_body");
     const saved = await accept(user, first.id.toUpperCase(), { "X-Forwarded-For": "198.51.100.1, 203.0.113.7" });
     assert.equal(saved.status, 201);
     assert.deepEqual(Object.keys(saved.body).sort(), ["accepted_at", "template_version_id"]);
@@ -116,6 +116,6 @@ test("terms block an account until it accepts the current version", async (t) =>
 
   await t.test("a text other than the published one is not shown", async (t) => {
     await publish(t, { hash: "0".repeat(64) });
-    refused(await call(null, "/v1/terms"), 500, "internal");
+    refused(await call(null, "/api/v1/terms"), 500, "internal");
   });
 });

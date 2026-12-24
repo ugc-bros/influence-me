@@ -99,7 +99,7 @@ try {
   await check("/api/storage/presign", 401, null, { method: "POST", body: "{}" });
   await check("/api/storage/videos/00000000-0000-4000-8000-000000000000", 401);
   await check("/health", 503, /"database":"down"/);
-  await check("/v1/brands/00000000-0000-4000-8000-000000000000", 401, /"code":"unauthenticated"/);
+  await check("/api/v1/brands/00000000-0000-4000-8000-000000000000", 401, /"code":"unauthenticated"/);
 } finally {
   if (app.exitCode === null) {
     app.kill("SIGTERM");

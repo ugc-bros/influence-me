@@ -148,10 +148,16 @@ test("every table a person reads also holds back blocked accounts", async () => 
   assert.deepEqual(missing.map((r) => r.tablename), open);
 });
 
-test("only the server runs the session functions", async () => {
+test("only the server runs its functions", async () => {
   const { client, id } = await register();
   for (const [name, args] of [
     ["open_session", { account_id: id }], ["use_admin_session", { account_id: id, auth_session_id: "x" }],
     ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}],
+    ["set_creator_niches", { profile_id: randomUUID(), chosen: [] }],
+    ["set_creator_social_accounts", { profile_id: randomUUID(), accounts: [] }],
+    ["set_creator_private_details", { profile_id: randomUUID(), first_name: "", last_name: "", born_on: "2000-01-01", new_phone: null, new_city: null }],
+    ["set_creator_tax_profile", {
+      profile_id: randomUUID(), new_rfc: "", new_curp: null, new_legal_name: "", new_tax_regime: "", new_zip_code: "",
+    }],
   ]) for (const who of [client, anon]) assert.equal((await who.rpc(name, args)).error?.code, "42501", name);
 });

@@ -18,12 +18,12 @@ export function AccountGate() {
 
 async function pendingTerms(userId: string): Promise<Terms | null> {
   const client = getAmplifyBrowserClient();
-  const me = await callApi("/v1/me");
+  const me = await callApi("/api/v1/me");
   if (me.code === "unauthenticated") {
     await client?.auth.signOut();
     return null;
   }
-  const terms = await callApi<Terms>("/v1/terms");
+  const terms = await callApi<Terms>("/api/v1/terms");
   if (!client || !terms.data) return null;
   const accepted = await client.from("terms_acceptances").select("id")
     .eq("user_id", userId).eq("template_version_id", terms.data.template_version_id).limit(1);
@@ -54,7 +54,7 @@ function Gate({ userId }: { userId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const saved = await callApi("/v1/me/terms-acceptances", { template_version_id: terms.template_version_id });
+      const saved = await callApi("/api/v1/me/terms-acceptances", { template_version_id: terms.template_version_id });
       if (!saved.code) {
         // The page loaded its data while the account was blocked.
         window.location.reload();

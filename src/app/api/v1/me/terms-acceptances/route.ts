@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { ApiError, callServer, queryData, readBody, requireSession, route } from "@/lib/api";
+import { ApiError, callServer, queryData, readBody, requireSession, route, wholeBody } from "@/lib/api";
 import { clientIp } from "@/lib/client-ip";
 import { termsNotPublished } from "@/lib/terms";
 
-type Acceptance = { template_version_id?: string | null };
-const shape = z.object({ template_version_id: z.string().nullish() });
-// Checked as a whole: any wrong type is an invalid body, not an invalid version.
-const acceptance = z.custom<Acceptance>((value) => shape.safeParse(value).success);
+const acceptance = wholeBody(z.object({ template_version_id: z.string().nullish() }));
 
 export const POST = route(async (request) => {
   const { userId, db } = await requireSession(request, { pendingTerms: true });

@@ -160,7 +160,7 @@ Two more files cover the marketplace tables. `access.test.mjs` builds two comple
 
 `migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one.
 
-- `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. The server creates the row on the account's first `/v1` call. When an email signs up again after its account was deleted, the old row becomes `deleted`. A suspended row keeps its email.
+- `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. The server creates the row on the account's first `/api/v1` call. When an email signs up again after its account was deleted, the old row becomes `deleted`. A suspended row keeps its email.
 - People reach a brand through `brand_members`. Only a member with the `owner` role can change it.
 - The browser can only read the marketplace tables, limited to the caller's own rows. Writes belong to the server. Tables without a grant are internal.
 - Every table the browser reaches has a restrictive `can_use_app` policy. It hides everything from a suspended person and from anyone who has not accepted the current terms, except what they need to read and accept them.
@@ -168,21 +168,31 @@ Two more files cover the marketplace tables. `access.test.mjs` builds two comple
 
 ### API
 
-The API lives in Next.js route handlers under `/v1`. `GET /health` stays outside: it answers 200 when the database responds and 503 when it does not. The shared pieces are in `src/lib/api.ts`.
+The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays outside: it answers 200 when the database responds and 503 when it does not. The shared pieces are in `src/lib/api.ts`.
 
 - Wrap each handler in `route`. Errors are `{"error": {"code", "message"}}`. Clients branch on `code`; `message` is for display. Unexpected failures answer 500 with `internal` and log the cause on the server.
 - `requireSession` verifies the Amplify Auth token in `Authorization: Bearer <token>` and answers 401 with `unauthenticated` without one. It answers 403 with `terms_pending` until the caller accepts the current terms. It returns the user ID and a database client that acts as the caller, so row policies apply. Read its results with `queryData`.
 - `requireAdmin` is for Admin routes. It answers 403 with `not_admin`, and with `{ sensitive: true }` also `identification_required` when the last sign-in is more than 10 minutes old.
 - `serverDatabase` skips row policies. Filter its queries by the verified user and read its results with `serverData`.
-- `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`.
+- `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`. Wrap a schema in `wholeBody` when a field of the wrong type should answer `invalid_body` too.
+- `requireCreator`, in `src/lib/creator.ts`, is for the creator's own routes. It answers 403 with `not_creator` to anyone without a creator profile.
+- Never log private details or tax data. Save them with `savePrivate`, which keeps only the code of a database error.
+- Sort text for display on the server, not with `order`: the local database and a deployed one order it differently.
 
-`src/app/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its local accounts and brands in place.
+`src/app/api/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its local accounts and brands in place.
 
 | Route | Answer |
 | --- | --- |
-| `GET /v1/me` | The signed-in person, whether they are a creator or an Admin, and their brands |
-| `GET /v1/terms` | The current terms in Markdown, without a session. 404 `terms_not_published` when there are none |
-| `POST /v1/me/terms-acceptances` | Records that the caller accepts `template_version_id`. 409 `terms_outdated` when it is not the current version |
+| `GET /api/v1/me` | The signed-in person, whether they are a creator or an Admin, and their brands |
+| `GET /api/v1/terms` | The current terms in Markdown, without a session. 404 `terms_not_published` when there are none |
+| `POST /api/v1/me/terms-acceptances` | Records that the caller accepts `template_version_id`. 409 `terms_outdated` when it is not the current version |
+| `GET /api/v1/niches`, `/api/v1/sectors`, `/api/v1/formats` | The active options of each catalog by name, without a session |
+| `POST /api/v1/me/creator` | Creates the caller's creator profile. 409 `already_creator` or `username_taken` |
+| `GET`, `PATCH /api/v1/me/creator` | The profile with its niches and social accounts. `PATCH` changes only the fields that arrive; an empty text erases `state`, `tagline` or `bio` |
+| `PUT /api/v1/me/creator/niches` | Replaces the niches with `niche_ids` and answers 204 |
+| `PUT /api/v1/me/social-accounts` | Replaces the accounts and returns them by `platform` and `handle`. 409 `social_account_in_use` when it removes one with publications |
+| `GET`, `PUT /api/v1/me/creator/private-details` | Legal name, birth date, phone and city. 400 `underage` below 18. 404 `private_details_not_found` until they are given |
+| `GET`, `PUT /api/v1/me/tax-profile` | Tax data. `PUT` needs `consent` and keeps the date of the first one. 409 `rfc_taken`. 404 `tax_profile_not_found` until they are given |
 
 `pnpm test:terms` checks the terms. It publishes a version for a few seconds, which blocks every account of the stack, so do not run it at the same time as the other suites. [legal/README.md](legal/README.md) explains how to publish the real ones.
 

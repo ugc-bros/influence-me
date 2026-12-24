@@ -9,14 +9,14 @@ process.env.AMPLIFY_BACKEND_URL = endpoint;
 process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY = key;
 
 // No route is for Admins yet, so the check runs here against the same database.
-const enter = async (user, options) => requireAdmin(new Request("http://localhost/v1/test", {
+const enter = async (user, options) => requireAdmin(new Request("http://localhost/api/v1/test", {
   headers: { Authorization: "Bearer " + await tokenOf(user) },
 }), options);
 const refusal = (status, code) => (error) => error.status === status && error.code === code;
 
 async function makeAdmin() {
   const user = await register();
-  await call(user, "/v1/me");
+  await call(user, "/api/v1/me");
   await sql(`insert into staff_members (user_id, created_by) values ('${user.id}', '${user.id}')`);
   return user;
 }
@@ -29,13 +29,13 @@ const liveSessions = async (user) => (await ok(authAdmin.listUserSessions({ user
 
 test("an Admin session is recorded and renewed at most once a minute", async () => {
   const admin = await makeAdmin();
-  assert.equal((await call(admin, "/v1/me")).body.is_admin, true);
+  assert.equal((await call(admin, "/api/v1/me")).body.is_admin, true);
   assert.equal((await usage(admin)).length, 1);
   await age(admin, "2 hours", "50 seconds");
-  await call(admin, "/v1/me");
+  await call(admin, "/api/v1/me");
   assert.ok((await usage(admin))[0].idle >= 50);
   await age(admin, "2 hours", "29 minutes");
-  assert.equal((await call(admin, "/v1/me")).status, 200);
+  assert.equal((await call(admin, "/api/v1/me")).status, 200);
   const [{ age: seconds, idle }] = await usage(admin);
   assert.ok(idle < 30 && seconds >= 7200, "use renews the idle time, not the 8 hours");
 });
@@ -43,14 +43,14 @@ test("an Admin session is recorded and renewed at most once a minute", async () 
 for (const [name, started, used] of [["30 idle minutes", "31 minutes", "30 minutes"], ["8 hours of use", "8 hours", "1 second"]]) {
   test(`an Admin session ends after ${name}`, async () => {
     const admin = await makeAdmin();
-    await call(admin, "/v1/me");
+    await call(admin, "/api/v1/me");
     assert.equal(await liveSessions(admin), 1);
     await age(admin, started, used);
-    refused(await call(admin, "/v1/me"), 401, "unauthenticated");
+    refused(await call(admin, "/api/v1/me"), 401, "unauthenticated");
     assert.equal(await liveSessions(admin), 0, "the session also ends in Amplify Auth");
-    refused(await call(admin, "/v1/me"), 401, "unauthenticated");
+    refused(await call(admin, "/api/v1/me"), 401, "unauthenticated");
     const again = await signIn(admin.email);
-    assert.equal((await call(again, "/v1/me")).body.is_admin, true);
+    assert.equal((await call(again, "/api/v1/me")).body.is_admin, true);
   });
 }
 
@@ -62,14 +62,14 @@ test("someone who becomes an Admin with an old session signs in again", async ()
 
 test("limits do not touch other people or a disabled Admin", async () => {
   const user = await register();
-  await call(user, "/v1/me");
+  await call(user, "/api/v1/me");
   await assert.rejects(enter(user), refusal(403, "not_admin"));
   assert.deepEqual(await usage(user), []);
   const former = await makeAdmin();
   await enter(former);
   await age(former, "9 hours", "9 hours");
   await sql(`update staff_members set status = 'disabled' where user_id = '${former.id}'`);
-  assert.equal((await call(former, "/v1/me")).body.is_admin, false);
+  assert.equal((await call(former, "/api/v1/me")).body.is_admin, false);
   await assert.rejects(enter(former), refusal(403, "not_admin"));
 });
 

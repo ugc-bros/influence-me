@@ -188,7 +188,7 @@ The API lives in Next.js route handlers under `/v1`. `GET /health` stays outside
 
 ### Sign-in
 
-People enter with Google, Apple or a 6-digit code sent by email that lasts 10 minutes. There are no passwords. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.
+People enter with Google, Apple or a 6-digit code sent by email that lasts 10 minutes. There are no passwords. Each method opens the same account when the verified email is the same. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.
 
 Locally the email code works without credentials, and Mailpit receives it. `aws amplifygen3 local status` prints its address. The login screen shows Google and Apple when the backend has them.
 

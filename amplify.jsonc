@@ -19,6 +19,12 @@
         "expiresIn": 2592000,
         "updateAge": 86400
       },
+      // One account per email: the code and Google open the same one.
+      "account": {
+        "accountLinking": {
+          "enabled": true
+        }
+      },
       "plugins": {
         "emailOtp": {
           "enabled": true,

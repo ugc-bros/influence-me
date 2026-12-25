@@ -52,7 +52,7 @@ aws amplifygen3 local migration create --description "create ugc marketplace sch
 The public product name is **Onset**. The repository, package name, local browser storage key and Amplify project identifier retain `influence-me` for compatibility.
 
 ### Prerequisites
-- **Node.js 22.12+** and **pnpm 10.12.3**
+- **Node.js 24+** and **pnpm 10.12.3**
 - The optional local database needs Docker and AWS CLI v2.43+ with `aws amplifygen3`.
 
 ### Quick start for the local demo

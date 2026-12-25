@@ -3,8 +3,9 @@ import { beforeEach, mock, test } from "node:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
 import {
-  ApiError, databaseIsUp, parseInput, queryData, readBody, requireAdmin, requireSession, route, textField,
+  ApiError, databaseIsUp, parseInput, queryData, readBody, requireAdmin, requireSession, route,
 } from "../src/lib/api.ts";
+import { textField } from "../src/lib/text-field.ts";
 import { clientIp } from "../src/lib/client-ip.ts";
 
 const url = "https://backend.example";

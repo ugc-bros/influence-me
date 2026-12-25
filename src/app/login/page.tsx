@@ -79,6 +79,9 @@ export default function LoginPage() {
               <Link href="/creator-profile" className="btn btn-primary">
                 Creator profile
               </Link>
+              <Link href="/brand-profile" className="btn btn-primary">
+                Brand profile
+              </Link>
               <Link href="/deliverables/workspace" className="btn btn-accent">
                 My assignments
               </Link>

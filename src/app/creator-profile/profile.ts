@@ -203,6 +203,7 @@ function refusal(key: Key, code: string): Errors {
   if (code === "rfc_taken") return { rfc: "Another creator already uses this RFC. Check that it is yours." };
   if (code === "underage") return { birth_date: underage };
   if (code === "already_creator") return { form: "You already have a creator profile. Reload the page to see it." };
+  if (code === "already_brand_member") return { form: "This account belongs to a brand. Sign in with another email to create a creator profile." };
   if (code === "social_account_in_use") return { form: "You cannot remove an account where you already published videos for a contract." };
   if (code === "unauthenticated") return { form: "Your session has ended. Sign in again to save." };
   if (code === "terms_pending") return { form: "Accept the current terms to save. Reload the page to read them." };

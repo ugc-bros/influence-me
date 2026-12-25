@@ -30,7 +30,7 @@ Whoever has already paid keeps their version until they renew.
 | Column | Type | Note |
 | --- | --- | --- |
 | `plan_id` | `uuid` | → `plans` |
-| `valid_from` | `date` | |
+| `valid_from` | `date` | The current one has the most recent date that is not in the future; with the same date, the last one created. `current_plans()` returns it. |
 | `max_active_contracts` | `int?` | The Plan's "active campaigns". Null means unlimited. The Brand's `active` and `paused` Contracts count (see [contracts.md](contracts.md#which-contracts-count-as-active)). |
 | `max_open_campaigns` | `int?` | |
 | `max_members` | `int?` | |
@@ -46,7 +46,7 @@ Whoever has already paid keeps their version until they renew.
 | `currency` | `text` | |
 | `term_months` | `int` | `1`, `6` or `12`. |
 | `amount_cents` | `bigint` | |
-| `tax_included` | `boolean` | True for MXN. |
+| `tax_included` | `boolean` | Whether the price already includes VAT. True for MXN, false for USD. |
 
 ### `subscriptions`
 

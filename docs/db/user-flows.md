@@ -79,7 +79,7 @@ flowchart TD
 | Step | What it does | Tables that change |
 | --- | --- | --- |
 | 1. Signs in | Same as the Creator. If it came through a Creator's referral link, that is recorded when the Brand is created (`brands.referred_by_creator_id`). | `users`, `terms_acceptances` |
-| 2. Onboarding | Sets up the Brand in 7 steps: Goal, Experience, Target, Website, Research, Plan and Build. Separately it registers its card, needed to publish a Campaign and to hire, and its Tax data. Whoever creates it becomes the owner. | `brands` (`status = onboarding`, `onboarding_step`), `brand_members` with the owner role, `brand_tax_profiles`, `brands.stripe_customer_id` |
+| 2. Onboarding | Sets up the Brand in [7 steps](#the-7-steps-of-the-brand-onboarding): Goal, Experience, Target, Website, Research, Plan and Build. The last one leaves its first Campaign as a draft. Separately it registers its card, needed to publish a Campaign and to hire, and its Tax data. Whoever creates it becomes the owner. | `brands` (`status = onboarding`, `onboarding_step`; when finished, `status → active`), `brand_onboarding_answers`, `campaigns` (`status = draft`), `campaign_add_ons`, `brand_members` with the owner role, `brand_tax_profiles`, `brands.stripe_customer_id` |
 | 3. Plan and Subscription | Chooses Basic, Growth or Scale for 1, 6 or 12 months. With a free trial, the Subscription starts in `trialing`. | `subscriptions`, `subscription_charges` with its row in `obligations`, `money_movements`, `movement_allocations`, `tax_documents` (`subscription_invoice`) |
 | 4. Invites its team | Adds Members with a Role, up to the Plan's limit. | `brand_members` |
 | 5. Publishes a Campaign | Writes the brief, the requirements, the minimum Level, the Add-ons and how many Creators it is looking for. The rate comes prefilled with the Level's standard price; the Brand cannot go below the floor and only goes up with the Brand bonus. | `campaigns`, `campaign_add_ons` |
@@ -88,6 +88,43 @@ flowchart TD
 | 8. Reviews the Deliverables | Approves each video or asks for changes. It has 48 hours to object to a validated Period, including the View bonus. | `deliverable_versions.decision`, `deliverables`, `periods`. Objection: `objections`, `objection_deliverables` |
 | 9. Rates | Rates the Creator at the end of the Contract. | `reviews` |
 | Replacement | If the Creator abandons, a new Contract is drawn up with another one, and the first one's Holdback is discounted to the Brand in the replacement's first week. | `contracts.replaces_contract_id`, `money_movements` (`transfer_reversal`), `breakdown_lines` (`holdback_discount`) |
+
+### The 7 steps of the Brand onboarding
+
+They are pending: today the API only saves `brands.onboarding_step` and the Brand's data. The answers will go in `brand_onboarding_answers`, a table that [does not exist yet](README.md#without-a-table-yet). The routes are in [endpoints.md](../api/endpoints.md#brand-onboarding).
+
+| Step | What it asks or shows | Fields | Required | Route |
+| --- | --- | --- | --- | --- |
+| `goal` | Where will you use the videos? | `goal`, one of: `paid_ads` (in paid ads), `own_channels` (on the Brand's own social accounts or website), `creator_posts` (the Creators publish them), `not_sure` | Yes | `PATCH .../onboarding` |
+| `experience` | Have you worked with creators before? | `experience`, one of: `none` (never), `some` (a few times), `regular` (often) | Yes | `PATCH .../onboarding` |
+| `target` | Who do you want to sell to? | `target_age_ranges`, one or more of: `18_24`, `25_34`, `35_44`, `45_54`, `55_plus`. `target_description`, up to 300 characters | Yes, both | `PATCH .../onboarding` |
+| `website` | The Brand's link. The AI reads the page and proposes its data. | `website_url` | No | `POST .../onboarding/research` |
+| `research` | What was found, for the Brand to correct and confirm. Without a link, or if the reading fails, it fills it in by hand. | `name`, `website_url`, `category` and `description` (up to 500 characters), in `brands` | No | `PATCH /api/v1/brands/{brandId}` |
+| `plan` | A proposal for the first Campaign, with its estimated budget. The Brand can change it. | `kind`, `slots`, `min_level`, `add_on_keys` | Yes | `GET .../onboarding/plan` |
+| `build` | Creates that Campaign as a draft, with a title and a brief written by the AI. | The ones of `plan`. Creates a row in `campaigns` | Yes | `POST .../onboarding/build` |
+
+The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Subscription, which is chosen in step 3 of the journey.
+
+**Reading the link.** The AI proposes a category from the `sectors` catalog; the Brand can write another. Nothing is saved until the Brand confirms it. The API only opens public addresses, also after a redirect, and limits the size and the time of the reading. The logo waits until files can be uploaded.
+
+**The proposal.** Fixed rules calculate it, without AI:
+
+| Data | How it is proposed |
+| --- | --- |
+| `kind` | `canvas` if `goal` is `creator_posts`; `classic` otherwise. |
+| `slots` | 1 Creator with `none`, 3 with `some` and 5 with `regular`. In Canvas, more if they are needed to reach the [Campaign minimum](catalog.md#rate_cards-). |
+| `min_level` | `bronze`. |
+| `add_on_keys` | `paid_ads_3m`, the right to use the video in paid ads for 3 months, if `goal` is `paid_ads`; none otherwise. |
+| Budget | The Level's standard price times `slots`, plus Add-ons, the Brand's Fee and Processing. It counts one video per Creator in Classic UGC and one month in Canvas. The Brand does not edit it: it is recalculated. |
+
+It needs a current Rate card.
+
+**Moving between steps.** `onboarding_step` is a bookmark: it says where to resume.
+
+- The Brand can go back to any step without losing its answers. If it changes one, the proposal is calculated again.
+- It can skip `website` and `research`. The API does not watch each move: `plan` and `build` check that the three answers of `goal`, `experience` and `target` are there.
+
+**Finishing.** `build` does everything together or nothing: it creates the Campaign, saves its `campaign_id` with the answers, sets `onboarding_step` to null and moves `brands.status` to `active`. If the AI fails, the title and the brief come from a template with the answers. The onboarding is not repeated: the answers are kept, but no longer edited. Being `active` is not enough to publish the Campaign: the card is still needed.
 
 ## Admin
 

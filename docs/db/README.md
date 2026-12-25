@@ -147,6 +147,7 @@ There are no rows in `rate_cards`, `plan_versions` or `plan_prices`: an Admin wi
 
 | Entity | Belongs to | Note |
 | --- | --- | --- |
+| `brand_onboarding_answers` | Brand | One row per Brand: `goal`, `experience`, `target_age_ranges`, `target_description` and `campaign_id`, the draft that the onboarding created. Needs a new column too, `brands.description`. See [the 7 steps](user-flows.md#the-7-steps-of-the-brand-onboarding). |
 | `conversations` and `messages` | Contract | One conversation per Contract, not per Campaign. |
 | `notifications` | User | |
 | `reviews` | Contract | One from the Brand to the Creator at the end; the rating comes from it. |

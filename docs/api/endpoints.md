@@ -171,6 +171,20 @@ Steps 2, 3 and 4 of its journey.
 | `DELETE` | `/api/v1/brands/{brandId}/members/{userId}` | Brand (`members.manage`) | | `204` | [identity.md](../db/identity.md), `brand_members` |
 | `GET` | `/api/v1/brands/{brandId}/roles` | Brand | | The Brand's Roles: owner and member today | [identity.md](../db/identity.md), `brand_roles` |
 
+## Brand: onboarding
+
+The 7 steps inside step 2 of its journey. What each step asks, and the rules, are in [user-flows.md](../db/user-flows.md#the-7-steps-of-the-brand-onboarding).
+
+`PATCH /api/v1/brands/{brandId}` covers two parts: it moves `onboarding_step`, and in `research` it saves the `name`, `website_url`, `category` and `description` that the Brand confirmed. Pending in that route: `description`, and `409` `onboarding_finished` if `onboarding_step` arrives once the onboarding has finished. `description` also has to appear in the Brand that the routes return.
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/brands/{brandId}/onboarding` | Brand | | The answers: `goal`, `experience`, `target_age_ranges` and `target_description`, null while they are missing, and `campaign_id`, null until `build`. The current step is in `GET /api/v1/brands/{brandId}` | [user-flows.md](../db/user-flows.md#the-7-steps-of-the-brand-onboarding); [README](../db/README.md#without-a-table-yet), `brand_onboarding_answers` |
+| `PATCH` | `/api/v1/brands/{brandId}/onboarding` | Brand (`brand.manage`) | Any of the four answers. One that does not arrive, or arrives null, does not change | The answers, as in `GET`. `400` `invalid_` plus the field (`invalid_goal`, `invalid_target_age_ranges`...) if one breaks its rules; `409` `onboarding_finished` | Steps `goal`, `experience` and `target` |
+| `POST` | `/api/v1/brands/{brandId}/onboarding/research` | Brand (`brand.manage`) | `website_url` | `200`. `name`, `category` and `description` read from the page, each null if it was not found. Saves none of them. The client waits for the answer, 20 seconds at most. If the page or the AI fails, the three arrive null and the Brand fills them in by hand. `400` `invalid_website_url`, also if the address is not public; `429` `research_limit_reached` after 5 readings in a day; `409` `onboarding_finished` | Step `website` |
+| `GET` | `/api/v1/brands/{brandId}/onboarding/plan` | Brand (`brand.manage`) | Optional, in the query, to change the proposal: `kind`, `slots`, `min_level` and `add_on_keys` | The proposed Campaign: those four fields, `offered_amount_cents` and the estimated budget with its Fee and Processing. Saves nothing. `400` `invalid_` plus the field; `409` `onboarding_incomplete` if an answer is missing; `404` `rate_card_not_published` if there is no current Rate card; `409` `onboarding_finished` | Step `plan`; [catalog.md](../db/catalog.md), `rate_cards` |
+| `POST` | `/api/v1/brands/{brandId}/onboarding/build` | Brand (`brand.manage`) | `kind`, `slots`, `min_level` and `add_on_keys`, as accepted in `plan` | `201`. The Campaign, with `status = draft`. Finishes the onboarding: `onboarding_step` becomes null and the Brand, `active`. The API calculates the amounts again and does not accept them from the client. On an error nothing is created, with the same codes as `plan`. A second call answers `409` `onboarding_finished`; the Campaign is in `campaign_id` | Step `build`; [contracts.md](../db/contracts.md), `campaigns` |
+
 ## Warnings and Appeals
 
 The Creator receives a Warning and has 5 days to appeal; an Admin issues Warnings and resolves Appeals ([compliance.md](../db/compliance.md)).
@@ -246,7 +260,6 @@ The platform does it on its own, without anyone calling. None of these steps has
 | Topic | What is missing |
 | --- | --- |
 | Lists | How they are paginated (`limit`, cursor). Settle it with the first list that is implemented and write it here. |
-| Brand onboarding data | The 7 steps capture data that the schema does not store: only `brands.onboarding_step` and `brands.category` exist. `PATCH /api/v1/brands/{brandId}` covers what there is. |
 | Inviting Members | `brand_members` needs a `user_id`: today only a User who has already signed in can be added. There is no table of invitations. |
 | File uploads | Which video service provides `video_asset_id` and how uploads are signed. Depends on `POST /api/v1/uploads`. |
 | Undefined permissions | Reviewing Ambassador videos and reviewing Referral bonuses have no staff permission. Publishing a Plan version is assumed to use `rate_card.publish`. |

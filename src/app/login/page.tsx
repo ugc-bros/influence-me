@@ -76,6 +76,9 @@ export default function LoginPage() {
             </p>
             <ProfileSetup key={account.id} userId={account.id} email={account.email ?? "member"} />
             <div className="flex flex-wrap gap-2">
+              <Link href="/creator-profile" className="btn btn-primary">
+                Creator profile
+              </Link>
               <Link href="/deliverables/workspace" className="btn btn-accent">
                 My assignments
               </Link>

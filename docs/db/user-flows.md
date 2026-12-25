@@ -17,7 +17,8 @@ The tables of the three journeys exist. With the API you can already:
 - sign in and accept the terms (step 1 of all three);
 - create and edit the Creator's profile, with their niches, social accounts and private details (step 2, without portfolio or test videos);
 - save and read their Tax data (step 3, without the Payout account);
-- create a Brand, list one's own, and edit its data and its onboarding step (part of the Brand's step 2).
+- create a Brand, list one's own, and edit its data and its onboarding step (part of the Brand's step 2);
+- read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
 

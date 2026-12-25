@@ -62,13 +62,14 @@ Almost every business rule goes in the application's code. Postgres applies the 
 
 Each trigger has a `COMMENT ON` in the database, fails with a constraint name of its own and has a test that tries to break its rule, in `tests/local/rules.test.mjs`. Add a new one to this table first.
 
-Only the server runs these functions. Each one saves everything or nothing and answers with an `outcome` that the route turns into an error code:
+Only the server runs these functions. The ones that save do it all or nothing and answer with an `outcome` that the route turns into an error code:
 
 | Function | What it does |
 | --- | --- |
 | `open_session` | Creates the `users` row on an account's first call and returns its status, whether it still has to accept the terms and whether it is an Admin. |
 | `use_admin_session` | Records the use of an Admin's session and says whether it has expired. |
 | `current_terms`, `accept_terms` | The current version of the terms and its acceptance. |
+| `current_plans` | The Plans with their [current version](catalog.md#plan_versions-) and its prices. |
 | `set_creator_niches`, `set_creator_social_accounts` | Replace the whole list. |
 | `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age, and the Tax data. |
 
@@ -139,9 +140,9 @@ The browser does write to these, under their own policies.
 
 ## Starting data
 
-The migrations insert `breakdown_line_types`, `add_on_types`, `plans`, `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` template and its version 1, which is fictional.
+The migrations insert `breakdown_line_types`, `add_on_types`, `plans` with the first version of each one and its prices, `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` template and its version 1, which is fictional.
 
-There are no rows in `rate_cards`, `plan_versions` or `plan_prices`: an Admin will publish them. There are none in `staff_role_permissions` either: which permissions each Staff role gets is still undefined.
+There are no rows in `rate_cards`: an Admin will publish them, as well as the next Plan versions. There are none in `staff_role_permissions` either: which permissions each Staff role gets is still undefined.
 
 ## Without a table yet
 

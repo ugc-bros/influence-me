@@ -19,6 +19,8 @@ tags:
     description: The platform terms and their acceptance.
   - name: Catalogs
     description: Active options for niches, sectors and formats.
+  - name: Plans
+    description: What a Brand can subscribe to.
   - name: Creator
     description: The calling Creator's profile and data.
   - name: Brand
@@ -174,6 +176,27 @@ paths:
                   formats:
                     type: array
                     items: { $ref: "#/components/schemas/CatalogItem" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/plans:
+    get:
+      tags: [Plans]
+      summary: List the Plans
+      description: Each Plan comes with its current version. One without a current version is left out.
+      operationId: listPlans
+      security: []
+      responses:
+        "200":
+          description: The Plans, from the lowest monthly price in MXN to the highest.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plans]
+                properties:
+                  plans:
+                    type: array
+                    items: { $ref: "#/components/schemas/Plan" }
         "500": { $ref: "#/components/responses/Internal" }
 
   /api/v1/me/creator:
@@ -607,6 +630,38 @@ components:
         id: { type: string, format: uuid }
         key: { type: string, examples: [food] }
         name: { type: string, examples: [Comida y recetas] }
+    Plan:
+      type: object
+      required: [id, key, name, version, prices]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, examples: [growth] }
+        name: { type: string, examples: [Crecimiento] }
+        version:
+          type: object
+          description: The version with the most recent `valid_from` that is not in the future, in the `America/Mexico_City` time zone.
+          required:
+            [id, valid_from, max_active_contracts, max_open_campaigns, max_members, max_daily_invitations,
+             report_tier, support_tier]
+          properties:
+            id: { type: string, format: uuid }
+            valid_from: { type: string, format: date }
+            max_active_contracts: { type: [integer, "null"], description: Null means unlimited. }
+            max_open_campaigns: { type: [integer, "null"], description: Null means unlimited. }
+            max_members: { type: [integer, "null"], description: Null means unlimited. }
+            max_daily_invitations: { type: integer }
+            report_tier: { type: string, enum: [basic, advanced, custom] }
+            support_tier: { type: string, enum: [email, chat, dedicated] }
+        prices:
+          type: array
+          items:
+            type: object
+            required: [currency, term_months, amount_cents, tax_included]
+            properties:
+              currency: { type: string, enum: [MXN, USD] }
+              term_months: { type: integer, enum: [1, 6, 12] }
+              amount_cents: { type: integer, description: Price of the whole term. }
+              tax_included: { type: boolean, description: Whether the price already includes VAT. }
     State:
       type: string
       description: Mexican state, as its ISO 3166-2:MX code.

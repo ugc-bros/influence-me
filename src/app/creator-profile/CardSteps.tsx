@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, ChevronDown, LockKeyhole } from "lucide-react";
 import type { CatalogItem } from "@/lib/catalog";
 import { AccountLink } from "@/components/AccountLink";
+import { StepBar } from "@/components/StepBar";
+import motion from "@/components/steps.module.css";
 import { initialsOf, PresentationCard } from "./PresentationCard";
 import { errorsOf, isChanged, progress, saveStep, type Draft, type Errors } from "./profile";
 import { StepFields } from "./StepFields";
@@ -82,7 +84,7 @@ export function CardSteps({ initial, niches: catalog }: { initial: Draft; niches
   if (!step) {
     const missing = missingFrom(saved);
     return (
-      <div className={`mx-auto max-w-md px-4 pb-28 pt-10 sm:px-6 sm:pt-14 ${styles.fromRight}`}>
+      <div className={`mx-auto max-w-md px-4 pb-28 pt-10 sm:px-6 sm:pt-14 ${motion.fromRight}`}>
         <AccountLink unsaved={unsaved.length > 0} />
         <h1 ref={heading} tabIndex={-1} className="text-3xl font-extrabold tracking-tight outline-none sm:text-4xl">
           {missing.length ? "Your card is taking shape" : "This is how brands will see you"}
@@ -123,14 +125,7 @@ export function CardSteps({ initial, niches: catalog }: { initial: Draft; niches
     <div className="mx-auto grid max-w-5xl gap-x-16 px-4 pb-28 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pt-14">
       <div className="mx-auto w-full max-w-xl lg:mx-0">
         <AccountLink unsaved={unsaved.length > 0} />
-        <ol className="flex gap-1.5" aria-label="Steps">
-          {steps.map(({ key, name }, i) => (
-            <li key={key} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-current={i === index ? "step" : undefined}>
-              <span className="sr-only">{name}</span>
-              <span className={`block h-full origin-left rounded-full bg-action ${styles.fill}`} style={{ transform: `scaleX(${i < index ? 1 : i === index ? 0.5 : 0})` }} />
-            </li>
-          ))}
-        </ol>
+        <StepBar names={steps.map(({ name }) => name)} index={index} />
 
         <div className="mt-5 lg:hidden">
           <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="card flex w-full cursor-pointer items-center gap-3 p-2.5 text-left">
@@ -145,7 +140,7 @@ export function CardSteps({ initial, niches: catalog }: { initial: Draft; niches
           {open && <div className={`mt-3 ${styles.appear}`}><PresentationCard {...card} /></div>}
         </div>
 
-        <div key={index} className={back ? styles.fromLeft : styles.fromRight}>
+        <div key={index} className={back ? motion.fromLeft : motion.fromRight}>
           <form ref={form} onSubmit={submit} noValidate className="pt-8 lg:pt-12">
             {step.isPrivate && <p className="mb-3 flex items-center gap-1.5 text-sm font-medium text-ink-muted"><LockKeyhole className="size-4" aria-hidden="true" />Not shown on your card</p>}
             <h1 ref={heading} tabIndex={-1} className="text-3xl font-extrabold tracking-tight outline-none sm:text-4xl">{step.title}</h1>

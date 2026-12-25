@@ -1,26 +1,10 @@
 "use client";
 
-import type { ComponentProps } from "react";
 import { Plus, X } from "lucide-react";
-import { Field, SelectField, TextField, type FieldProps } from "@/components/Fields";
+import { AreaField, counter, SelectField, TextField } from "@/components/Fields";
 import { limits } from "@/lib/creator-fields";
 import { platforms, type Draft, type FieldsProps, type Key, type Platform } from "./profile";
 import { languages, states, taxRegimes } from "./steps";
-
-/** Long text is never cut, so a paste loses nothing: the count turns into an error instead. */
-function counter(value: string, max: number, error?: string) {
-  const count = `${[...value].length} of ${max}`;
-  return { error: [...value].length > max ? `${count}. Remove ${[...value].length - max}.` : error, hint: count };
-}
-
-function AreaField({ label, error, optional, value, onValue, max, ...input }: FieldProps
-  & { value: string; onValue: (value: string) => void; max: number } & Omit<ComponentProps<"textarea">, "value">) {
-  return (
-    <Field {...{ label, optional }} {...counter(value, max, error)}>
-      {(props) => <textarea rows={4} {...input} {...props} value={value} onChange={(event) => onValue(event.target.value)} />}
-    </Field>
-  );
-}
 
 /** Options that turn on and off. */
 function Chips({ label, options, chosen, onChange }: {

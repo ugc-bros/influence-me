@@ -2,11 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CircleCheck } from "lucide-react";
 import { AccountLink } from "@/components/AccountLink";
 import { Notice } from "@/components/Notice";
 import { countryName, type Brand } from "@/lib/brand-form";
 import { BrandEditor } from "./BrandEditor";
+
+/** A creator cannot have a brand with the same account. */
+export const CreatorNotice = ({ title }: { title: string }) => (
+  <Notice back title={title}>
+    <p className="text-ink-muted">
+      This account is a creator&apos;s. To create a brand, sign out and sign in with another email.
+    </p>
+  </Notice>
+);
 
 type Props = { initial: Brand[]; isCreator: boolean; referral: string };
 
@@ -21,6 +31,7 @@ export function Brands({ initial, isCreator, referral }: Props) {
   // Saving closes the form and shows what was saved.
   const [closed, setClosed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const router = useRouter();
   const showForm = Boolean(owned) || (creating && !isCreator);
 
   // What had the focus goes away with each view, so the focus needs a new place.
@@ -33,14 +44,7 @@ export function Brands({ initial, isCreator, referral }: Props) {
   }, [view]);
 
   if (isCreator && !initial.length) {
-    return (
-      <Notice back title="Brand profile">
-        <p className="text-ink-muted">
-          This account is a creator&apos;s. To create a brand, sign out and sign in with another
-          email.
-        </p>
-      </Notice>
-    );
+    return <CreatorNotice title="Brand profile" />;
   }
 
   return (
@@ -68,6 +72,27 @@ export function Brands({ initial, isCreator, referral }: Props) {
           </p>
         )}
       </div>
+
+      {owned?.onboarding_step && (
+        <section aria-labelledby="setup" className="card mt-6 space-y-3 p-5">
+          <h2 id="setup" className="font-bold">
+            Finish setting up your brand
+          </h2>
+          <p className="text-sm text-ink-muted">
+            A few questions about what you are looking for. You can stop and continue later.
+          </p>
+          <Link
+            href="/brand-onboarding"
+            className="btn btn-primary"
+            onNavigate={(event) => {
+              if (unsaved && !window.confirm("Leave without saving your changes?"))
+                event.preventDefault();
+            }}
+          >
+            Continue setup
+          </Link>
+        </section>
+      )}
 
       {owned && closed && (
         <div className="mt-6 space-y-6">
@@ -100,13 +125,10 @@ export function Brands({ initial, isCreator, referral }: Props) {
           }}
           onSaved={(brand) => {
             setUnsaved(false);
-            setStatus(
-              owned
-                ? "Your changes were saved."
-                : "Your brand is ready. Add its website and category.",
-            );
+            setStatus(owned ? "Your changes were saved." : "Your brand is ready.");
             setClosed(Boolean(owned));
             setOwned(brand);
+            if (!owned) router.push("/brand-onboarding");
           }}
         />
       )}
@@ -137,6 +159,7 @@ function BrandDetails({ brand }: { brand: Brand }) {
   const rows = [
     ["Website", brand.website_url],
     ["Category", brand.category],
+    ["Description", brand.description],
     ["Country", countryName(brand.country)],
     ["Currency", brand.charge_currency],
   ];

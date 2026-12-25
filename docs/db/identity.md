@@ -1,0 +1,355 @@
+# Identity, profiles and team
+
+Part of the [database design](README.md). Conventions and notation are in the README.
+
+```mermaid
+erDiagram
+    users ||--o| creators : is
+    users ||--o{ brand_members : belongs
+    users ||--o| staff_members : is
+    brands ||--o{ brand_members : has
+    brand_roles ||--o{ brand_members : assigns
+    brand_roles ||--o{ brand_role_permissions : groups
+    brand_permissions ||--o{ brand_role_permissions : grants
+    brands ||--o| brand_tax_profiles : declares
+    creators ||--o| creator_private_details : protects
+    creators ||--o| creator_tax_profiles : declares
+    creators ||--o| creator_payout_accounts : "is paid in"
+    creators ||--o{ creator_level_changes : records
+    creators ||--o{ social_accounts : connects
+    creators ||--o{ portfolio_videos : shows
+    creators ||--o{ creator_test_videos : films
+    staff_members ||--o{ staff_member_roles : receives
+    staff_roles ||--o{ staff_member_roles : assigns
+    staff_roles ||--o{ staff_role_permissions : groups
+    staff_permissions ||--o{ staff_role_permissions : grants
+    staff_members ||--o{ admin_sessions : uses
+    staff_members ||--o{ impersonation_sessions : opens
+    staff_members ||--o{ admin_audit_log : records
+```
+
+## Users and access
+
+### `users`
+
+A person who signs in. It has no role column and no admin flag:
+
+- they are a Creator if they have a row in `creators`;
+- they operate a Brand if they have a row in `brand_members`;
+- they are an Admin if they have an active row in `staff_members`.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `id` | `text` | Their account ID in Amplify Auth, the same one that `auth.uid()` returns. No foreign key to `auth."user"`: deleting the account does not delete this row. |
+| `email` | `text` | Unique ignoring case, not counting `deleted` rows. |
+| `display_name` | `text` | With accents. |
+| `status` | `text` | `active`, `suspended`, `deleted`. `suspended` is a security block: the API rejects them and the policies hide everything. It is different from the suspension of a Creator or a Brand, which goes in its own table. `deleted` is a User who left; the row is kept because legal documents are stored for 10 years. |
+| `time_zone` | `text?` | IANA name of their time zone (for example, `America/Tijuana`). Only for showing dates on screen; it never decides money, deadlines or documents. Null means the business time zone. |
+
+The row is created on the account's first call to the API (`open_session`), not when signing up. If someone deletes their account and signs in again with the same email, their previous row becomes `deleted` and another one is created. A `suspended` row keeps the email: deleting the account does not lift the block.
+
+### Access and sessions
+
+Amplify Auth is the only session system ([ADR 0001](../adr/0001-api-en-nextjs-y-acceso-con-amplify-auth.md)). Accounts, linked providers, codes and sessions live in its `auth` schema; there are no tables for them here.
+
+- **Signing in.** With Google, Apple or a 6-digit email code that expires after 10 minutes. No passwords. All three open the same account if the verified email is the same.
+- **Session.** It lasts 30 days. A User can have several at once. The API receives the token in `Authorization: Bearer <token>` and checks its signature on every request.
+- **Admin.** Their session ends after 30 minutes without use or 8 hours after it was opened. Identifying again means signing in again: it opens another session.
+- **Terms.** Until the User accepts the current version, the API only lets them see their User, read the terms and accept them, and the policies hide the rest. Everyone is asked again for a new version. Where the text comes from: [compliance.md](compliance.md#platform-terms).
+
+The setup of each provider is in the [README](../../README.md#sign-in).
+
+### `admin_sessions`
+
+The use of each Admin session, to apply its limits. It does not store tokens, and a row does not grant access.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `session_id` | `text` | Primary key. The session ID in Amplify Auth, which travels in the token as `sid`. |
+| `staff_user_id` | `text` | → `staff_members` |
+| `started_at` | `timestamptz` | When it was opened. It is also the last time the Admin identified; sensitive actions read it. |
+| `last_used_at` | `timestamptz` | Last use. Refreshed at most once a minute. |
+
+## Brands
+
+### `brands`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `name` | `text` | |
+| `website_url` | `text?` | |
+| `category` | `text?` | Filled in from its link during onboarding. |
+| `logo_file_key` | `text?` | Key of the logo in file storage, for example `brands/<id>/logo.png`. |
+| `country` | `text` | `MX` or a country code. |
+| `charge_currency` | `text` | `MXN` or `USD`. Copied to each Contract when signing. |
+| `stripe_customer_id` | `text?` | Unique. The saved card lives in Stripe. |
+| `referred_by_creator_id` | `uuid?` | → `creators`. The Creator whose referral link the Brand signed up with. Filled in when the Brand is created and never changed. The Referral bonus comes from here ([money.md](money.md#referral_bonuses)). |
+| `onboarding_step` | `text?` | The current one of the 7 steps: `goal`, `experience`, `target`, `website`, `research`, `plan` or `build`. Null once finished. |
+| `status` | `text` | `onboarding`, `active`, `suspended`, `closed`. |
+
+### `brand_members`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `brand_id` | `uuid` | → `brands`. Unique together with `user_id`. |
+| `user_id` | `text` | → `users` |
+| `role_id` | `uuid` | → `brand_roles` |
+
+### `brand_roles`, `brand_permissions`, `brand_role_permissions`
+
+Roles and permissions of the Members inside a Brand. They start with two system roles, owner and member. The schema lets a Brand have its own.
+
+| Table | Columns | Note |
+| --- | --- | --- |
+| `brand_roles` | `brand_id?`, `key`, `name` | A null `brand_id` means a system role. |
+| `brand_permissions` | `key` (primary key), `description` | `subscription.manage`, `members.manage`, `campaigns.manage` and `contracts.sign`. |
+| `brand_role_permissions` | `role_id`, `permission_key` | Composite primary key. |
+
+Starting roles:
+
+| Role | `key` | Permissions |
+| --- | --- | --- |
+| Owner | `owner` | All. |
+| Member | `member` | `campaigns.manage` and `contracts.sign`: manages Campaigns and signs Contracts. Does not manage the Subscription or the other Members. |
+
+Every Brand has at least one Member with the owner role. The database cannot guarantee it alone; the application checks it.
+
+### `brand_tax_profiles`
+
+The Brand's Tax data, separate from its profile. Primary key: `brand_id`.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `rfc` | `text` | A generic one for foreign brands. |
+| `legal_name` | `text` | Registered company name. |
+| `tax_regime` | `text` | Code from the SAT catalog. |
+| `zip_code` | `text` | Tax address. |
+| `cfdi_use` | `text` | Code from the SAT catalog. |
+
+## Creators
+
+### `creators`
+
+The Creator's public profile. Nothing in this table is private.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `user_id` | `text` | → `users`. Unique. |
+| `username` | `text` | Username of their public page (`/@username`). Unique ignoring case. `CHECK`: only `a-z`, `0-9` and `_`. The API requires 3 to 30 characters. |
+| `display_name` | `text` | Name with the initial of the surname, with accents. |
+| `level` | `text` | `bronze`, `silver`, `gold`. Current Level. |
+| `status` | `text` | `onboarding`, `in_review`, `active`, `suspended`, `banned`. It becomes `in_review` when they submit their profile for review: they need a complete profile, an identity validated by Stripe, and their test video or the academy certificate. An Admin approves them (`active`, starting at Bronze) or rejects them (back to `onboarding`). `banned` is the permanent ban: for a step 5 Warning, or for fraud. |
+| `suspended_until` | `timestamptz?` | End of the 90-day suspension of a step 4 Warning. Null if they are not suspended. |
+| `state` | `text?` | Mexican state, as its ISO 3166-2:MX code (`JAL`, `CMX`); never the city. |
+| `languages` | `text[]` | ISO 639-1 codes. The API accepts `es`, `en`, `fr`, `pt`, `de`, `it`, `ja`, `ko` and `zh`. |
+| `tagline` | `text?` | A short line shown under their name in the profile, for example "Skincare and makeup UGC". Up to 90 characters. The `bio` is the long text. |
+| `bio` | `text?` | Up to 300 characters. |
+| `accent_color` | `text?` | One from the allowed palette. |
+| `has_rfc` | `boolean` | A convenience copy; the truth is in `creator_tax_profiles`. |
+| `referral_code` | `text` | Code of their referral link. Unique; the platform generates it. It tells which Brands they brought. |
+| `academy_certified_at` | `timestamptz?` | When they obtained the academy certificate. It replaces the test video (`creator_test_videos`) when submitting for review. |
+
+### `creator_test_videos`
+
+Test videos that the Creator records when signing up, with a sample brief. They show whether the Creator knows how to record.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `creator_id` | `uuid` | → `creators`. Unique together with `position`. |
+| `position` | `int` | `1` or `2`. The first is required; the second is optional, for anyone who wants to start with a better evaluation. |
+| `video_asset_id` | `text` | Identifier in the video service. |
+| `reviewed_by` | `text?` | → `users`. The Admin who evaluated it. Null until someone does. |
+| `reviewed_at` | `timestamptz?` | |
+| `review_note` | `text?` | What the reviewer saw. |
+
+Rules:
+
+- Submitting a profile for review needs video `1`, or the academy certificate (`creators.academy_certified_at`).
+- Uploading the video does not grant verification. The Admin who reviews the profile grants it: in that same review they evaluate the video and fill in `reviewed_by`, `reviewed_at` and `review_note` (`creator.verify` permission).
+
+### `creator_private_details`
+
+Data that never appears in public. Primary key: `creator_id`.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `legal_first_name` | `text` | Up to 100 characters. |
+| `legal_last_name` | `text` | Up to 100 characters. |
+| `birth_date` | `date` | To check that they are 18: the API compares it with `business_date(now())`. |
+| `phone` | `text?` | 10 digits if it is from Mexico, or `+` and its country code. The API stores it without spaces or hyphens. |
+| `city` | `text?` | Up to 100 characters. |
+| `identity_verified_at` | `timestamptz?` | When Stripe validated their identity. Required to submit the profile for review. |
+
+### `creator_tax_profiles`
+
+The Creator's Tax data. Primary key: `creator_id`. The row exists only if they gave their RFC. Error messages and logs never repeat this data.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `rfc` | `text` | Unique. In uppercase. The API requires an individual's, of 13 characters, and does not accept the SAT's generic ones. |
+| `curp` | `text?` | National population ID. In uppercase. |
+| `legal_name` | `text` | As it appears on their tax certificate. Up to 300 characters. |
+| `tax_regime` | `text` | Code from the SAT catalog. The API accepts the ones for individuals. |
+| `zip_code` | `text` | Tax address. Five digits. |
+| `consented_at` | `timestamptz` | Separate consent to process this data. It is requested on every save, but the date of the first one is kept. |
+
+### `creator_payout_accounts`
+
+The Creator's Payout account: the Stripe account where they receive their money, with a copy of its state. Primary key: `creator_id`. The row is created with the Stripe account, in step 3 of their [journey](user-flows.md#creator).
+
+It is separate from `creators` for three reasons:
+
+- `creators` is the public profile, and some of this data is not public. `disabled_reason` can say that Stripe rejected the account for fraud.
+- The Creator never writes to this table. Only the process that handles Stripe's webhooks does.
+- If there is another payment provider some day, the change stays here.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `creator_id` | `uuid` | Primary key. → `creators`. |
+| `stripe_account_id` | `text` | Unique. Connected account (`acct_…`); the CLABE lives there. It always settles in MXN. |
+| `details_submitted` | `boolean` | Whether they finished their Stripe setup. False: send them back to complete it. |
+| `transfers_status` | `text` | `active`, `inactive` or `pending`. Money can only be transferred to them when it is `active`. |
+| `payouts_enabled` | `boolean` | Whether they can be paid to their bank. |
+| `disabled_reason` | `text?` | Why Stripe disabled the account, if it did. No `CHECK`: the list belongs to Stripe and can grow. |
+| `requirements_currently_due` | `text[]` | Names of the data that Stripe still asks for. Empty if nothing is missing. |
+| `requirements_past_due` | `text[]` | The ones that are overdue and keep the account disabled. |
+| `requirements_deadline` | `timestamptz?` | Stripe's deadline to provide what is missing. It lets us warn the Creator in advance. |
+| `synced_at` | `timestamptz` | When the account was last read from Stripe. |
+
+Each state column copies a field of Stripe's Account object: `details_submitted`, `capabilities.transfers`, `payouts_enabled` and the `requirements` ones.
+
+How it stays up to date. When the Creator comes back from the Stripe setup, and every time Stripe sends the `account.updated` event, the account is read from the API and the whole row is overwritten. Coming back from the setup does not mean that they finished it; Stripe's documentation warns about this. The history of events is in `stripe_webhook_events`.
+
+A rule that the application applies, not the database: a Creator can sign a Contract if `creators.status = 'active'`, `transfers_status = 'active'` and `payouts_enabled` is true.
+
+- **Why `transfers_status` and not `charges_enabled`.** Stripe calculates `charges_enabled` from `card_payments` or `transfers`. With [separate charges and transfers](money.md#how-it-fits-stripe-connect), what matters is `transfers`.
+- **Why the account is read instead of applying the event.** Stripe does not guarantee the order of its events. If each one triggers a read and the row is overwritten with the answer, the order of arrival stops mattering.
+
+### `creator_level_changes` 🔒
+
+History of Level changes: one row each time a Creator goes up or down a Level, with the reason and who decided it. `creators.level` only stores the current Level; this table explains how it got there.
+
+What it is for:
+
+- **Explaining money.** The Level sets the rate and the fee, so it explains why what they are charged changed.
+- **Reversing a sanction.** If an Appeal overturns a Warning, `warning_id` tells which drop in Level that Warning caused, to undo it with a new row with `reason = appeal`.
+- **Auditing the staff.** A manual change records the Admin who made it (`decided_by`). Automatic ones, such as the monthly review, are null.
+
+The change and the update of `creators.level` happen in the same transaction. Each Creator's last row always matches their current Level.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `creator_id` | `uuid` | → `creators` |
+| `from_level` | `text?` | Null in the initial assignment. |
+| `to_level` | `text` | |
+| `reason` | `text` | `initial`, `monthly_review`, `fast_track`, `founder_gold`, `warning`, `fraud`, `appeal`. |
+| `warning_id` | `uuid?` | → `warnings`, if the change comes from a Warning. |
+| `decided_by` | `text?` | → `users`. Null if it was automatic. |
+
+## Portfolio
+
+| Table | What it stores | Main columns |
+| --- | --- | --- |
+| `niches`, `sectors`, `formats` | Catalogs that the Admin maintains. | `key`, `name`, `is_active` |
+| `creator_niches` | Niches of each Creator. | `creator_id`, `niche_id` |
+| `social_accounts` | TikTok, Instagram or YouTube accounts. | `creator_id`, `platform`, `handle` (the @ on that network), `url`, `external_account_id?`, `verification` (`connected` or `declared`) |
+| `portfolio_videos` | Gallery videos, up to 24. | `creator_id`, `video_asset_id?`, `source_url?`, `brand_name`, `product_name`, `format_id`, `sector_id`, `language`, `verification` (`verified` or `declared`), `is_featured`, `position`, `contract_id?` |
+
+The starting rows of the three catalogs and how to choose among them are in [ugc-tags.md](../research/ugc-tags.md). The niche says what the Creator talks about; the sector, what the video's brand does; and the format, what happens in the video.
+
+A social account is identified by its network and its `handle`, stored in lowercase and without the @: while those stay the same it keeps its `id`, even if its `url` changes. Changing the `handle` means removing one account and adding another. The Creator can have several on the same network, but cannot remove one that already has Publications. The ones they add are `declared`; in a `connected` one, the `url` they send is ignored, so that the label does not vouch for another address.
+
+Figures that can be calculated (rating, median views, % on time, "New") are not stored: they are calculated from contracts and deliverables. If that turns out slow, a summary table is added.
+
+## The platform's team (staff)
+
+Why there is no `is_admin` flag:
+
+- If an endpoint accepts the field, anyone can give themselves admin permissions. That is how GitHub's mass assignment incident happened in 2012.
+- A flag is all or nothing: someone who only resolves Objections could also edit the Rate card or read RFCs.
+
+### `staff_members`
+
+Primary key: `user_id` (→ `users`). An Admin is the same User, with the same sign-in.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `status` | `text` | `active` or `disabled`. |
+| `created_by` | `text` | → `users`. Who added them. |
+| `disabled_at` | `timestamptz?` | |
+| `disabled_reason` | `text?` | |
+
+Access rules that the application applies, not the database:
+
+- An Admin is anyone with an active row in `staff_members`. The first one is inserted by hand in the database; the others are added with the `staff.manage` permission.
+- The staff signs in with the same methods as any User: Google, Apple or an email code.
+- Sensitive actions require having signed in within the last 10 minutes: resolving an Objection, publishing a Rate card, opening an Impersonation, reading Tax data and managing the staff. After that, the API rejects the action with an answer that the client recognizes, and the client asks the Admin to sign in again. `requireAdmin`, in `src/lib/api.ts`, already checks it; the Admin routes are pending.
+- An Admin session is shorter than a normal User's (see [Access and sessions](#access-and-sessions)).
+
+**The first Admin.** They first sign in to the platform once, so that their User exists. Then, in the database:
+
+```sql
+INSERT INTO staff_members (user_id, created_by)
+SELECT id, id FROM users
+WHERE lower(email) = lower('ana@example.com') AND status = 'active'
+RETURNING user_id;
+```
+
+It must return one row; if it returns none, that email has no active User. They are recorded as added by themselves, because there is no other Admin yet. It takes effect immediately; if their Session was already past an Admin's limits, they have to sign in again. Staff roles are assigned separately, in `staff_member_roles`.
+
+### `staff_roles`, `staff_permissions`, `staff_role_permissions`, `staff_member_roles`
+
+Separate from the Brand roles. If they shared tables, a mistake when assigning a Brand role could grant platform permissions.
+
+| Table | Columns | Note |
+| --- | --- | --- |
+| `staff_roles` | `key`, `name` | Starts with `support`, `finance`, `superadmin`. |
+| `staff_permissions` | `key` (primary key), `description` | `creator.verify`, `objection.resolve`, `warning.issue`, `appeal.resolve`, `justified_day.review`, `rate_card.publish`, `tax_data.read`, `impersonate`, `staff.manage`. |
+| `staff_role_permissions` | `role_id`, `permission_key` | Composite primary key. |
+| `staff_member_roles` | `staff_user_id`, `role_id`, `granted_by`, `granted_at` | Granting or removing a role also goes to the audit log. |
+
+### `impersonation_sessions` 🔒
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `staff_user_id` | `text` | → `staff_members` |
+| `target_user_id` | `text` | → `users`. The application prevents impersonating another Admin. |
+| `reason` | `text` | Required. |
+| `read_only` | `boolean` | |
+| `started_at` | `timestamptz` | |
+| `expires_at` | `timestamptz` | `CHECK`: at most 60 minutes after `started_at`. |
+| `ended_at` | `timestamptz?` | The only column that is updated. |
+
+Tax data is never shown during an impersonation.
+
+### `admin_audit_log` 🔒
+
+One row per action of an Admin, including reads of Tax data.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `occurred_at` | `timestamptz` | |
+| `actor_user_id` | `text` | → `users` |
+| `impersonation_session_id` | `uuid?` | → `impersonation_sessions` |
+| `action` | `text` | `warning.issued`, `tax_data.read`, `objection.resolved`, etc. |
+| `target_type` | `text` | Type of the affected object. |
+| `target_id` | `text` | A reference without a foreign key: it is a log, not a relationship. It is text because it also stores User IDs. |
+| `before`, `after` | `jsonb?` | Without personal data in the clear. For a read of an RFC, the fact is recorded, not the value. |
+| `reason` | `text?` | |
+| `ip` | `inet` | |
+| `user_agent` | `text` | |
+| `request_id` | `text` | |
+
+Immutable at the database level: a trigger rejects changes.
+
+### Trigger: the audit log is never edited or deleted
+
+This rule is not in the application's code: Postgres applies it.
+
+**What it protects.** The audit log is the evidence of what the staff did. If a row could be edited or deleted, it would stop being evidence.
+
+**Why in the database.** Grants are not enough: the owner of the table keeps them, and a correction script or someone in `psql` usually connects as the owner. The trigger stops them too.
+
+**How the application sees it.** An `UPDATE`, a `DELETE` or a `TRUNCATE` fails with SQLSTATE `23514` and the constraint name `admin_audit_log_immutable`. The SQL is in the [identity migration](../../migrations/20261223183958_identity_and_brand_members.sql), in `reject_admin_audit_log_change()`.
+
+**What it does not cover:** anyone who disables the triggers with `ALTER TABLE ... DISABLE TRIGGER` or with `session_replication_role`, or `DROP TABLE`, which the owner of the table can run.

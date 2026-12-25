@@ -158,7 +158,7 @@ Two more files cover the marketplace tables. `access.test.mjs` builds two comple
 
 ### Database schema
 
-`migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one.
+`migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one. [docs/db/](docs/db/README.md) explains each table and its rules, and [GLOSSARY.md](GLOSSARY.md) defines the terms.
 
 - `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. The server creates the row on the account's first `/api/v1` call. When an email signs up again after its account was deleted, the old row becomes `deleted`. A suspended row keeps its email.
 - People reach a brand through `brand_members`. Only a member with the `owner` role can change it.
@@ -181,18 +181,7 @@ The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays out
 
 `src/app/api/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its local accounts and brands in place.
 
-| Route | Answer |
-| --- | --- |
-| `GET /api/v1/me` | The signed-in person, whether they are a creator or an Admin, and their brands |
-| `GET /api/v1/terms` | The current terms in Markdown, without a session. 404 `terms_not_published` when there are none |
-| `POST /api/v1/me/terms-acceptances` | Records that the caller accepts `template_version_id`. 409 `terms_outdated` when it is not the current version |
-| `GET /api/v1/niches`, `/api/v1/sectors`, `/api/v1/formats` | The active options of each catalog by name, without a session |
-| `POST /api/v1/me/creator` | Creates the caller's creator profile. 409 `already_creator` or `username_taken` |
-| `GET`, `PATCH /api/v1/me/creator` | The profile with its niches and social accounts. `PATCH` changes only the fields that arrive; an empty text erases `state`, `tagline` or `bio` |
-| `PUT /api/v1/me/creator/niches` | Replaces the niches with `niche_ids` and answers 204 |
-| `PUT /api/v1/me/social-accounts` | Replaces the accounts and returns them by `platform` and `handle`. 409 `social_account_in_use` when it removes one with publications |
-| `GET`, `PUT /api/v1/me/creator/private-details` | Legal name, birth date, phone and city. 400 `underage` below 18. 404 `private_details_not_found` until they are given |
-| `GET`, `PUT /api/v1/me/tax-profile` | Tax data. `PUT` needs `consent` and keeps the date of the first one. 409 `rfc_taken`. 404 `tax_profile_not_found` until they are given |
+[docs/api/openapi.yaml](docs/api/openapi.yaml) describes every route. With `pnpm dev` running, open `/scalar` to read it and send requests. That page answers 404 outside development and loads its viewer from a CDN, so it needs an internet connection. [docs/api/endpoints.md](docs/api/endpoints.md) also lists the routes that are still pending. `pnpm test` fails when the routes in the app and in these files differ.
 
 `pnpm test:terms` checks the terms. It publishes a version for a few seconds, which blocks every account of the stack, so do not run it at the same time as the other suites. [legal/README.md](legal/README.md) explains how to publish the real ones.
 

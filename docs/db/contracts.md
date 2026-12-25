@@ -1,0 +1,308 @@
+# Campaigns, contracts and deliveries
+
+Part of the [database design](README.md). Conventions and notation are in the README.
+
+```mermaid
+erDiagram
+    brands ||--o{ campaigns : publishes
+    campaigns ||--o{ campaign_add_ons : "asks for"
+    campaigns ||--o{ candidacies : receives
+    creators ||--o{ candidacies : joins
+    candidacies ||--o| contracts : originates
+    contracts ||--o| contract_classic_terms : details
+    contracts ||--o| contract_canvas_terms : details
+    contracts ||--o{ contract_add_ons : includes
+    contracts ||--o{ justified_days : justifies
+    contracts ||--o| contracts : replaces
+    rate_cards ||--o{ contracts : sets
+    contracts ||--|{ periods : splits
+    contracts ||--o{ deliverables : requires
+    periods ||--o{ deliverables : validates
+    deliverables ||--o{ deliverable_versions : accumulates
+    deliverables ||--o| publications : publishes
+    publications ||--o{ view_readings : measures
+    periods ||--o{ objections : receives
+    objections ||--o{ objection_deliverables : "objects to"
+    deliverables ||--o{ objection_deliverables : "appears in"
+```
+
+## Campaigns
+
+### `campaigns`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `brand_id` | `uuid` | → `brands` |
+| `created_by` | `text` | → `users` |
+| `kind` | `text` | `classic` or `canvas`. |
+| `title` | `text` | |
+| `brief` | `text` | |
+| `requirements` | `jsonb` | Casting filters: niche, language, state, device. They do not feed charges. |
+| `min_level` | `text` | Minimum Level to enter. |
+| `visibility` | `text` | `open` (accepts Applications) or `invite_only`. |
+| `status` | `text` | `draft`, `published`, `closed`, `archived`. |
+| `slots` | `int` | How many Creators it is looking for. |
+| `rate_card_id` | `uuid` | → `rate_cards`. The Rate card used to build the Campaign. |
+| `half_time` | `boolean` | Canvas only: the Campaign asks for half time, 15 videos a month instead of 30. Only allowed if the Campaign's minimum Level has half time in the Rate card. The rate is prefilled with `half_time_cents`, and the Campaign minimum is halved for the comparison. |
+| `offered_amount_cents` | `bigint` | The Campaign's Offered rate, in MXN: per video, or the monthly base in Canvas. Prefilled with the standard price of the Campaign's minimum Level. The Brand cannot go below the Rate card's floor (`floor_cents`; in Canvas, `band_min_cents`) and only goes up with the Brand bonus. It is a reference: what the Creator sees when applying and what the Brand uses to estimate its total. What is charged is the amount of each Candidacy (`candidacies.proposed_amount_cents`). In Canvas, the rate times `slots` also cannot go below the Campaign minimum (see [catalog.md](catalog.md#rate_cards-)). |
+| `brand_bonus_cents` | `bigint` | Brand bonus, in MXN, visible to the Creators. Added to what each Creator in the Campaign chose. |
+
+An open Campaign has `visibility = 'open'` and `status = 'published'`.
+
+`campaign_add_ons` (`campaign_id`, `add_on_key`) lists the Add-ons that the Campaign asks for; they are copied to the Contract when signing. The Brand defines them once, and they apply equally to every Creator in the Campaign. They are not negotiated with each Creator: the Contract is a template, and negotiating inside the platform would complicate the flow.
+
+### `candidacies`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `campaign_id` | `uuid` | → `campaigns`. Unique together with `creator_id`. |
+| `creator_id` | `uuid` | → `creators` |
+| `origin` | `text` | `application` or `invitation`. |
+| `status` | `text` | `invited`, `pending`, `accepted`, `declined`, `expired`, `withdrawn`, `contracted`. See below. |
+| `initiated_by` | `text` | → `users` |
+| `proposed_amount_cents` | `bigint?` | What the Creator chose inside the band of their Level (`band_min_cents` to `band_max_cents`), when applying or answering an Invitation. It is what they get paid if the Brand accepts them. Null until they answer an Invitation. |
+| `responded_at` | `timestamptz?` | |
+
+Values of `status`. While the Candidacy is waiting, the state says whose turn it is:
+
+| State | Meaning | Whose turn |
+| --- | --- | --- |
+| `invited` | Invitations only: the Brand invited and the Creator has not answered. There is no Price yet. | The Creator |
+| `pending` | It has a Price. An Application starts here; an Invitation gets here when the Creator answers with their Price. | The Brand |
+| `accepted` | The Brand accepted the Price. The Contract is drawn up. | |
+| `declined` | Whoever had the turn declined: the Creator the Invitation, or the Brand the Price. | |
+| `expired` | It expired without an answer. | |
+| `withdrawn` | Whoever started it withdrew it. | |
+| `contracted` | It has a Contract. | |
+
+Fair distribution and the daily limit of invitations are counted over the rows with `origin = 'invitation'`.
+
+Which amount is charged. The Creator's price is charged, not the Campaign's rate:
+
+- The Creator chooses an amount inside the band of their Level. The Brand sees it and accepts the Candidacy or not. There is no counteroffer.
+- When signing, the Contract copies that amount plus the Brand bonus (`price_per_video_cents` or `monthly_base_cents`). That sum is the Base pay.
+- Nobody is paid less than the lowest point of their Level's band, even if the Campaign is for a lower Level.
+- In half-time Canvas there is no band: `half_time_cents` is paid.
+
+Example: a Campaign with a rate of 1,000. Ana chooses 1,100 and Luz, from a higher Level, chooses 1,500. If the Brand accepts both, it signs one Contract at 1,100 per video and another at 1,500.
+
+## Contracts
+
+### `contracts`
+
+What both types have in common. The agreed values are copied here when signing and are never read from the Rate card again.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `candidacy_id` | `uuid` | → `candidacies`. Unique. |
+| `campaign_id`, `brand_id`, `creator_id` | `uuid` | Copied from the Candidacy to query without joins. |
+| `kind` | `text` | `classic` or `canvas`. |
+| `status` | `text` | `pending_signature`, `active`, `paused`, `completed`, `terminated`, `cancelled`. See below. |
+| `charge_currency` | `text` | Charge currency (MXN or USD). The Creator's side is always in MXN. |
+| `rate_card_id` | `uuid` | → `rate_cards` |
+| `creator_level_at_signing` | `text` | |
+| `brand_fee_rate` | `numeric(9,6)` | |
+| `creator_fee_rate` | `numeric(9,6)` | |
+| `creator_fee_rate_without_rfc` | `numeric(9,6)` | Which of the two applies is decided in each Period. |
+| `processing_fee_rate` | `numeric(9,6)` | |
+| `processing_fee_fixed_cents` | `bigint` | |
+| `vat_rate` | `numeric(9,6)` | |
+| `holdback_rate` | `numeric(9,6)` | Holdback rate: `0.10` in the Creator's first 3 Contracts; `0` afterwards. |
+| `starts_on`, `ends_on` | `date` | `ends_on` moves with the Justified days. |
+| `signed_at` | `timestamptz?` | |
+| `replaces_contract_id` | `uuid?` | → `contracts`. Filled in by a Replacement. |
+| `failed_charge_count` | `int` | The contract ends at the second failed charge. |
+| `termination_reason` | `text?` | Only with `status = terminated`. A closed list: `brand_charge_failed` (second failed charge), `brand_cancelled` (the Brand ended it early), `creator_warning` (step 3 Warning), `creator_abandoned`, `justified_days_exceeded` (more than 7 Justified days) or `fraud`. |
+
+Values of `status`:
+
+| State | Meaning |
+| --- | --- |
+| `pending_signature` | Drawn up; a signature is missing. |
+| `active` | Signed and in progress. |
+| `paused` | A charge to the Brand failed and 24 hours went by without a fix. The Creator is free for other work. |
+| `completed` | It reached its end with all its Periods closed. |
+| `terminated` | It started and ended early. The reason is in `termination_reason`. |
+| `cancelled` | It never started: it was not signed, or it was cancelled before the first charge. |
+
+### Which Contracts count as active
+
+Two limits count Contracts, and a paused Contract does not count the same in both:
+
+| Limit | `active` | `paused` | Why |
+| --- | --- | --- | --- |
+| "Active campaigns" of the Brand's Plan (`plan_versions.max_active_contracts`) | Counts | Counts | The Contract is paused because the charge to the Brand failed. It does not gain a place by not paying. |
+| The Creator's cap per Level (`max_concurrent_contracts`, `max_concurrent_total`) | Counts | Does not count | With the Contract paused, the Creator is free for other work. |
+
+The other states count in neither. A Contract in `pending_signature` does not take up a place yet: both limits are checked when signing.
+
+Example, with both limits at 3. Café Lupita has 2 `active` Contracts and 1 `paused`: it cannot sign another. Ana has 2 `active` and 1 `paused`: they can sign another.
+
+An unsolved edge case: if Ana signs that other one and the paused Contract is later resumed, they end up with 4, above their cap. What to do there is still undefined.
+
+### `contract_classic_terms`
+
+Primary key: `contract_id`. Exists only if `kind = 'classic'`.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `video_count` | `int` | One Period is created per video. |
+| `price_per_video_cents` | `bigint` | Base pay of one video: what the Creator chose (`candidacies.proposed_amount_cents`) plus the Brand bonus. |
+| `delivery_days` | `int` | 7 as standard. |
+| `max_revision_rounds` | `int` | 0 to 3. |
+| `usage_license_months` | `int` | 12 as standard. |
+| `fixed_fee_cents` | `bigint` | Fixed fee, copied from the Rate card; `0` if it does not apply. |
+
+### `contract_canvas_terms`
+
+Primary key: `contract_id`. Exists only if `kind = 'canvas'`.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `months` | `int` | Length in Canvas months, of 30 days each. See below. |
+| `monthly_base_cents` | `bigint` | Base pay of one month: what the Creator chose plus the Brand bonus; in half time, `half_time_cents`. |
+| `videos_per_month` | `int` | 30, or 15 in half time. |
+| `cpm_cents` | `bigint` | |
+| `bonus_cap_cents` | `bigint` | Cap of the bonus, already calculated. |
+| `bonus_validation_days` | `int` | 7 to 14. |
+
+A Canvas month is 30 days. It is neither a calendar month nor 4 weeks:
+
+- The Contract is charged by the week, and the week starts on the day the Contract starts. A month is 4 full weeks and one of 2 days.
+- Each day is worth the base divided by 30. A full week is worth 7/30 of the base, and the incomplete one is paid in proportion.
+- The month's 30 videos are one a day. In half time there are 15; the date of each one is in `deliverables.due_at`.
+
+A one-month Contract with a base of MXN 6,000 has 5 `week` Periods, plus the one for the View bonus:
+
+| Period | Days | Base pay | Videos |
+| --- | --- | --- | --- |
+| Weeks 1 to 4 | 7 each | 1,400.00 each (6,000 × 7/30) | 7 each |
+| Week 5 | 2 | 400.00 (6,000 × 2/30) | 2 |
+| **Total** | **30** | **6,000.00** | **30** |
+
+A Canvas Contract always lasts whole months.
+
+### `contract_add_ons`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `contract_id` | `uuid` | → `contracts`. Unique together with `add_on_key`. |
+| `add_on_key` | `text` | → `add_on_types` |
+| `rate` | `numeric(9,6)` | Agreed percentage. |
+| `amount_cents` | `bigint` | The calculated amount: `rate` times the Contract's total Base pay. It is pay for the Creator, not platform revenue (see [`breakdown_line_types`](money.md#breakdown_line_types)). |
+| `expires_on` | `date?` | End of the license or of the exclusivity. |
+
+### `justified_days`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `contract_id` | `uuid` | → `contracts`. Unique together with `day`. |
+| `day` | `date` | |
+| `reason` | `text` | |
+| `evidence_file_key` | `text?` | Required for more than 2 days in a row. |
+| `status` | `text` | `reported`, `accepted`, `rejected`. |
+| `reviewed_by` | `text?` | → `users`. The Admin who reviewed it. Null if it was accepted on its own. |
+
+Who accepts it:
+
+- It is accepted on its own if there are no more than 2 days in a row and the Contract does not exceed 7 Justified days.
+- With more than 2 days in a row it needs evidence, and an Admin with the `justified_day.review` permission reviews it.
+- If the Contract exceeds 7, a Replacement is sought and the Contract ends with `termination_reason = justified_days_exceeded`, without a Warning.
+
+When a Justified day is accepted:
+
+- `starts_on` and `ends_on` are recalculated for the Periods still in `scheduled`;
+- `contracts.ends_on` moves;
+- the Periods already charged are not touched.
+
+## Deliveries and validation
+
+### `deliverables`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `contract_id` | `uuid` | → `contracts`. Unique together with `sequence`. |
+| `period_id` | `uuid` | → `periods`. In Classic UGC, each Deliverable has its own Period. |
+| `sequence` | `int` | |
+| `due_at` | `timestamptz` | |
+| `status` | `text` | `pending`, `submitted`, `changes_requested`, `approved`, `missed`, `excused`. |
+| `validation` | `text?` | `valid` or `invalid`. Filled in when validating. |
+| `validated_by` | `text?` | → `users`. Null if it was automatic. |
+| `invalid_reason` | `text?` | |
+
+Which states each type of Contract uses:
+
+| Type | `status` | `validation` |
+| --- | --- | --- |
+| Classic UGC | `pending`, `submitted`, `changes_requested` (and back to `submitted` with each round) and `approved`. | It becomes `valid` when approved. Only an Objection resolved in the Brand's favor turns it `invalid`. |
+| Canvas | `pending` and `submitted`, when the Creator records the Publication. The Brand does not approve: `changes_requested` and `approved` are not used. | The platform sets it when it validates the week. |
+
+In both types, `missed` is a Deliverable that did not arrive on time and `excused` is one that fell on a Justified day: it does not count and it moves.
+
+If the rounds of changes (`max_revision_rounds`) run out and the Brand still does not approve, there is no other round: it approves, or it opens an Objection with a reason from the Contract.
+
+### `deliverable_versions` 🔒
+
+Classic UGC only. Round `0` is the original.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `deliverable_id` | `uuid` | → `deliverables`. Unique together with `round`. |
+| `round` | `int` | 0 to 3. |
+| `video_asset_id` | `text` | Identifier in the video service. |
+| `submitted_at` | `timestamptz` | |
+| `decision` | `text?` | `approved`, `changes_requested` or `auto_approved`. |
+| `decision_comment` | `text?` | |
+| `decided_by` | `text?` | → `users` |
+| `decided_at` | `timestamptz?` | |
+
+The decision is written only once; after that the row does not change.
+
+### `publications`
+
+Canvas only. Unique key: `deliverable_id`.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `social_account_id` | `uuid` | → `social_accounts` |
+| `platform` | `text` | `tiktok`, `instagram`, `youtube`. |
+| `url` | `text` | |
+| `external_post_id` | `text` | Unique together with `platform`: the same video is not recorded twice. |
+| `published_at` | `timestamptz` | |
+
+### `view_readings` 🔒
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `publication_id` | `uuid` | → `publications` |
+| `read_at` | `timestamptz` | |
+| `views`, `likes`, `comments`, `shares` | `bigint` | |
+| `source` | `text` | `public_scrape` or `connected_api`. |
+
+This table will grow the most: about 2 to 4 rows a day per Publication.
+
+### `objections` and `objection_deliverables`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `period_id` | `uuid` | → `periods` |
+| `raised_by` | `text` | → `users` |
+| `reason_code` | `text` | A reason from the contract; "I didn't like it" is not an option. |
+| `description` | `text` | |
+| `status` | `text` | `open`, `upheld`, `rejected`. |
+| `resolved_by` | `text?` | → `users` |
+| `resolved_at` | `timestamptz?` | |
+| `resolution_note` | `text?` | |
+
+`objection_deliverables` (`objection_id`, `deliverable_id`, `upheld?`) lists the Deliverables objected to and the result of each one. `upheld` is null while the Objection is open, true if the Admin sided with the Brand on that Deliverable and false if not.
+
+What happens to a Deliverable with `upheld` true depends on the Period objected to:
+
+| Period | What the Brand objects to | If the Admin sides with it |
+| --- | --- | --- |
+| `week` or `video` | The Deliverable. | The Deliverable becomes `invalid`, and a new settlement Breakdown is issued. |
+| `bonus` | The Publication of that Deliverable: its views should not count. | The views of that Publication stop counting for the View bonus. The Deliverable stays `valid` and its week is not touched. |
+
+The Objection becomes `upheld` if at least one of its Deliverables is, and `rejected` if none is.
+
+An Objection to a View bonus needs no other table: each Canvas Deliverable has a single Publication, so the `objection_deliverables` row says which one it is. The bonus is charged after resolving it, on the views that remained, so there is nothing to return.

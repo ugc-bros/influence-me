@@ -12,6 +12,7 @@ erDiagram
     brand_roles ||--o{ brand_role_permissions : groups
     brand_permissions ||--o{ brand_role_permissions : grants
     brands ||--o| brand_tax_profiles : declares
+    brands ||--o| brand_onboarding_answers : answers
     creators ||--o| creator_private_details : protects
     creators ||--o| creator_tax_profiles : declares
     creators ||--o| creator_payout_accounts : "is paid in"
@@ -79,13 +80,26 @@ The use of each Admin session, to apply its limits. It does not store tokens, an
 | `name` | `text` | |
 | `website_url` | `text?` | |
 | `category` | `text?` | Filled in from its link during onboarding. |
+| `description` | `text?` | What the Brand is and what it sells, up to 500 characters (`CHECK`). |
 | `logo_file_key` | `text?` | Key of the logo in file storage, for example `brands/<id>/logo.png`. |
 | `country` | `text` | ISO 3166-1 alpha-2 code, such as `MX`. |
 | `charge_currency` | `text` | `MXN` if the country is `MX`, `USD` otherwise (`CHECK`). Copied to each Contract when signing. |
 | `stripe_customer_id` | `text?` | Unique. The saved card lives in Stripe. |
 | `referred_by_creator_id` | `uuid?` | → `creators`. The Creator whose referral link the Brand signed up with. Filled in when the Brand is created and never changed; the Creator cannot be suspended or banned at that moment. The Referral bonus comes from here ([money.md](money.md#referral_bonuses)). |
-| `onboarding_step` | `text?` | The current one of the 7 steps: `goal`, `experience`, `target`, `website`, `research`, `plan` or `build`. Null once finished. |
+| `onboarding_step` | `text?` | The current one of the 7 steps: `goal`, `experience`, `target`, `website`, `research`, `plan` or `build`. Starts at `goal` and is null once finished. Only this column says that the onboarding finished, not `status`: a Brand suspended halfway has not finished it. |
 | `status` | `text` | `onboarding`, `active`, `suspended`, `closed`. |
+
+### `brand_onboarding_answers`
+
+What the Brand answered in [its onboarding](user-flows.md#the-7-steps-of-the-brand-onboarding), at most one row per Brand. Primary key: `brand_id`. An answer is null while it is missing. Once the onboarding finishes they are kept, but no longer edited.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `goal` | `text?` | Where it will use the videos: `paid_ads`, `own_channels`, `creator_posts` or `not_sure`. |
+| `experience` | `text?` | Whether it has worked with creators: `none`, `some` or `regular`. |
+| `target_age_ranges` | `text[]?` | One or more of `18_24`, `25_34`, `35_44`, `45_54` and `55_plus` (`CHECK`). The API stores each once, in order. |
+| `target_description` | `text?` | Who it wants to sell to, up to 300 characters (`CHECK`). |
+| `campaign_id` | `uuid?` | → `campaigns`, of the same Brand (composite foreign key). The draft that the onboarding created; null until it finishes. |
 
 ### `brand_members`
 

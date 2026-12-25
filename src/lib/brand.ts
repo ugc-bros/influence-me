@@ -1,7 +1,7 @@
 import { ApiError, queryData, requireSession, serverData } from "@/lib/api";
 
 export const brandFields =
-  "id,name,website_url,category,logo_file_key,country,charge_currency,onboarding_step,status";
+  "id,name,website_url,category,description,logo_file_key,country,charge_currency,onboarding_step,status";
 
 export type BrandContext = { params: Promise<{ brandId: string }> };
 type Permission =
@@ -49,6 +49,10 @@ async function findMember(db: Database, brandId: string, userId: string) {
     .maybeSingle();
   return queryData(member) as unknown as Member | null;
 }
+
+/** The onboarding happens once. After it, neither its step nor its answers change. */
+export const onboardingFinished = () =>
+  new ApiError(409, "onboarding_finished", "La Marca ya terminó su onboarding.");
 
 const isUuid = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 

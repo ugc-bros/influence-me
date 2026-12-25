@@ -70,6 +70,7 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `use_admin_session` | Records the use of an Admin's session and says whether it has expired. |
 | `current_terms`, `accept_terms` | The current version of the terms and its acceptance. |
 | `current_plans` | The Plans with their [current version](catalog.md#plan_versions-) and its prices. |
+| `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `set_creator_niches`, `set_creator_social_accounts` | Replace the whole list. |
 | `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age, and the Tax data. |
 
@@ -148,7 +149,6 @@ There are no rows in `rate_cards`: an Admin will publish them, as well as the ne
 
 | Entity | Belongs to | Note |
 | --- | --- | --- |
-| `brand_onboarding_answers` | Brand | One row per Brand: `goal`, `experience`, `target_age_ranges`, `target_description` and `campaign_id`, the draft that the onboarding created. Needs a new column too, `brands.description`. See [the 7 steps](user-flows.md#the-7-steps-of-the-brand-onboarding). |
 | `conversations` and `messages` | Contract | One conversation per Contract, not per Campaign. |
 | `notifications` | User | |
 | `reviews` | Contract | One from the Brand to the Creator at the end; the rating comes from it. |

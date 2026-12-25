@@ -34,8 +34,8 @@ test("a brand is read by its members and changed by its owner", async (t) => {
         from brand_roles where brand_id is null;`);
   const path = "/api/v1/brands/" + id;
   const saved = {
-    id, name: "Orbit Notes", website_url: "https://orbit-notes.example", category: null, logo_file_key: null,
-    country: "MX", charge_currency: "MXN", onboarding_step: "goal", status: "onboarding",
+    id, name: "Orbit Notes", website_url: "https://orbit-notes.example", category: null, description: null,
+    logo_file_key: null, country: "MX", charge_currency: "MXN", onboarding_step: "goal", status: "onboarding",
   };
 
   await t.test("with a session", async () => {
@@ -89,9 +89,10 @@ test("the owner erases fields, moves the onboarding and changes country with its
     ...brand,
     website_url: "https://lupita.example",
     category: "Comida",
+    description: "Café de altura.",
     onboarding_step: "target",
   };
-  const { website_url, category, onboarding_step } = filled;
+  const { website_url, category, description, onboarding_step } = filled;
   const forbidden = {
     status: "active",
     stripe_customer_id: "cus_1",
@@ -100,7 +101,15 @@ test("the owner erases fields, moves the onboarding and changes country with its
     id: randomUUID(),
   };
   assert.deepEqual(
-    (await call(owner, path, { website_url, category, onboarding_step, ...forbidden })).body,
+    (
+      await call(owner, path, {
+        website_url,
+        category,
+        description,
+        onboarding_step,
+        ...forbidden,
+      })
+    ).body,
     filled,
   );
   assert.deepEqual(
@@ -109,11 +118,13 @@ test("the owner erases fields, moves the onboarding and changes country with its
     ),
     [{ status: "onboarding", stripe_customer_id: null, referred_by_creator_id: null }],
   );
-  assert.deepEqual((await call(owner, path, { website_url: "", category: "" })).body, {
+  assert.deepEqual((await call(owner, path, { website_url: "", category: "", description: "" })).body, {
     ...filled,
     website_url: null,
     category: null,
+    description: null,
   });
+  refused(await call(owner, path, { description: "a".repeat(501) }), 400, "invalid_description");
 
   for (const body of [{ country: "US" }, { charge_currency: "USD" }])
     refused(await call(owner, path, body), 400, "invalid_charge_currency");
@@ -122,6 +133,77 @@ test("the owner erases fields, moves the onboarding and changes country with its
   const abroad = (await call(owner, path, { country: "US", charge_currency: "USD" })).body;
   assert.deepEqual([abroad.country, abroad.charge_currency], ["US", "USD"]);
   assert.equal((await call(owner, path, { country: "CA" })).body.country, "CA");
+});
+
+test("the onboarding answers are saved one by one, until the onboarding finishes", async () => {
+  const [owner, member, other] = await Promise.all([register(), register(), register()]);
+  const { body: brand } = await create(owner, valid);
+  await sql(`insert into brand_members (brand_id, user_id, role_id)
+    select '${brand.id}', '${member.id}', id from brand_roles where brand_id is null and key = 'member'`);
+  const brandPath = `${brandsPath}/${brand.id}`;
+  const path = `${brandPath}/onboarding`;
+  let saved = {
+    goal: null,
+    experience: null,
+    target_age_ranges: null,
+    target_description: null,
+    campaign_id: null,
+  };
+  const read = await call(member, path);
+  assert.equal(read.status, 200);
+  assert.deepEqual(read.body, saved, "nothing is answered yet");
+  assert.deepEqual((await call(owner, path, {})).body, saved);
+
+  const steps = [
+    { goal: "paid_ads" },
+    { experience: "none", goal: null },
+    { target_age_ranges: ["18_24", "35_44"], target_description: "Gente que madruga" },
+    { goal: "not_sure" },
+  ];
+  for (const step of steps) {
+    const arrived = Object.entries(step).filter(([, value]) => value !== null);
+    saved = { ...saved, ...Object.fromEntries(arrived) };
+    const changed = await call(owner, path, { ...step, campaign_id: randomUUID() });
+    assert.equal(changed.status, 200);
+    assert.deepEqual(changed.body, saved);
+  }
+
+  refused(await call(null, path), 401, "unauthenticated");
+  refused(await call(null, path, { goal: "paid_ads" }), 401, "unauthenticated");
+  refused(await call(other, path), 404, "brand_not_found");
+  refused(await call(other, path, { goal: "paid_ads" }), 404, "brand_not_found");
+  refused(await call(member, path, { goal: "paid_ads" }), 403, "permission_required");
+  refused(await call(owner, path, { goal: 7 }), 400, "invalid_body");
+  const invalid = { goal: "", experience: "x", target_age_ranges: [], target_description: " " };
+  for (const [field, value] of Object.entries(invalid))
+    refused(await call(owner, path, { [field]: value }), 400, `invalid_${field}`);
+  assert.deepEqual((await call(member, path)).body, saved, "refused calls change nothing");
+
+  // The status does not decide: only an empty step means that it finished.
+  const set = (column, value) =>
+    sql(`update brands set ${column} = ${value} where id = '${brand.id}'`);
+  await set("status", "'suspended'");
+  assert.equal((await call(owner, path, { goal: "paid_ads" })).status, 200);
+  assert.equal((await call(owner, brandPath, { onboarding_step: "plan" })).status, 200);
+  saved.goal = "paid_ads";
+
+  await set("status", "'active'");
+  await set("onboarding_step", "null");
+  for (const body of [{ goal: "not_sure" }, {}])
+    refused(await call(owner, path, body), 409, "onboarding_finished");
+  refused(
+    await call(owner, brandPath, { name: "Otra", onboarding_step: "goal" }),
+    409,
+    "onboarding_finished",
+  );
+  assert.deepEqual((await call(owner, path)).body, saved, "the answers are kept");
+  const edited = await call(owner, brandPath, { description: "Café", onboarding_step: null });
+  assert.deepEqual(edited.body, {
+    ...brand,
+    description: "Café",
+    onboarding_step: null,
+    status: "active",
+  });
 });
 
 test("a person creates one brand and owns it", async () => {
@@ -153,6 +235,7 @@ test("a person creates one brand and owns it", async () => {
     ...valid,
     website_url: null,
     category: null,
+    description: null,
     logo_file_key: null,
     onboarding_step: "goal",
     status: "onboarding",

@@ -15,6 +15,6 @@ The skills speak of five canonical triage roles. This file maps them to how they
 The Alliance Hub API cannot create tags, only use the existing ones (`GET /api/proyectos/plataforma-ugc/etiquetas`).
 
 - If a tag with the role's name exists, apply it with `tagIds`.
-- If it does not, write `Triage: <role>` as a line of its own at the start of the ticket's body (after `Parte de:` / `Bloqueado por:` if they are there). To change the role, edit that line with `PATCH`.
+- If it does not, write `Triage: <role>` as a line of its own at the start of the ticket's body (after `Part of:` / `Blocked by:` if they are there). To change the role, edit that line with `PATCH`.
 
 When a skill mentions a role (for example, "apply the AFK-ready triage label"), use the matching string from the table.

@@ -27,7 +27,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22.23.5"
+          node-version: "24.24.0"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -36,3 +36,48 @@ jobs:
       - run: pnpm build
       - name: Check the production site
         run: pnpm test:smoke
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.24.0"
+          cache: pnpm
+      # The runner's own AWS CLI can be too old for the local backend.
+      - name: Install the AWS CLI
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: "2.44.7"
+          SHA256: 814ff4b326b77832924082ce5b23a562795d56972db977a6fe0a64ff683c7129
+        run: |
+          curl -fsSL --retry 3 -o awscli.zip "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-$VERSION.zip"
+          echo "$SHA256  awscli.zip" | sha256sum --check
+          unzip -q awscli.zip
+          sudo ./aws/install --update
+          aws --version
+      - name: Install FFmpeg
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
+      - run: pnpm install --frozen-lockfile
+      - name: Start the local backend, video storage and app
+        run: |
+          mkdir -p .secrets
+          echo "GOOGLE_CLIENT_SECRET=placeholder" > .secrets/client_secrets.env
+          nohup pnpm dev:video > "$RUNNER_TEMP/backend.log" 2>&1 &
+          curl -fsS -o /dev/null --retry 90 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/terms
+      # One at a time: test:api changes the catalogs and test:terms the current terms.
+      - run: pnpm test:local
+      - run: pnpm test:api
+      - run: pnpm test:video
+      - run: pnpm test:terms
+      - name: Show the backend log
+        if: failure()
+        run: cat "$RUNNER_TEMP/backend.log"

@@ -52,7 +52,7 @@ aws amplifygen3 local migration create --description "create ugc marketplace sch
 The public product name is **Onset**. The repository, package name, local browser storage key and Amplify project identifier retain `influence-me` for compatibility.
 
 ### Prerequisites
-- **Node.js 22.12+** and **pnpm 10.12.3**
+- **Node.js 24+** and **pnpm 10.12.3**
 - The optional local database needs Docker and AWS CLI v2.43+ with `aws amplifygen3`.
 
 ### Quick start for the local demo
@@ -195,6 +195,8 @@ The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays out
 | `GET`, `PUT /api/v1/me/tax-profile` | Tax data. `PUT` needs `consent` and keeps the date of the first one. 409 `rfc_taken`. 404 `tax_profile_not_found` until they are given |
 
 `pnpm test:terms` checks the terms. It publishes a version for a few seconds, which blocks every account of the stack, so do not run it at the same time as the other suites. [legal/README.md](legal/README.md) explains how to publish the real ones.
+
+Every pull request runs `test:local`, `test:api`, `test:video` and `test:terms`, one after another, against a new local stack started with `pnpm dev:video`. It needs no AWS credentials or repository secrets.
 
 ### Sign-in
 

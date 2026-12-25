@@ -264,4 +264,4 @@ Licensed under the [Apache License 2.0](LICENSE) (OSI-approved Open Source Licen
 
 ## Pull request checks
 
-CI runs on pull requests and pushes to `main`. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build` and `pnpm test:smoke` from the project root to repeat it. Use an unconfigured demo build. The smoke check starts a temporary production server on loopback. The workflow has read-only repository access and does not deploy. The separate API, database and storage suites require the local stack.
+CI runs on pull requests and pushes to `main`, unless only `README.md` files changed. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build` and `pnpm test:smoke` from the project root to repeat it. Use an unconfigured demo build. The smoke check starts a temporary production server on loopback. The workflow has read-only repository access and does not deploy. The separate API, database and storage suites require the local stack.

@@ -50,6 +50,7 @@ const newPeriod = (id, sequence) => `insert into periods (id, contract_id, perio
   values (${id}, contract, 'video', ${sequence}, '2026-11-02', '2026-11-09', 60000);`;
 const allocate = (amount, category) => `insert into movement_allocations (movement_id, obligation_id, amount_cents, category, purpose)
   values (movement, period, ${amount}, '${category}', 'regular');`;
+const answer = (change) => `update brand_onboarding_answers set ${change};`;
 const obligation = (kind) => `insert into obligations (obligation_kind) values ('${kind}') returning id into other;`;
 
 test("business_date uses the calendar of Mexico City", async () => {
@@ -119,6 +120,20 @@ test("the database refuses what would break money, contracts and records", async
     mexico_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'MX', 'USD');", "23514 brands_currency_matches_country"],
     abroad_in_pesos: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'MXN');", "23514 brands_currency_matches_country"],
     abroad_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'USD');", "ok"],
+    long_brand_description: ["update brands set description = repeat('a', 501);", "23514 brands_description_max_500"],
+    new_brand_starts: [`insert into brands (name, country, charge_currency) values ('Starts', 'MX', 'MXN');
+      if (select onboarding_step from brands where name = 'Starts') <> 'goal' then raise exception 'wrong step'; end if;`, "ok"],
+    unknown_goal: [answer("goal = 'sell'"), "23514 brand_onboarding_answers_goal_check"],
+    unknown_experience: [answer("experience = 'never'"), "23514 brand_onboarding_answers_experience_check"],
+    known_ages: [answer("target_age_ranges = '{18_24,55_plus}'"), "ok"],
+    unknown_age: [answer("target_age_ranges = '{18_24,13_17}'"), "23514 brand_onboarding_answers_known_age_ranges"],
+    no_ages: [answer("target_age_ranges = '{}'"), "23514 brand_onboarding_answers_known_age_ranges"],
+    long_target: [answer("target_description = repeat('a', 301)"), "23514 brand_onboarding_answers_target_description_max_300"],
+    answers_twice: ["insert into brand_onboarding_answers (brand_id) select brand_id from brand_onboarding_answers;",
+      "23505 brand_onboarding_answers_pkey"],
+    campaign_of_another_brand: [`insert into brands (name, country, charge_currency) values ('Other', 'MX', 'MXN') returning id into other;
+      insert into brand_onboarding_answers (brand_id, campaign_id) select other, id from campaigns limit 1;`,
+      "23503 brand_onboarding_answers_own_campaign"],
     second_system_owner: ["insert into brand_roles (key, name) values ('owner', 'Other');", "23505 brand_roles_brand_id_key_key"],
     accept_terms_twice: [`insert into terms_acceptances (user_id, template_version_id, ip, user_agent)
       select user_id, template_version_id, ip, user_agent from terms_acceptances;`, "23505 terms_acceptances_user_version_brand_key"],

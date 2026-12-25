@@ -17,7 +17,7 @@ The tables of the three journeys exist. With the API you can already:
 - sign in and accept the terms (step 1 of all three);
 - create and edit the Creator's profile, with their niches, social accounts and private details (step 2, without portfolio or test videos);
 - save and read their Tax data (step 3, without the Payout account);
-- create a Brand, list one's own, and edit its data and its onboarding step (part of the Brand's step 2);
+- create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers (part of the Brand's step 2);
 - read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
@@ -92,7 +92,7 @@ flowchart TD
 
 ### The 7 steps of the Brand onboarding
 
-They are pending: today the API only saves `brands.onboarding_step` and the Brand's data. The answers will go in `brand_onboarding_answers`, a table that [does not exist yet](README.md#without-a-table-yet). The routes are in [endpoints.md](../api/endpoints.md#brand-onboarding).
+The API already saves the step, the Brand's data and the answers, which go in [`brand_onboarding_answers`](identity.md#brand_onboarding_answers). Reading the link, `plan` and `build` are pending. The routes are in [endpoints.md](../api/endpoints.md#brand-onboarding).
 
 | Step | What it asks or shows | Fields | Required | Route |
 | --- | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ It needs a current Rate card.
 
 **Moving between steps.** `onboarding_step` is a bookmark: it says where to resume.
 
-- The Brand can go back to any step without losing its answers. If it changes one, the proposal is calculated again.
+- The Brand can go back to any step without losing its answers. If it changes one, the proposal is calculated again. It cannot leave an answer empty again.
 - It can skip `website` and `research`. The API does not watch each move: `plan` and `build` check that the three answers of `goal`, `experience` and `target` are there.
 
 **Finishing.** `build` does everything together or nothing: it creates the Campaign, saves its `campaign_id` with the answers, sets `onboarding_step` to null and moves `brands.status` to `active`. If the AI fails, the title and the brief come from a template with the answers. The onboarding is not repeated: the answers are kept, but no longer edited. Being `active` is not enough to publish the Campaign: the card is still needed.

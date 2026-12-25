@@ -39,11 +39,13 @@ const step = z.string().refine((value) => steps.includes(value), "Ese paso no ex
 const website = "Escribe una dirección web válida, con http:// o https://.";
 const websiteAddress = textField(2048, website).pipe(z.url({ protocol: /^https?$/ }));
 const category = "Escribe una categoría de hasta 80 caracteres.";
+const description = "La descripción lleva hasta 500 caracteres.";
 
 export const brandShape = z.object({
   name: string,
   website_url: string,
   category: string,
+  description: string,
   country: string,
   charge_currency: string,
   onboarding_step: string,
@@ -53,9 +55,39 @@ export const brandRules = z.object({
   name: name.nullish(),
   website_url: erasable(websiteAddress, website),
   category: erasable(textField(80, category), category),
+  description: erasable(textField(500, description), description),
   country: country.nullish(),
   charge_currency: currency.nullish(),
   onboarding_step: step.nullish(),
+});
+
+// The answers of the onboarding. They can change, but not go back to empty.
+
+const ageRanges = ["18_24", "25_34", "35_44", "45_54", "55_plus"];
+const chooseAges = "Elige uno o más rangos de edad de la lista.";
+
+export const onboardingShape = z.object({
+  goal: string,
+  experience: string,
+  target_age_ranges: z.array(z.string().nullable()).nullish(),
+  target_description: string,
+});
+
+export const onboardingRules = z.object({
+  goal: z
+    .enum(["paid_ads", "own_channels", "creator_posts", "not_sure"], "Elige un uso de la lista.")
+    .nullish(),
+  experience: z.enum(["none", "some", "regular"], "Elige una opción de la lista.").nullish(),
+  // Stored once each and in order, however they arrive.
+  target_age_ranges: z
+    .array(z.enum(ageRanges, chooseAges))
+    .min(1, chooseAges)
+    .transform((chosen) => ageRanges.filter((range) => chosen.includes(range)))
+    .nullish(),
+  target_description: textField(
+    300,
+    "Describe a quién le quieres vender, en hasta 300 caracteres.",
+  ).nullish(),
 });
 
 const referral = "Ese código de referido no es válido.";

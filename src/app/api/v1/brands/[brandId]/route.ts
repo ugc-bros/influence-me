@@ -7,7 +7,13 @@ import {
   serverDatabase,
   wholeBody,
 } from "@/lib/api";
-import { type BrandContext, brandFields, requireBrandMember, savedBrand } from "@/lib/brand";
+import {
+  type BrandContext,
+  brandFields,
+  onboardingFinished,
+  requireBrandMember,
+  savedBrand,
+} from "@/lib/brand";
 import { brandRules, brandShape } from "@/lib/brand-input";
 
 const body = wholeBody(brandShape);
@@ -22,11 +28,14 @@ export const PATCH = route(async (request, context: BrandContext) => {
   const { brandId } = await requireBrandMember(request, context, "brand.manage");
   const input = parseInput(brandRules, await readBody(request, body));
 
-  const brand = await serverDatabase()
+  let update = serverDatabase()
     .from("brands")
     .update({ ...changedColumns(input), updated_at: new Date().toISOString() })
-    .eq("id", brandId)
-    .select(brandFields)
-    .single();
-  return Response.json(savedBrand(brand));
+    .eq("id", brandId);
+  // Checked by the write itself, so it cannot reopen an onboarding that has just finished.
+  if (input.onboarding_step) update = update.not("onboarding_step", "is", null);
+
+  const brand = savedBrand(await update.select(brandFields).maybeSingle());
+  if (!brand) throw onboardingFinished();
+  return Response.json(brand);
 });

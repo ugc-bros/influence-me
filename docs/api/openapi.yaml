@@ -527,6 +527,55 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "404": { $ref: "#/components/responses/BrandNotFound" }
+        "409": { $ref: "#/components/responses/OnboardingFinished" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/onboarding:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Read the onboarding answers
+      description: Any Member can read them. The current step is in the Brand.
+      operationId: getBrandOnboarding
+      responses:
+        "200":
+          description: The answers. Each one is null while it is missing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandOnboarding" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+    patch:
+      tags: [Brand]
+      summary: Save onboarding answers
+      description: Needs the `brand.manage` permission, which the owner has. Changes the answers that arrive; a null one counts as missing. An answer can change, but not go back to empty.
+      operationId: updateBrandOnboarding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandOnboardingInput" }
+            example: { goal: paid_ads }
+      responses:
+        "200":
+          description: All the answers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandOnboarding" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "409": { $ref: "#/components/responses/OnboardingFinished" }
         "500": { $ref: "#/components/responses/Internal" }
 
 components:
@@ -565,6 +614,11 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     BrandNotFound:
       description: "`brand_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    OnboardingFinished:
+      description: "`onboarding_finished`: the Brand already finished its onboarding, so neither its step nor its answers change. Nothing in the request is saved."
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -798,6 +852,7 @@ components:
           maxLength: 2048
           description: Starts with `http://` or `https://`. Empty erases it.
         category: { type: [string, "null"], maxLength: 80, description: Empty erases it. }
+        description: { type: [string, "null"], maxLength: 500, description: Empty erases it. }
         country: { type: [string, "null"], description: ISO 3166-1 alpha-2 code., examples: [MX] }
         charge_currency:
           type: [string, "null"]
@@ -805,6 +860,7 @@ components:
           enum: [MXN, USD, null]
         onboarding_step:
           type: [string, "null"]
+          description: Refused once the onboarding has finished.
           enum: [goal, experience, target, website, research, plan, build, null]
     NewBrand:
       type: object
@@ -819,12 +875,13 @@ components:
         referral_code: { type: [string, "null"], description: The code of a Creator who is not suspended or banned. Empty counts as none. }
     Brand:
       type: object
-      required: [id, name, website_url, category, logo_file_key, country, charge_currency, onboarding_step, status]
+      required: [id, name, website_url, category, description, logo_file_key, country, charge_currency, onboarding_step, status]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         website_url: { type: [string, "null"] }
         category: { type: [string, "null"] }
+        description: { type: [string, "null"] }
         logo_file_key: { type: [string, "null"] }
         country: { type: string, examples: [MX] }
         charge_currency: { type: string, enum: [MXN, USD] }
@@ -833,3 +890,32 @@ components:
           description: Null once finished.
           enum: [goal, experience, target, website, research, plan, build, null]
         status: { type: string, enum: [onboarding, active, suspended, closed] }
+    BrandOnboardingInput:
+      type: object
+      properties:
+        goal:
+          type: [string, "null"]
+          description: Where the Brand will use the videos.
+          enum: [paid_ads, own_channels, creator_posts, not_sure, null]
+        experience:
+          type: [string, "null"]
+          description: Whether the Brand has worked with creators before.
+          enum: [none, some, regular, null]
+        target_age_ranges:
+          type: [array, "null"]
+          description: Stored once each and in order.
+          minItems: 1
+          items: { $ref: "#/components/schemas/AgeRange" }
+        target_description: { type: [string, "null"], minLength: 1, maxLength: 300, description: Who the Brand wants to sell to. }
+    BrandOnboarding:
+      type: object
+      required: [goal, experience, target_age_ranges, target_description, campaign_id]
+      properties:
+        goal: { type: [string, "null"], enum: [paid_ads, own_channels, creator_posts, not_sure, null] }
+        experience: { type: [string, "null"], enum: [none, some, regular, null] }
+        target_age_ranges:
+          type: [array, "null"]
+          items: { $ref: "#/components/schemas/AgeRange" }
+        target_description: { type: [string, "null"] }
+        campaign_id: { type: [string, "null"], format: uuid, description: The draft Campaign that the onboarding created. Null until it finishes. }
+    AgeRange: { type: string, enum: ["18_24", "25_34", "35_44", "45_54", "55_plus"] }

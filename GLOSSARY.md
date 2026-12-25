@@ -16,6 +16,10 @@ _Avoid_: Account, profile
 An organization that publishes **Campaigns** and pays. One or more **Users** operate it as **Members**.
 _Avoid_: Company, client, advertiser
 
+**Brand onboarding** (`onboarding`, _Onboarding de Marca_):
+The 7 steps in which a **Brand** says what it is looking for and ends up with its first **Campaign** as a draft. It happens once. Its `plan` step proposes that Campaign; it is not the **Plan** of the **Subscription**. A **Creator** goes through **Verification** instead.
+_Avoid_: Setup, registration
+
 **Member** (`brand_member`, _Miembro_):
 The link between a **User** and a **Brand** that lets the User act on its behalf, with a **Role**.
 _Avoid_: Team user, collaborator

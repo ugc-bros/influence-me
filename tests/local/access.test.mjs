@@ -7,7 +7,7 @@ import { anon, authAdmin, local, makeClient, ok, register, sql } from "./helpers
 // Rows each person of one market reads: [brand owner, brand member, creator].
 const both = [1, 1, 1], brand = [1, 1, 0], creator = [0, 0, 1];
 const visible = {
-  users: both, brands: brand, brand_members: [2, 2, 0], brand_tax_profiles: [1, 0, 0],
+  users: both, brands: brand, brand_members: [2, 2, 0], brand_tax_profiles: [1, 0, 0], brand_onboarding_answers: brand,
   // Two system roles and their eight permissions, plus the brand's own role.
   brand_roles: [3, 3, 2], brand_role_permissions: [9, 9, 8],
   creators: creator, creator_private_details: creator, creator_tax_profiles: creator, creator_payout_accounts: creator,
@@ -101,6 +101,9 @@ test("each table shows a person only the rows of their own brand or creator prof
     for (const who of [owner, member, creator, second[0].client, anon]) await denied(rename(who, "Taken"));
     await denied(owner.from("brands").update({ status: "active" }).eq("id", id));
     await denied(owner.from("brands").insert({ name: "New", country: "MX", charge_currency: "MXN" }));
+    const answers = { brand_id: id, goal: "not_sure" };
+    await denied(owner.from("brand_onboarding_answers").insert(answers));
+    await denied(owner.from("brand_onboarding_answers").update(answers).eq("brand_id", id));
     await denied(member.from("brand_members").update({ user_id: first[1].id }).eq("brand_id", id));
     await denied(creator.from("creators").update({ level: "gold" }).eq("user_id", first[2].id));
   });
@@ -151,6 +154,9 @@ test("only the server runs its functions", async () => {
     ["open_session", { account_id: id }], ["use_admin_session", { account_id: id, auth_session_id: "x" }],
     ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}], ["current_plans", {}],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
+    ["set_brand_onboarding_answers", {
+      changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,
+    }],
     ["set_creator_niches", { profile_id: randomUUID(), chosen: [] }],
     ["set_creator_social_accounts", { profile_id: randomUUID(), accounts: [] }],
     ["set_creator_private_details", { profile_id: randomUUID(), first_name: "", last_name: "", born_on: "2000-01-01", new_phone: null, new_city: null }],

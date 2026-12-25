@@ -7,14 +7,18 @@ export type Brand = {
   name: string;
   website_url: string | null;
   category: string | null;
+  description: string | null;
   country: string;
   charge_currency: string;
+  /** Null once the onboarding is finished. */
+  onboarding_step: string | null;
   role: string;
 };
 export type BrandForm = {
   name: string;
   website_url: string;
   category: string;
+  description: string;
   country: string;
   referral_code: string;
 };
@@ -24,14 +28,16 @@ export const emptyForm = (referral_code: string): BrandForm => ({
   name: "",
   website_url: "",
   category: "",
+  description: "",
   country: "",
   referral_code,
 });
 
-export const formOf = ({ name, website_url, category, country }: Brand): BrandForm => ({
+export const formOf = ({ name, website_url, category, description, country }: Brand): BrandForm => ({
   name,
   website_url: website_url ?? "",
   category: category ?? "",
+  description: description ?? "",
   country,
   referral_code: "",
 });
@@ -46,25 +52,33 @@ export const countryOptions = countries
   .sort((a, b) => a[1].localeCompare(b[1], "en"));
 
 /** People write their site without https://. */
-function webAddress(value: string) {
+export function webAddress(value: string) {
   const address = value.trim();
   return address === "" || address.includes(":") ? address : `https://${address}`;
 }
 
 /** What the API receives. */
 export function bodyOf(form: BrandForm, isNew: boolean) {
-  const { name, category, country, referral_code } = form;
+  const { name, category, description, country, referral_code } = form;
   const charge_currency = currencyOf(country);
   return isNew
     ? { name, country, charge_currency, referral_code }
-    : { name, website_url: webAddress(form.website_url), category, country, charge_currency };
+    : {
+        name,
+        website_url: webAddress(form.website_url),
+        category,
+        description,
+        country,
+        charge_currency,
+      };
 }
 
 // The API's own rules decide, and its messages are in Spanish, so each field has one here.
-const messages: FormErrors = {
+export const messages: FormErrors = {
   name: "Write the name of your brand, up to 80 characters.",
   website_url: "Write a valid web address, such as https://yourbrand.com.",
   category: "The category can have up to 80 characters.",
+  description: "The description can have up to 500 characters.",
   country: "Choose a country.",
   referral_code: "This referral code is not valid. Check it, or leave it empty.",
 };

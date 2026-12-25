@@ -15,8 +15,10 @@ const brand = {
   name: "Café",
   website_url: null,
   category: null,
+  description: null,
   country: "MX",
   charge_currency: "MXN",
+  onboarding_step: "goal",
   role: "owner",
 };
 
@@ -39,6 +41,7 @@ test("a saved brand fills the form, and an emptied field is sent empty", () => {
     name: "Café",
     website_url: "",
     category: "",
+    description: "",
     country: "MX",
     charge_currency: "MXN",
   });

@@ -44,3 +44,18 @@ export function SelectField({ label, error, hint, optional, value, onValue, opti
     </Field>
   );
 }
+
+/** Long text is never cut, so a paste loses nothing: the count turns into an error instead. */
+export function counter(value: string, max: number, error?: string) {
+  const count = `${[...value].length} of ${max}`;
+  return { error: [...value].length > max ? `${count}. Remove ${[...value].length - max}.` : error, hint: count };
+}
+
+export function AreaField({ label, error, optional, value, onValue, max, ...input }: FieldProps
+  & { value: string; onValue: (value: string) => void; max: number } & Omit<ComponentProps<"textarea">, "value">) {
+  return (
+    <Field {...{ label, optional }} {...counter(value, max, error)}>
+      {(props) => <textarea rows={4} {...input} {...props} value={value} onChange={(event) => onValue(event.target.value)} />}
+    </Field>
+  );
+}

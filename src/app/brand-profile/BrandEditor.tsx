@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { SelectField, TextField } from "@/components/Fields";
+import { AreaField, SelectField, TextField } from "@/components/Fields";
 import { callApi } from "@/lib/api-client";
 import {
   bodyOf,
@@ -97,6 +97,13 @@ export function BrandEditor({ brand, referral, onEdit, onSaved }: Props) {
               optional
               placeholder="Food and drinks"
               {...field("category")}
+            />
+            <AreaField
+              label="Description"
+              optional
+              max={500}
+              placeholder="What you sell and what makes it different."
+              {...field("description")}
             />
           </>
         )}

@@ -18,7 +18,15 @@ export const countries = `
 `
   .trim()
   .split(/\s+/);
-const steps = ["goal", "experience", "target", "website", "research", "plan", "build"];
+export const onboardingSteps = [
+  "goal",
+  "experience",
+  "target",
+  "website",
+  "research",
+  "plan",
+  "build",
+] as const;
 
 const string = z.string().nullish();
 /** Accepts what the rule accepts, or an empty text, which erases the field. */
@@ -34,7 +42,7 @@ const country = z
   .string()
   .refine((value) => countries.includes(value), "Elige un país de la lista.");
 const currency = z.enum(["MXN", "USD"], "Elige MXN o USD.");
-const step = z.string().refine((value) => steps.includes(value), "Ese paso no existe.");
+const step = z.enum(onboardingSteps, "Ese paso no existe.");
 
 const website = "Escribe una dirección web válida, con http:// o https://.";
 const websiteAddress = textField(2048, website).pipe(z.url({ protocol: /^https?$/ }));

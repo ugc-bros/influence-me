@@ -80,10 +80,10 @@ The use of each Admin session, to apply its limits. It does not store tokens, an
 | `website_url` | `text?` | |
 | `category` | `text?` | Filled in from its link during onboarding. |
 | `logo_file_key` | `text?` | Key of the logo in file storage, for example `brands/<id>/logo.png`. |
-| `country` | `text` | `MX` or a country code. |
-| `charge_currency` | `text` | `MXN` or `USD`. Copied to each Contract when signing. |
+| `country` | `text` | ISO 3166-1 alpha-2 code, such as `MX`. |
+| `charge_currency` | `text` | `MXN` if the country is `MX`, `USD` otherwise (`CHECK`). Copied to each Contract when signing. |
 | `stripe_customer_id` | `text?` | Unique. The saved card lives in Stripe. |
-| `referred_by_creator_id` | `uuid?` | → `creators`. The Creator whose referral link the Brand signed up with. Filled in when the Brand is created and never changed. The Referral bonus comes from here ([money.md](money.md#referral_bonuses)). |
+| `referred_by_creator_id` | `uuid?` | → `creators`. The Creator whose referral link the Brand signed up with. Filled in when the Brand is created and never changed; the Creator cannot be suspended or banned at that moment. The Referral bonus comes from here ([money.md](money.md#referral_bonuses)). |
 | `onboarding_step` | `text?` | The current one of the 7 steps: `goal`, `experience`, `target`, `website`, `research`, `plan` or `build`. Null once finished. |
 | `status` | `text` | `onboarding`, `active`, `suspended`, `closed`. |
 
@@ -102,7 +102,7 @@ Roles and permissions of the Members inside a Brand. They start with two system 
 | Table | Columns | Note |
 | --- | --- | --- |
 | `brand_roles` | `brand_id?`, `key`, `name` | A null `brand_id` means a system role. |
-| `brand_permissions` | `key` (primary key), `description` | `subscription.manage`, `members.manage`, `campaigns.manage` and `contracts.sign`. |
+| `brand_permissions` | `key` (primary key), `description` | `brand.manage`, `tax_profile.manage`, `subscription.manage`, `members.manage`, `campaigns.manage` and `contracts.sign`. |
 | `brand_role_permissions` | `role_id`, `permission_key` | Composite primary key. |
 
 Starting roles:
@@ -110,9 +110,14 @@ Starting roles:
 | Role | `key` | Permissions |
 | --- | --- | --- |
 | Owner | `owner` | All. |
-| Member | `member` | `campaigns.manage` and `contracts.sign`: manages Campaigns and signs Contracts. Does not manage the Subscription or the other Members. |
+| Member | `member` | `campaigns.manage` and `contracts.sign`: manages Campaigns and signs Contracts. Does not edit the Brand, and does not manage its Tax data, the Subscription or the other Members. |
 
 Every Brand has at least one Member with the owner role. The database cannot guarantee it alone; the application checks it.
+
+The API also applies two rules about the accounts:
+
+- A User owns at most one Brand, whatever its `status`. They can be a Member of others.
+- A Creator does not create Brands, and a Member of a Brand does not create a Creator profile. Someone who does both uses two accounts.
 
 ### `brand_tax_profiles`
 

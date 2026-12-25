@@ -1,0 +1,68 @@
+import { ApiError, queryData, requireSession, serverData } from "@/lib/api";
+
+export const brandFields =
+  "id,name,website_url,category,logo_file_key,country,charge_currency,onboarding_step,status";
+
+export type BrandContext = { params: Promise<{ brandId: string }> };
+type Permission =
+  | "brand.manage"
+  | "tax_profile.manage"
+  | "members.manage"
+  | "subscription.manage"
+  | "campaigns.manage"
+  | "contracts.sign";
+
+type Database = Awaited<ReturnType<typeof requireSession>>["db"];
+type Member = { brand_roles: { brand_role_permissions: { permission_key: string }[] } };
+
+/**
+ * Like requireSession, for members of the brand in the path. With a permission, their role must
+ * grant it. Someone else's brand looks the same as a missing one.
+ */
+export async function requireBrandMember(
+  request: Request,
+  context: BrandContext,
+  permission?: Permission,
+) {
+  const session = await requireSession(request);
+  const { brandId } = await context.params;
+  // Read as the caller, so a session that has ended is refused before writing.
+  const member = isUuid(brandId) ? await findMember(session.db, brandId, session.userId) : null;
+  if (!member) {
+    throw new ApiError(404, "brand_not_found", "No encontramos esa Marca.");
+  }
+
+  const granted = member.brand_roles.brand_role_permissions.map((row) => row.permission_key);
+  if (permission && !granted.includes(permission)) {
+    throw new ApiError(403, "permission_required", "Tu Rol en la Marca no permite esta acción.");
+  }
+
+  return { ...session, brandId };
+}
+
+async function findMember(db: Database, brandId: string, userId: string) {
+  const member = await db
+    .from("brand_members")
+    .select("brand_roles(brand_role_permissions(permission_key))")
+    .eq("brand_id", brandId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return queryData(member) as unknown as Member | null;
+}
+
+const isUuid = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+
+type Result<T> = { data: T; error: { code?: string; message: string } | null };
+
+/** The data of a write to brands. The database checks that the currency is the country's. */
+export function savedBrand<T>(result: Result<T>) {
+  const { error } = result;
+  if (error?.code === "23514" && error.message.includes("brands_currency_matches_country")) {
+    throw new ApiError(
+      400,
+      "invalid_charge_currency",
+      "Una Marca de México cobra en MXN; una de otro país, en USD.",
+    );
+  }
+  return serverData(result);
+}

@@ -204,7 +204,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TermsPending" }
         "409":
-          description: "`already_creator`: the User already has a Creator profile. `username_taken`: the username is taken."
+          description: "`already_creator`: the User already has a Creator profile. `already_brand_member`: the User is a Member of a Brand. `username_taken`: the username is taken."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -402,6 +402,63 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/me/brands:
+    get:
+      tags: [Brand]
+      summary: List my Brands
+      operationId: listMyBrands
+      responses:
+        "200":
+          description: The Brands the User is a Member of, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [brands]
+                properties:
+                  brands:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Brand"
+                        - type: object
+                          required: [role]
+                          properties:
+                            role: { type: string, examples: [owner] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands:
+    post:
+      tags: [Brand]
+      summary: Create a Brand
+      description: The caller becomes its owner. A User owns at most one.
+      operationId: createBrand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewBrand" }
+            example: { name: Café Lupita, country: MX, charge_currency: MXN }
+      responses:
+        "201":
+          description: The Brand.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Brand" }
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules, or the referral code cannot be used. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "409":
+          description: "`already_brand_owner`: the User already owns a Brand. `already_creator`: the User is a Creator."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/brands/{brandId}:
     parameters:
       - name: brandId
@@ -418,11 +475,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Brand" }
-        "400":
-          description: "`invalid_brand_id`: the identifier is not a UUID."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TermsPending" }
         "404": { $ref: "#/components/responses/BrandNotFound" }
@@ -430,7 +482,7 @@ paths:
     patch:
       tags: [Brand]
       summary: Edit a Brand
-      description: Owner only. Changes the fields that arrive; a null one counts as missing.
+      description: Needs the `brand.manage` permission, which the owner has. Changes the fields that arrive; a null one counts as missing.
       operationId: updateBrand
       requestBody:
         required: true
@@ -447,7 +499,7 @@ paths:
         "400": { $ref: "#/components/responses/InvalidField" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`not_brand_owner`: the caller is a Member but not the owner. `terms_pending`: the terms are not accepted yet."
+          description: "`permission_required`: the caller's Role does not grant `brand.manage`. `terms_pending`: the terms are not accepted yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -489,7 +541,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     BrandNotFound:
-      description: "`brand_not_found`: it does not exist or the caller is not a Member."
+      description: "`brand_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member."
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -689,8 +741,27 @@ components:
           type: [string, "null"]
           format: uri
           maxLength: 2048
-          description: Starts with `http://` or `https://`.
-        category: { type: [string, "null"], minLength: 1, maxLength: 80 }
+          description: Starts with `http://` or `https://`. Empty erases it.
+        category: { type: [string, "null"], maxLength: 80, description: Empty erases it. }
+        country: { type: [string, "null"], description: ISO 3166-1 alpha-2 code., examples: [MX] }
+        charge_currency:
+          type: [string, "null"]
+          description: "`MXN` for Mexico and `USD` for any other country. To change between them, send `country` too."
+          enum: [MXN, USD, null]
+        onboarding_step:
+          type: [string, "null"]
+          enum: [goal, experience, target, website, research, plan, build, null]
+    NewBrand:
+      type: object
+      required: [name, country, charge_currency]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        country: { type: string, description: ISO 3166-1 alpha-2 code., examples: [MX] }
+        charge_currency:
+          type: string
+          description: "`MXN` for Mexico and `USD` for any other country."
+          enum: [MXN, USD]
+        referral_code: { type: [string, "null"], description: The code of a Creator who is not suspended or banned. Empty counts as none. }
     Brand:
       type: object
       required: [id, name, website_url, category, logo_file_key, country, charge_currency, onboarding_step, status]

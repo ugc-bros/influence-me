@@ -42,7 +42,7 @@ In the column tables, `→ table` means a foreign key and `?` means that the col
 
 The database applies row-level security (RLS) to every table:
 
-- **The browser only reads**, and each person reads their own: the Creator, what belongs to their profile and their Contracts; the Member, what belongs to their Brands. The exception is `brands`: its owner can change `name`, `website_url` and `category`.
+- **The browser only reads**, and each person reads their own: the Creator, what belongs to their profile and their Contracts; the Member, what belongs to their Brands.
 - **Writing belongs to the server**, which skips the policies. That is why each route checks who is calling and filters by that person.
 - **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations` and `stripe_webhook_events`.
 - **Some readable tables have internal columns**, such as `brands.stripe_customer_id` or `warnings.issued_by`. Grants are given column by column.

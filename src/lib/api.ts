@@ -81,8 +81,14 @@ export function wholeBody<T extends z.ZodType>(shape: T) {
 
 /** Trimmed text with composed accents. Postgres cannot store the null character. */
 export function textField(max: number, message: string) {
-  return z.string(message).transform((s) => s.trim().normalize("NFC"))
+  return z.string(message).transform((s) => s.trim().toWellFormed().normalize("NFC"))
     .refine((s) => s !== "" && [...s].length <= max && !s.includes("\0"), message);
+}
+
+/** The columns to write: only the fields that arrived. An empty text erases what was there. */
+export function changedColumns(input: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(input)
+    .filter(([, value]) => value != null).map(([name, value]) => [name, value === "" ? null : value]));
 }
 
 function backend() {

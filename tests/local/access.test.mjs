@@ -8,8 +8,8 @@ import { anon, authAdmin, local, makeClient, ok, register, sql } from "./helpers
 const both = [1, 1, 1], brand = [1, 1, 0], creator = [0, 0, 1];
 const visible = {
   users: both, brands: brand, brand_members: [2, 2, 0], brand_tax_profiles: [1, 0, 0],
-  // Two system roles and their six permissions, plus the brand's own role.
-  brand_roles: [3, 3, 2], brand_role_permissions: [7, 7, 6],
+  // Two system roles and their eight permissions, plus the brand's own role.
+  brand_roles: [3, 3, 2], brand_role_permissions: [9, 9, 8],
   creators: creator, creator_private_details: creator, creator_tax_profiles: creator, creator_payout_accounts: creator,
   creator_test_videos: creator, creator_niches: creator, social_accounts: creator, portfolio_videos: creator,
   subscriptions: brand, subscription_charges: brand, referral_bonuses: creator,
@@ -86,12 +86,11 @@ test("each table shows a person only the rows of their own brand or creator prof
     ]) await denied(who.from(table).select(column));
   });
 
-  await t.test("the browser writes nothing except the public profile of an owned brand", async () => {
+  await t.test("the browser writes nothing", async () => {
     const grants = await sql(`select distinct table_name, privilege_type, column_name from information_schema.column_privileges
       where table_schema = 'public' and grantee in ('anon', 'authenticated', 'PUBLIC') and privilege_type <> 'SELECT'
         and table_name not in (${workspace.map((name) => `'${name}'`)}) order by column_name`);
-    assert.deepEqual(grants.map((g) => [g.table_name, g.privilege_type, g.column_name]),
-      ["category", "name", "updated_at", "website_url"].map((column) => ["brands", "UPDATE", column]));
+    assert.deepEqual(grants, []);
     const deletes = await sql(`select table_name from information_schema.table_privileges
       where table_schema = 'public' and grantee in ('anon', 'authenticated', 'PUBLIC') and privilege_type in ('DELETE', 'TRUNCATE')
         and table_name not in (${workspace.map((name) => `'${name}'`)})`);
@@ -99,9 +98,7 @@ test("each table shows a person only the rows of their own brand or creator prof
 
     const [{ id }] = await ok(owner.from("brands").select("id"));
     const rename = (who, name) => who.from("brands").update({ name }).eq("id", id).select("name");
-    assert.deepEqual(await ok(rename(owner, "Órbita")), [{ name: "Órbita" }]);
-    for (const who of [member, creator, second[0].client]) assert.deepEqual(await ok(rename(who, "Taken")), []);
-    await denied(rename(anon, "Taken"));
+    for (const who of [owner, member, creator, second[0].client, anon]) await denied(rename(who, "Taken"));
     await denied(owner.from("brands").update({ status: "active" }).eq("id", id));
     await denied(owner.from("brands").insert({ name: "New", country: "MX", charge_currency: "MXN" }));
     await denied(member.from("brand_members").update({ user_id: first[1].id }).eq("brand_id", id));
@@ -153,6 +150,7 @@ test("only the server runs its functions", async () => {
   for (const [name, args] of [
     ["open_session", { account_id: id }], ["use_admin_session", { account_id: id, auth_session_id: "x" }],
     ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}],
+    ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_creator_niches", { profile_id: randomUUID(), chosen: [] }],
     ["set_creator_social_accounts", { profile_id: randomUUID(), accounts: [] }],
     ["set_creator_private_details", { profile_id: randomUUID(), first_name: "", last_name: "", born_on: "2000-01-01", new_phone: null, new_city: null }],

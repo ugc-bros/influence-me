@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { parseInput, queryData, readBody, requireSession, route, serverDatabase, wholeBody } from "@/lib/api";
+import { ApiError, changedColumns, parseInput, queryData, readBody, requireSession, route, serverDatabase, wholeBody } from "@/lib/api";
 import { profile, profileFields, requireCreator, savedProfile } from "@/lib/creator";
-import { profileColumns, profileRules, profileShape } from "@/lib/creator-input";
+import { profileRules, profileShape } from "@/lib/creator-input";
 
 const body = wholeBody(profileShape);
 
@@ -13,9 +13,21 @@ function newReferralCode() {
 export const POST = route(async (request) => {
   const { userId, db } = await requireSession(request);
   // Read as the caller, so a session that has ended is refused before writing.
-  queryData(await db.from("users").select("id").eq("id", userId).single());
+  const memberships = queryData(
+    await db.from("brand_members").select("id").eq("user_id", userId).limit(1),
+  );
+  // shortcut: a brand created at this same instant is missed; if it matters, create the
+  // profile in a function that locks the user.
+  if (memberships!.length) {
+    throw new ApiError(
+      409,
+      "already_brand_member",
+      "Tu cuenta es de una Marca. Entra con otra para crear tu perfil de Creadora.",
+    );
+  }
+
   const input = await readBody(request, body);
-  const columns = profileColumns(parseInput(profileRules, {
+  const columns = changedColumns(parseInput(profileRules, {
     ...input, username: input.username ?? "", display_name: input.display_name ?? "",
   }));
   const created = await serverDatabase().from("creators")
@@ -30,7 +42,7 @@ export const GET = route(async (request) => {
 
 export const PATCH = route(async (request) => {
   const { creatorId } = await requireCreator(request);
-  const columns = profileColumns(parseInput(profileRules, await readBody(request, body)));
+  const columns = changedColumns(parseInput(profileRules, await readBody(request, body)));
   return Response.json(savedProfile(await serverDatabase().from("creators")
     .update({ ...columns, updated_at: new Date().toISOString() }).eq("id", creatorId).select(profileFields).single()));
 });

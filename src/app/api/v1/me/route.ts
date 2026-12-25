@@ -1,4 +1,5 @@
 import { queryData, requireSession, route, serverData, serverDatabase } from "@/lib/api";
+import { byName } from "@/lib/catalog";
 
 type Membership = { id: string; name: string; brand_members: { brand_roles: { key: string } }[] };
 
@@ -11,13 +12,13 @@ export const GET = route(async (request) => {
   const [creators, brands] = await Promise.all([
     server.from("creators").select("id").eq("user_id", userId),
     server.from("brands").select("id,name,brand_members!inner(brand_roles!inner(key))")
-      .eq("brand_members.user_id", userId).order("name").order("id"),
+      .eq("brand_members.user_id", userId),
   ]);
   return Response.json({
     ...user,
     is_creator: serverData(creators)!.length > 0,
     is_admin: isAdmin,
     brands: (serverData(brands) as unknown as Membership[])
-      .map(({ id, name, brand_members: [member] }) => ({ id, name, role: member.brand_roles.key })),
+      .map(({ id, name, brand_members: [member] }) => ({ id, name, role: member.brand_roles.key })).sort(byName),
   });
 });

@@ -50,12 +50,6 @@ export const profileRules = z.object({
   bio: optional(300, "La bio lleva hasta 300 caracteres."),
 });
 
-/** The columns to write: only the fields that arrived. An empty text erases what was there. */
-export function profileColumns(input: z.output<typeof profileRules>) {
-  return Object.fromEntries(Object.entries(input)
-    .filter(([, value]) => value != null).map(([name, value]) => [name, value === "" ? null : value]));
-}
-
 // Niches
 
 export const chooseNiches = "Elige nichos de la lista.";

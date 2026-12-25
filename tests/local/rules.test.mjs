@@ -68,7 +68,7 @@ test("business_date uses the calendar of Mexico City", async () => {
 test("the starting catalogs are in place", async () => {
   const tables = {
     breakdown_line_types: 15, add_on_types: 6, plans: 3, staff_roles: 3, staff_permissions: 9,
-    brand_permissions: 4, niches: 16, sectors: 18, formats: 18,
+    brand_permissions: 6, niches: 16, sectors: 18, formats: 18,
   };
   const [row] = await sql(`select ${Object.keys(tables).map((name) => `(select count(*)::int from ${name}) as ${name}`)},
     (select count(*)::int from legal_templates where key = 'platform_terms') as terms,
@@ -77,8 +77,8 @@ test("the starting catalogs are in place", async () => {
   const { terms, roles, ...counts } = row;
   assert.deepEqual(Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number(v)])), tables);
   assert.equal(Number(terms), 1);
-  assert.equal(roles, "member:campaigns.manage member:contracts.sign owner:campaigns.manage owner:contracts.sign " +
-    "owner:members.manage owner:subscription.manage");
+  assert.equal(roles, "member:campaigns.manage member:contracts.sign owner:brand.manage owner:campaigns.manage " +
+    "owner:contracts.sign owner:members.manage owner:subscription.manage owner:tax_profile.manage");
 });
 
 test("the database refuses what would break money, contracts and records", async () => {
@@ -116,6 +116,9 @@ test("the database refuses what would break money, contracts and records", async
     edit_audit: ["update admin_audit_log set reason = 'edited';", audit],
     delete_audit: ["delete from admin_audit_log;", audit],
     truncate_audit: ["truncate admin_audit_log;", audit],
+    mexico_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'MX', 'USD');", "23514 brands_currency_matches_country"],
+    abroad_in_pesos: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'MXN');", "23514 brands_currency_matches_country"],
+    abroad_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'USD');", "ok"],
     second_system_owner: ["insert into brand_roles (key, name) values ('owner', 'Other');", "23505 brand_roles_brand_id_key_key"],
     accept_terms_twice: [`insert into terms_acceptances (user_id, template_version_id, ip, user_agent)
       select user_id, template_version_id, ip, user_agent from terms_acceptances;`, "23505 terms_acceptances_user_version_brand_key"],

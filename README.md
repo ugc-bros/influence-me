@@ -161,7 +161,7 @@ Two more files cover the marketplace tables. `access.test.mjs` builds two comple
 `migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one. [docs/db/](docs/db/README.md) explains each table and its rules, and [GLOSSARY.md](GLOSSARY.md) defines the terms.
 
 - `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. The server creates the row on the account's first `/api/v1` call. When an email signs up again after its account was deleted, the old row becomes `deleted`. A suspended row keeps its email.
-- People reach a brand through `brand_members`. Only a member with the `owner` role can change it.
+- People reach a brand through `brand_members`. Their role's permissions say what they can do; editing the brand takes `brand.manage`, which only the owner has.
 - The browser can only read the marketplace tables, limited to the caller's own rows. Writes belong to the server. Tables without a grant are internal.
 - Every table the browser reaches has a restrictive `can_use_app` policy. It hides everything from a suspended person and from anyone who has not accepted the current terms, except what they need to read and accept them.
 - `workspace_campaigns` and `workspace_deliverables` store the briefs and submissions of the current screens. `campaigns` and `deliverables` belong to contracts and have no screens yet.
@@ -176,6 +176,7 @@ The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays out
 - `serverDatabase` skips row policies. Filter its queries by the verified user and read its results with `serverData`.
 - `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`. Wrap a schema in `wholeBody` when a field of the wrong type should answer `invalid_body` too.
 - `requireCreator`, in `src/lib/creator.ts`, is for the creator's own routes. It answers 403 with `not_creator` to anyone without a creator profile.
+- `requireBrandMember`, in `src/lib/brand.ts`, is for the routes under `/api/v1/brands/{brandId}`. It answers 404 with `brand_not_found` to anyone who is not a member. Pass it a permission to also answer 403 with `permission_required` when the caller's role does not grant it. Ask for the permission, never for the role.
 - Never log private details or tax data. Save them with `savePrivate`, which keeps only the code of a database error.
 - Sort text for display on the server, not with `order`: the local database and a deployed one order it differently.
 

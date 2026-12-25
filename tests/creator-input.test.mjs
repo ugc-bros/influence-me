@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ApiError, parseInput, readBody, wholeBody } from "../src/lib/api.ts";
+import { ApiError, changedColumns, parseInput, readBody, wholeBody } from "../src/lib/api.ts";
 import {
-  nichesRules, nichesShape, privateDetailsRules, privateDetailsShape, profileColumns, profileRules, profileShape,
+  nichesRules, nichesShape, privateDetailsRules, privateDetailsShape, profileRules, profileShape,
   socialAccountRules, socialAccountsShape, taxProfileRules, taxProfileShape,
 } from "../src/lib/creator-input.ts";
 
@@ -30,7 +30,7 @@ test("a field of the wrong type makes the whole body invalid", async () => {
 });
 
 test("a profile keeps what did not arrive and erases what comes empty", () => {
-  const columns = (input) => profileColumns(parseInput(profileRules, input));
+  const columns = (input) => changedColumns(parseInput(profileRules, input));
   assert.deepEqual(columns({}), {});
   assert.deepEqual(columns({ username: null, display_name: null, state: null, languages: null, tagline: null, bio: null }), {});
   assert.deepEqual(columns({ state: "", languages: [], tagline: " ", bio: "" }), { state: null, languages: [], tagline: null, bio: null });

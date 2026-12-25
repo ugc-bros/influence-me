@@ -49,7 +49,7 @@ function sign({ key = privateKey, issuer = url, audience = url, expires = "5m", 
   return new SignJWT(claims).setProtectedHeader({ alg: "ES256", kid: "test" }).setSubject("user-1")
     .setIssuer(issuer).setAudience(audience).setExpirationTime(expires).sign(key);
 }
-const call = (token, init) => new Request("https://app.example/v1/test", {
+const call = (token, init) => new Request("https://app.example/api/v1/test", {
   ...init, headers: token ? { Authorization: "Bearer " + token } : {},
 });
 const post = (body) => call(null, { method: "POST", body });

@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Read at request time, so the build cannot find them by itself.
-  outputFileTracingIncludes: { "/v1/terms": ["./legal/*.md"] },
+  outputFileTracingIncludes: { "/api/v1/terms": ["./legal/*.md"] },
   turbopack: {
     root: __dirname,
     rules: {

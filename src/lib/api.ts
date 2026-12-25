@@ -74,6 +74,11 @@ export async function readBody<T extends z.ZodType>(request: Request, schema: T)
   return parseInput(schema, value);
 }
 
+/** For readBody: a field of the wrong type makes the whole body invalid, instead of naming the field. */
+export function wholeBody<T extends z.ZodType>(shape: T) {
+  return z.custom<z.output<T>>((value) => shape.safeParse(value).success);
+}
+
 /** Trimmed text with composed accents. Postgres cannot store the null character. */
 export function textField(max: number, message: string) {
   return z.string(message).transform((s) => s.trim().normalize("NFC"))

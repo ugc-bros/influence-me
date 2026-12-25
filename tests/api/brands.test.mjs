@@ -25,7 +25,7 @@ test("a brand is read and changed only by its owner", async (t) => {
     insert into brand_members (brand_id, user_id, role_id)
       select '${id}', case key when 'owner' then '${owner.id}' else '${member.id}' end, id
         from brand_roles where brand_id is null;`);
-  const path = "/v1/brands/" + id;
+  const path = "/api/v1/brands/" + id;
   const saved = {
     id, name: "Orbit Notes", website_url: "https://orbit-notes.example", category: null, logo_file_key: null,
     country: "MX", charge_currency: "MXN", onboarding_step: "goal", status: "onboarding",
@@ -54,7 +54,7 @@ test("a brand is read and changed only by its owner", async (t) => {
   });
 
   await t.test("with invalid input", async () => {
-    refused(await call(owner, "/v1/brands/not-an-id"), 400, "invalid_brand_id");
+    refused(await call(owner, "/api/v1/brands/not-an-id"), 400, "invalid_brand_id");
     refused(await call(owner, path, "{"), 400, "invalid_body");
     refused(await call(owner, path, { name: " " }), 400, "invalid_name");
     refused(await call(owner, path, { website_url: "javascript:alert(1)" }), 400, "invalid_website_url");
@@ -69,7 +69,7 @@ test("a brand is read and changed only by its owner", async (t) => {
   await t.test("with another account", async () => {
     refused(await call(other, path), 404, "brand_not_found");
     refused(await call(other, path, { name: "Taken" }), 404, "brand_not_found");
-    refused(await call(owner, "/v1/brands/" + randomUUID()), 404, "brand_not_found");
+    refused(await call(owner, "/api/v1/brands/" + randomUUID()), 404, "brand_not_found");
   });
   assert.deepEqual((await call(owner, path)).body, saved, "refused calls change nothing");
 });

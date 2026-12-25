@@ -196,6 +196,8 @@ The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays out
 
 `pnpm test:terms` checks the terms. It publishes a version for a few seconds, which blocks every account of the stack, so do not run it at the same time as the other suites. [legal/README.md](legal/README.md) explains how to publish the real ones.
 
+Every pull request runs `test:local`, `test:api`, `test:video` and `test:terms`, one after another, against a new local stack started with `pnpm dev:video`. It needs no AWS credentials or repository secrets.
+
 ### Sign-in
 
 People enter with Google, Apple or a 6-digit code sent by email that lasts 10 minutes. There are no passwords. Each method opens the same account when the verified email is the same. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.

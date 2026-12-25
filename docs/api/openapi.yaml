@@ -577,6 +577,96 @@ paths:
         "404": { $ref: "#/components/responses/BrandNotFound" }
         "409": { $ref: "#/components/responses/OnboardingFinished" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/creators:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Find Creators to choose from
+      description: Needs the `campaigns.manage` permission. Creators with a complete profile who are not suspended or banned, by username and 50 at most. Until Verification exists, they may be unverified.
+      operationId: listBrandCreators
+      parameters:
+        - name: search
+          in: query
+          description: Part of the name or the username. Accents and capitals do not count.
+          schema: { type: string, maxLength: 80 }
+        - name: campaign_id
+          in: query
+          description: A saved brief of the caller, to know who already has it.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The Creators.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [creators]
+                properties:
+                  creators:
+                    type: array
+                    items: { $ref: "#/components/schemas/ListedCreator" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/assignments:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Share a saved brief with a Creator
+      description: Needs the `campaigns.manage` permission. The Creator receives a copy of the brief, without the budget. It is not an Invitation, which will replace it.
+      operationId: createAssignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [campaign_id, creator_id]
+              properties:
+                campaign_id: { type: string, format: uuid }
+                creator_id: { type: string, format: uuid }
+      responses:
+        "201":
+          description: The assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`, as in the other routes of a Brand. `campaign_not_found`: the caller has no such brief. `creator_not_found`: they do not exist or cannot be chosen."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`already_assigned`: the Creator already has this brief."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
 
 components:
   securitySchemes:
@@ -907,6 +997,24 @@ components:
           minItems: 1
           items: { $ref: "#/components/schemas/AgeRange" }
         target_description: { type: [string, "null"], minLength: 1, maxLength: 300, description: Who the Brand wants to sell to. }
+    ListedCreator:
+      type: object
+      required: [id, username, display_name, level, niches, assigned]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        level: { type: string, enum: [bronze, silver, gold] }
+        niches:
+          type: array
+          items:
+            type: object
+            required: [id, key, name]
+            properties:
+              id: { type: string, format: uuid }
+              key: { type: string }
+              name: { type: string }
+        assigned: { type: boolean, description: Whether they already have the brief of the request. }
     BrandOnboarding:
       type: object
       required: [goal, experience, target_age_ranges, target_description, campaign_id]

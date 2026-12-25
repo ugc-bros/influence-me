@@ -157,6 +157,7 @@ test("only the server runs its functions", async () => {
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,
     }],
+    ["listed_creators", { searched: "" }],
     ["set_creator_niches", { profile_id: randomUUID(), chosen: [] }],
     ["set_creator_social_accounts", { profile_id: randomUUID(), accounts: [] }],
     ["set_creator_private_details", { profile_id: randomUUID(), first_name: "", last_name: "", born_on: "2000-01-01", new_phone: null, new_city: null }],

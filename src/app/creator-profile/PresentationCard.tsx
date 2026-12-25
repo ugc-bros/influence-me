@@ -7,7 +7,7 @@ import styles from "./creator-profile.module.css";
 /** Without onPick the card only shows. */
 type PartProps = { active?: Key; onPick?: (index: number) => void };
 
-export const initialsOf = (draft: Draft) =>
+export const initialsOf = (draft: Pick<Draft, "display_name">) =>
   draft.display_name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
 
 /** Stands where a value will go. */

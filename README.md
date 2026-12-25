@@ -87,8 +87,8 @@ Choose **Brand Studio** and try the fictional Orbit Notes preset. Set a goal and
 
 Use the local Amplify stack with two separate browser profiles. The standalone `/deliverables` sample stays separate from private work.
 
-1. Sign in with an email code, choose **UGC Creator** in your profile and open **My account → My assignments**. Copy the creator code. Share it only with brands that should be able to assign work. A code cannot open an assignment.
-2. In the other browser, sign in with another email, choose **Brand**, save a campaign and open its brief. Enter the creator label and code under **Assign a creator**. The creator receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
+1. Sign in with an email code, choose **UGC Creator** in your profile and complete the first steps of **Creator profile**, up to the niches. Brands can only choose creators with a complete profile.
+2. In the other browser, sign in with another email, choose **Brand**, save a campaign and open its brief. Choose one or more creators under **Send to creators**. Each one receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
 3. In **My assignments**, refresh and open the assignment as the creator. Submit the title, duration, transcript and declared clip details. The current workflow supports one assignment per campaign and creator, with successive revisions.
 4. As the brand, refresh the assignment, run the checks and choose **Request changes** with feedback or **Approve version**. The report is advisory. Only the owning brand can decide. A revision creates a new row and retains the previous decision and comments. Approval closes the assignment without initiating payment.
 
@@ -148,6 +148,8 @@ pnpm install --frozen-lockfile
 aws amplifygen3 local run
 # In a second terminal, load sample creators into local PostgreSQL:
 aws amplifygen3 local backend seed
+# Optional: 12 sample creators that a brand can send a brief to:
+pnpm seed:creators
 ```
 
 ### Verify local sessions and row access

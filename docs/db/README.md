@@ -71,6 +71,7 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `current_terms`, `accept_terms` | The current version of the terms and its acceptance. |
 | `current_plans` | The Plans with their [current version](catalog.md#plan_versions-) and its prices. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
+| `listed_creators` | The Creators that a Brand can choose from: complete profile, not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |
 | `set_creator_niches`, `set_creator_social_accounts` | Replace the whole list. |
 | `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age, and the Tax data. |
 

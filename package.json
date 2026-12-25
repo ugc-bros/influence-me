@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "seed:creators": "node scripts/seed-creators.mjs",
     "seed:generate": "node scripts/creator-seed.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:video": "node --experimental-strip-types --test tests/storage/*.test.mjs",

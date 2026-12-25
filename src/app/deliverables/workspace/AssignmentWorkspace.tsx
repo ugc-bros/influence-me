@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Copy, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import { campaignWorkspace, useAccount, type Account } from "@/lib/use-account";
 import {
   getProfile, listAssignments, getHistory, type Assignment, type Delivery, type Profile,
@@ -67,12 +67,10 @@ function WorkspaceData({ account, id }: { account: Account; id?: string }) {
   if (!id) return (
     <>
       <h1 className="font-display text-3xl font-extrabold">My assignments</h1>
-      {profile.creator_code ? <CreatorCode code={profile.creator_code} /> : (
-        <Link href="/brand/campaigns" className="btn btn-primary">Assign from My campaigns</Link>
-      )}
+      {isBrand && <Link href="/brand/campaigns" className="btn btn-primary">Assign from My campaigns</Link>}
       {jobs.length === 0 ? (
         <p className="card p-7 text-sm text-ink-muted">
-          {isBrand ? "Open a saved campaign to share a brief with a creator." : "No assignments yet. Share your code with the brand, then refresh."}
+          {isBrand ? "Open a saved campaign to share a brief with a creator." : <>No assignments yet. Brands can choose you once your <Link href="/creator-profile" className="font-semibold text-action">profile</Link> is complete.</>}
         </p>
       ) : (
         <ul className="grid sm:grid-cols-2 gap-4">
@@ -118,28 +116,5 @@ function WorkspaceData({ account, id }: { account: Account; id?: string }) {
         <SubmissionHistory account={account} job={job} isBrand={isBrand} initial={history} />
       </div>
     </>
-  );
-}
-
-function CreatorCode({ code }: { code: string }) {
-  const [message, setMessage] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-      setMessage("Copied");
-    } catch {
-      setMessage("Select the code to copy it manually.");
-    }
-  }
-  return (
-    <div className="card p-5 space-y-3">
-      <h2 className="font-bold text-lg">Your creator code</h2>
-      <p className="text-sm text-ink-muted">Share this code with a brand to receive a brief.</p>
-      <div className="flex flex-wrap gap-3 items-center">
-        <code className="text-sm bg-canvas px-3 py-2 select-all break-all">{code}</code>
-        <button className="btn btn-secondary" onClick={copy}><Copy size={15} />Copy code</button>
-        <span role="status" className="text-xs">{message}</span>
-      </div>
-    </div>
   );
 }

@@ -83,7 +83,7 @@ function SavedContent({ account, id, retry }: { account: Account; id?: string; r
     const c = result.campaign;
     if (!c) return <p role="status" className="card p-6">Campaign unavailable.</p>;
     return (
-      <div className="grid lg:grid-cols-[1fr_2fr] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-5 items-start">
         <aside className="card p-5 space-y-4 text-sm [overflow-wrap:anywhere]">
           <p className="font-semibold">{c.brief_json.brandName}</p>
           <p className="text-ink-muted">{c.product_url}</p>
@@ -93,7 +93,7 @@ function SavedContent({ account, id, retry }: { account: Account; id?: string; r
           </p>
           <p className="text-action font-semibold">{money.format(c.weekly_payout_cents / 100)} / week</p>
           <p className="text-ink-muted text-xs">Saved {date.format(new Date(c.created_at))} · {c.brief_json.category}</p>
-          {account.kind === "signed-in" && <AssignCreator account={account} campaign={c} />}
+          {account.kind === "signed-in" && <AssignCreator campaign={c} />}
         </aside>
         <CampaignBrief brief={c.brief_json} />
       </div>

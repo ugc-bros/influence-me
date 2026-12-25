@@ -21,7 +21,7 @@ This repository is **public**. Internal business decisions (real rates, legal or
 
 ## Conventions
 
-The API's paths and fields, and the marker lines in ticket bodies (`Parte de:`, `Bloqueado por:`, `Área:`), are in Spanish. Write them exactly as shown.
+The API's paths are in Spanish; write them exactly as shown. The marker lines in ticket bodies are in English. Older tickets use `Parte de:`, `Bloqueado por:`, `Área:` and `[mapa]`, which mean `Part of:`, `Blocked by:`, `Area:` and `[map]`: recognize both when reading, and write only the English ones.
 
 - **Create a ticket**: `POST $T` with `{"title","type","priority"}` and, optionally, `description`, `githubUrl`, `isMilestone`, `tagIds`, `assigneeId`, `dueAt`, `startAt`. Build the JSON with `jq -n --arg ...` for multi-line bodies.
   - `type`: `task` | `bug` | `feature` | `research` | `meeting`
@@ -33,8 +33,8 @@ The API's paths and fields, and the marker lines in ticket bodies (`Parte de:`, 
 - **Change state**: `POST $T/<taskId>/estado` with `{"status": "..."}`. States: `todo` → `in_progress` → `in_review` → `done`, plus `blocked` (with `reason`). A ticket has to go through `in_progress` before `in_review`.
 - **Link a PR, commit or doc**: `POST $T/<taskId>/enlaces` with `{"title","url"}`. The main PR also goes in the ticket's `githubUrl` field.
 - **Internal checklist**: `POST $T/<taskId>/subtareas` with `{"title"}`; check an item with `PATCH $T/subtareas/<subtaskId>` and `{"completed": true}`. Subtasks are checkboxes inside a ticket, **not** child tickets.
-- **Child of another ticket**: there is no native relation. Write `Parte de: <parent title> (<taskId>)` as the first line of the child's body.
-- **Blockers**: there are no native dependencies. Write `Bloqueado por: <title> (<taskId>), ...` at the start of the body. A ticket is unblocked when all its blockers are `done`. Keep the `blocked` state for external blockers (waiting for a person or a credential), with its `reason`.
+- **Child of another ticket**: there is no native relation. Write `Part of: <parent title> (<taskId>)` as the first line of the child's body.
+- **Blockers**: there are no native dependencies. Write `Blocked by: <title> (<taskId>), ...` at the start of the body. A ticket is unblocked when all its blockers are `done`. Keep the `blocked` state for external blockers (waiting for a person or a credential), with its `reason`.
 - **Tags**: `GET /api/proyectos/plataforma-ugc/etiquetas` lists the existing ones; the API cannot create them (that happens in Alliance Hub's interface). See **Area tags** below and `triage-labels.md`.
 
 ## Area tags (required)
@@ -42,8 +42,8 @@ The API's paths and fields, and the marker lines in ticket bodies (`Parte de:`, 
 **Every ticket must have tags for the kind of work it involves**: one or more areas such as `backend`, `infraestructura`, `base de datos`, `documentación`. This applies to any skill that publishes tickets (`/to-tickets`, `/to-spec`, `/triage`, `/wayfinder`) and to tickets created by hand.
 
 1. Before creating one, list the tags (`GET .../etiquetas`) and pass the matching ids in `tagIds`.
-2. If a tag that the ticket needs is missing, the API cannot create it: write `Área: <area>, <area>` as a line of its own at the start of the body, and tell the user which tags are missing so that they create them in the interface.
-3. Once the tag exists, apply it with `PATCH` (`tagIds`) and remove the `Área:` line.
+2. If a tag that the ticket needs is missing, the API cannot create it: write `Area: <area>, <area>` as a line of its own at the start of the body, and tell the user which tags are missing so that they create them in the interface.
+3. Once the tag exists, apply it with `PATCH` (`tagIds`) and remove the `Area:` line.
 
 Prefer the existing tags over proposing new ones; do not invent synonyms of one that is already there.
 
@@ -74,8 +74,8 @@ Follow the "When finishing" step of **Trail of progress**.
 
 Used by `/wayfinder`.
 
-- **Map**: a `type: research` ticket with `isMilestone: true`, whose title starts with `[mapa]`, with the body Notes / Decisions-so-far / Fog.
-- **Child ticket**: a ticket with `Parte de: <map title> (<taskId>)` on the first line and the wayfinder type on the second (`Wayfinder: research|prototype|grilling|task`). The map keeps the list of children in its body.
+- **Map**: a `type: research` ticket with `isMilestone: true`, whose title starts with `[map]`, with the body Notes / Decisions-so-far / Fog.
+- **Child ticket**: a ticket with `Part of: <map title> (<taskId>)` on the first line and the wayfinder type on the second (`Wayfinder: research|prototype|grilling|task`). The map keeps the list of children in its body.
 - **Blockers**: see **Blockers** above.
 - **Frontier query**: list the tickets, keep the map's children in `todo`, and discard the ones with a blocker that is not `done` or with an `assigneeId`; the first in the map's order wins.
 - **Claim**: state `in_progress` (and your own `assigneeId` if known), as the session's first write.

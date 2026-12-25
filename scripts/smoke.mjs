@@ -79,6 +79,7 @@ try {
   await check("/deliverables", 200, /Parlate/);
   await check("/login", 200, /Try as creator/);
   await check("/creator-profile", 200, /Creator accounts are not available in this demo/);
+  await check("/brand-profile", 200, /Brand accounts are not available in this demo/);
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);
   for (const v of [1, 2]) {

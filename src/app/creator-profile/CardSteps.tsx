@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, ChevronDown, LockKeyhole } from "lucide-react";
 import type { CatalogItem } from "@/lib/catalog";
-import { AccountLink } from "./AccountLink";
+import { AccountLink } from "@/components/AccountLink";
 import { initialsOf, PresentationCard } from "./PresentationCard";
 import { errorsOf, isChanged, progress, saveStep, type Draft, type Errors } from "./profile";
 import { StepFields } from "./StepFields";

@@ -1,21 +1,11 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Notice } from "@/components/Notice";
 import { useAccount } from "@/lib/use-account";
-import { AccountLink } from "./AccountLink";
 import { CardSteps } from "./CardSteps";
 import { loadProfile, type Loaded } from "./profile";
-
-function Notice({ title, back, children }: { title: string; back?: boolean; children: ReactNode }) {
-  return (
-    <div className="mx-auto max-w-xl space-y-4 px-4 py-14 sm:px-6">
-      {back && <AccountLink />}
-      <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
-      {children}
-    </div>
-  );
-}
 
 const Loading = () => <Notice title="Creator profile"><p role="status" className="text-ink-muted">Loading your profile...</p></Notice>;
 

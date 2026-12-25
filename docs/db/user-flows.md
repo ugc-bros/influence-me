@@ -1,0 +1,124 @@
+# User journeys
+
+Part of the [database design](README.md). This file follows each type of user through the platform, step by step, and says which tables change at each step.
+
+There are three journeys, one per type of user:
+
+- [Creator](#creator): from signing up to getting paid.
+- [Brand](#brand): from signing up to receiving videos.
+- [Admin](#admin): what the platform's team does.
+
+The three meet at the Contract: the Brand draws it up, the Creator fulfils it and the Admin steps in when something goes wrong.
+
+## What is implemented
+
+The tables of the three journeys exist. With the API you can already:
+
+- sign in and accept the terms (step 1 of all three);
+- create and edit the Creator's profile, with their niches, social accounts and private details (step 2, without portfolio or test videos);
+- save and read their Tax data (step 3, without the Payout account);
+- read a Brand and change its name, website and category (part of the Brand's step 2).
+
+The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
+
+## Creator
+
+```mermaid
+flowchart TD
+    A["1. Signs in"] --> B["2. Builds their profile"]
+    B --> C["3. Tax data and Payout account"]
+    C --> D["4. Submits for review"]
+    D --> E{"An Admin verifies"}
+    E -- "approved" --> F["5. Looks for Campaigns"]
+    E -- "rejected" --> B
+    F --> G["6. Applies or answers an Invitation"]
+    G --> H["7. Signs the Contract"]
+    H --> I["8. Delivers videos"]
+    I --> J["9. Gets paid"]
+    J --> F
+    I -.-> K["Reports a Justified day"]
+    I -.-> L["Receives a Warning and appeals"]
+    F -.-> M["Records Ambassador videos"]
+    F -.-> N["Refers a Brand"]
+```
+
+| Step | What they do | Tables that change |
+| --- | --- | --- |
+| 1. Signs in | Signs in with Google, Apple or an email code, and accepts the terms. | `users`, `terms_acceptances` |
+| 2. Builds their profile | Chooses their username and fills in tagline, bio, niches, social accounts and portfolio. Records their test video with a sample brief, or enters with the academy certificate. | `creators` (`status = onboarding`), `creator_private_details`, `creator_niches`, `social_accounts`, `portfolio_videos`, `creator_test_videos` |
+| 3. Tax data and Payout account | Gives their RFC (optional) and opens their Payout account in Stripe, where their bank account number (CLABE) lives. | `creator_tax_profiles`, `creators.has_rfc`, `creator_payout_accounts` |
+| 4. Submits for review | Submits once they have a complete profile, an identity validated by Stripe and a test video (or the academy certificate). An Admin reviews the profile and the video, and approves or rejects them. If rejected, they go back to building their profile. | `creators.status → in_review`. When approved: `→ active`, the first row of `creator_level_changes` (`reason = initial`, Bronze) and `creator_test_videos.reviewed_by`. When rejected: `→ onboarding`. |
+| 5. Looks for Campaigns | Sees the open Campaigns whose minimum Level they meet. | Only reads `campaigns` |
+| 6. Applies or answers | Applies, or answers an Invitation, with an amount they choose inside the band of their Level. That amount is what they get paid if the Brand accepts them; there is no counteroffer. | `candidacies` (`proposed_amount_cents`) |
+| 7. Signs the Contract | Signs the document that the Brand drew up. | `document_signers`, `signed_documents`, `contracts.status → active` |
+| 8. Delivers videos | Classic UGC: uploads each video and its rounds of changes. Canvas: records each publication and the system reads its views. | Classic: `deliverable_versions`, `deliverables`. Canvas: `publications`, `view_readings`, `deliverables` |
+| 9. Gets paid | Each Period is released 48 hours after it is validated and reaches their bank. They receive their Withholding certificate every month. | `periods`, `breakdowns`, `money_movements`, `movement_allocations`, `tax_documents`, `tax_document_lines` |
+| Justified day | Reports that they cannot deliver for health or another justified cause, with evidence if it is more than 2 days. | `justified_days`. If accepted: `periods` and `contracts.ends_on` move, and the Deliverable becomes `excused`. |
+| Warning and Appeal | Receives a Warning for a breach and has 5 days to appeal. | `warnings`, `appeals`, and `creator_level_changes` if the Warning lowers their Level |
+| Ambassador | Records 2 approved videos in the month promoting the platform and earns a discount on their fees. | `ambassador_videos`, `ambassador_months`; the discount is recorded in `ambassador_discount_uses` when they are paid |
+| Refers a Brand | Shares their referral link. If a Brand signs up with it and pays its first validated Period, the Creator earns a bonus, only once per Brand. | `brands.referred_by_creator_id`; later `referral_bonuses` with its row in `obligations`, `money_movements`, `movement_allocations` |
+| Monthly review | Their Level is reviewed every month without them doing anything. | `creator_level_changes` (`reason = monthly_review`), `creators.level` |
+
+## Brand
+
+```mermaid
+flowchart TD
+    A["1. Signs in"] --> B["2. Brand onboarding"]
+    B --> C["3. Chooses a Plan and pays the Subscription"]
+    C --> D["4. Invites its team"]
+    C --> E["5. Publishes a Campaign"]
+    E --> F["6. Receives Applications or invites Creators"]
+    F --> G["7. Signs the Contract and pays"]
+    G --> H["8. Reviews the Deliverables"]
+    H -- "approves" --> I["9. Rates the Creator"]
+    H -- "objects" --> J["Opens an Objection"]
+    J --> I
+    H -.-> K["The Creator does not deliver: Replacement"]
+```
+
+| Step | What it does | Tables that change |
+| --- | --- | --- |
+| 1. Signs in | Same as the Creator. If it came through a Creator's referral link, that is recorded when the Brand is created (`brands.referred_by_creator_id`). | `users`, `terms_acceptances` |
+| 2. Onboarding | Sets up the Brand in 7 steps: Goal, Experience, Target, Website, Research, Plan and Build. Separately it registers its card, needed to publish a Campaign and to hire, and its Tax data. Whoever creates it becomes the owner. | `brands` (`status = onboarding`, `onboarding_step`), `brand_members` with the owner role, `brand_tax_profiles`, `brands.stripe_customer_id` |
+| 3. Plan and Subscription | Chooses Basic, Growth or Scale for 1, 6 or 12 months. With a free trial, the Subscription starts in `trialing`. | `subscriptions`, `subscription_charges` with its row in `obligations`, `money_movements`, `movement_allocations`, `tax_documents` (`subscription_invoice`) |
+| 4. Invites its team | Adds Members with a Role, up to the Plan's limit. | `brand_members` |
+| 5. Publishes a Campaign | Writes the brief, the requirements, the minimum Level, the Add-ons and how many Creators it is looking for. The rate comes prefilled with the Level's standard price; the Brand cannot go below the floor and only goes up with the Brand bonus. | `campaigns`, `campaign_add_ons` |
+| 6. Chooses Creators | Accepts Applications or sends Invitations, up to the Plan's daily limit. It sees the amount that each Creator chose and accepts it or not, with no counteroffer. | `candidacies` |
+| 7. Signs and pays | The Contract is created with what was agreed, copied from the Candidacy (the amount the Creator chose), the Campaign and the Rate card. The Brand signs it and is charged. | `contracts` and its `*_terms`, `contract_add_ons`, `signed_documents`, `periods`, `deliverables`, `breakdowns`, `money_movements`, `tax_documents` (`brand_fee_invoice`). |
+| 8. Reviews the Deliverables | Approves each video or asks for changes. It has 48 hours to object to a validated Period, including the View bonus. | `deliverable_versions.decision`, `deliverables`, `periods`. Objection: `objections`, `objection_deliverables` |
+| 9. Rates | Rates the Creator at the end of the Contract. | `reviews` |
+| Replacement | If the Creator abandons, a new Contract is drawn up with another one, and the first one's Holdback is discounted to the Brand in the replacement's first week. | `contracts.replaces_contract_id`, `money_movements` (`transfer_reversal`), `breakdown_lines` (`holdback_discount`) |
+
+## Admin
+
+The Admin does not follow a straight path: they work through queues. Every action is recorded in `admin_audit_log`.
+
+```mermaid
+flowchart LR
+    A["Signs in with Google, Apple or an email code"] --> Q{"What needs attention?"}
+    Q --> O["Resolve Objections"]
+    Q --> W["Issue Warnings and resolve Appeals"]
+    Q --> T["Publish a Rate card and Plans"]
+    Q --> S["Give support with Impersonation"]
+    Q --> V["Verify Creators"]
+    Q --> E["Review Ambassador videos"]
+    Q --> R["Review Referral bonuses"]
+    Q --> M["Manage the staff"]
+    Q --> J["Review Justified days"]
+    O & W & T & S & V & E & R & M & J --> L["admin_audit_log"]
+```
+
+| Action | Permission | Tables that change |
+| --- | --- | --- |
+| Sign in | Being active staff | Reads `staff_members` and writes `admin_sessions` |
+| Verify Creators | `creator.verify` | `creators.status` (`active` or back to `onboarding`), `creator_level_changes` (`reason = initial`), `creator_test_videos.reviewed_by`, `reviewed_at` and `review_note` |
+| Resolve Objections | `objection.resolve` | `objections`, `objection_deliverables.upheld`, `deliverables.validation`, `breakdowns`, `money_movements` |
+| Issue Warnings | `warning.issue` | `warnings`, `creator_level_changes` |
+| Review Justified days | `justified_day.review` | `justified_days.status` and `reviewed_by`. If accepted: `periods` and `contracts.ends_on`. Only the ones with evidence; the others are accepted on their own. |
+| Resolve Appeals | `appeal.resolve` | `appeals`, `warnings.status → overturned`, `creator_level_changes` (`reason = appeal`) |
+| Publish a Rate card | `rate_card.publish` | `rate_cards`, `rate_card_level_rates`, `rate_card_add_ons`. Plans: `plan_versions`, `plan_prices` |
+| Read Tax data | `tax_data.read` | Only reads `creator_tax_profiles` or `brand_tax_profiles`; the read is recorded in the audit log |
+| Impersonate | `impersonate` | `impersonation_sessions` |
+| Review Ambassador videos | _(no permission defined)_ | `ambassador_videos.status`, `reviewed_by` |
+| Review Referral bonuses | _(no permission defined)_ | `referral_bonuses.status`, `reviewed_by`. It is paid when approved: `money_movements`, `movement_allocations`. |
+| Manage the staff | `staff.manage` | `staff_members`, `staff_member_roles` |

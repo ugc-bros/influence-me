@@ -1,0 +1,162 @@
+# Database design
+
+These documents explain the schema that the migrations in [`migrations/`](../../migrations) create: what each table stores and which rules it follows. If a document and a migration disagree, the migration wins. The terms are defined in [GLOSSARY.md](../../GLOSSARY.md).
+
+The tables exist, but most of them have no routes or screens yet. The rules that these documents assign to the application or the platform hold only where a route exists; for the rest, they are what has to be built. What is done: [journeys](user-flows.md#what-is-implemented) and [endpoints](../api/endpoints.md).
+
+## Files
+
+| File | Content |
+| --- | --- |
+| [identity.md](identity.md) | Users, access, Brands, Brand roles, Creators, Tax data, portfolio and the platform's team (staff, impersonation, audit log). |
+| [catalog.md](catalog.md) | Plans, Subscription, Subscription charges and Rate card. |
+| [contracts.md](contracts.md) | Campaigns, Candidacies, Contracts, Add-ons, Justified days, Deliverables and Objections. |
+| [money.md](money.md) | Obligations, Periods, Referral bonuses, Breakdown, Movements, Allocations, Tax documents and Ambassadors. |
+| [compliance.md](compliance.md) | Warnings, Appeals and legal documents. |
+| [user-flows.md](user-flows.md) | The journeys of the Creator, the Brand and the Admin, with the tables that each step changes. |
+
+The amounts in the examples are fictional.
+
+## Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Language | Tables, columns and documentation in English. Column comments (`COMMENT ON`) in Spanish. |
+| Text | UTF-8. Accents are stored and shown as they are; only `username` forbids them. |
+| Primary key | `id uuid` with `DEFAULT gen_random_uuid()`, unless stated otherwise. `users.id` is `text`: it is the account ID in Amplify Auth. |
+| Dates | `timestamptz` for instants; `date` for calendar days; never `timestamp` without a zone. The business time zone is `America/Mexico_City`: every `date` is a day in that zone, wherever the Creator lives. Only [`business_date()`](#business-time-zone) turns an instant into a day; "today" is `business_date(now())`, never `CURRENT_DATE`. Each User's zone (`users.time_zone`) is for display only. |
+| States | `text` with a `CHECK`, not `ENUM`. |
+| Files | Files (logos, PDFs, XMLs, evidence) live in S3-style object storage, not in the database. Only their key inside the bucket is stored, in `*_file_key` columns. The URL is generated when serving the file, signed if it is private. The exception is the [platform terms](compliance.md#platform-terms), which live in the repository. |
+| Money | `bigint` in cents (`*_cents`) plus `currency` (`MXN` or `USD`). Only the charge to the Brand can be in USD; everything on the Creator's side is in MXN. In a USD Contract, what is fixed is the Creator's pay in MXN: the charge to the Brand is converted at that day's exchange rate. |
+| Rates | `numeric(9,6)`: 7% is stored as `0.070000`. |
+| Exchange rate | `numeric(18,10)`, always next to its source (Stripe or the FIX rate published in Mexico's official gazette, the DOF). |
+| Audit | Every table has `created_at`; editable ones also have `updated_at`, which the application writes. They are not repeated in the tables below. |
+| Deletion | No soft delete by default. |
+| Immutable | Marked with 🔒: they only accept `INSERT`. A correction is a new row that points to the previous one. Only `admin_audit_log` guarantees it with a trigger; the others do it by convention. |
+| References | Always a real foreign key. Polymorphic references (`*_type` + `*_id`) are not used, except in the admin audit log. `users.id` has no foreign key to `auth."user"` either, so that the row survives when the account is deleted. |
+| Migrations | A single sequence. An applied migration is never edited: add another one. |
+
+In the column tables, `→ table` means a foreign key and `?` means that the column accepts null.
+
+## Who reads and writes
+
+The database applies row-level security (RLS) to every table:
+
+- **The browser only reads**, and each person reads their own: the Creator, what belongs to their profile and their Contracts; the Member, what belongs to their Brands. The exception is `brands`: its owner can change `name`, `website_url` and `category`.
+- **Writing belongs to the server**, which skips the policies. That is why each route checks who is calling and filters by that person.
+- **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations` and `stripe_webhook_events`.
+- **Some readable tables have internal columns**, such as `brands.stripe_customer_id` or `warnings.issued_by`. Grants are given column by column.
+- **`can_use_app`** is a restrictive policy added to the others. It hides everything from anyone who is suspended or has not accepted the current terms, except what they need to read and accept them, and the public profiles.
+
+The policies use functions in the `private` schema (`my_brand_ids()`, `my_owned_brand_ids()`, `my_creator_id()`, `my_candidacy_campaign_ids()` and `can_use_app()`), which the data API does not publish. A new table needs its policy, the `can_use_app` one and its row in `tests/local/access.test.mjs`, which fails until you say who reads it.
+
+## Logic that lives in the database
+
+Almost every business rule goes in the application's code. Postgres applies the ones in this table with a trigger, so you will not see them when reading the routes:
+
+| Rule | Table | Trigger | Documented in |
+| --- | --- | --- | --- |
+| The Allocations of a Movement never add up to more than the Movement. | `movement_allocations` | `movement_allocations_within_movement` | [money.md](money.md#trigger-allocations-never-exceed-the-movement) |
+| Every Obligation has its subtype row. Checked at `COMMIT`, not at `INSERT`. | `obligations`, `periods`, `subscription_charges`, `referral_bonuses` | `obligations_has_subtype`, `periods_keep_obligation_subtype`, `subscription_charges_keep_obligation_subtype`, `referral_bonuses_keep_obligation_subtype` | [money.md](money.md#trigger-every-obligation-has-its-subtype) |
+| The admin audit log is never edited or deleted. | `admin_audit_log` | `admin_audit_log_immutable`, `admin_audit_log_no_truncate` | [identity.md](identity.md#trigger-the-audit-log-is-never-edited-or-deleted) |
+
+Each trigger has a `COMMENT ON` in the database, fails with a constraint name of its own and has a test that tries to break its rule, in `tests/local/rules.test.mjs`. Add a new one to this table first.
+
+Only the server runs these functions. Each one saves everything or nothing and answers with an `outcome` that the route turns into an error code:
+
+| Function | What it does |
+| --- | --- |
+| `open_session` | Creates the `users` row on an account's first call and returns its status, whether it still has to accept the terms and whether it is an Admin. |
+| `use_admin_session` | Records the use of an Admin's session and says whether it has expired. |
+| `current_terms`, `accept_terms` | The current version of the terms and its acceptance. |
+| `set_creator_niches`, `set_creator_social_accounts` | Replace the whole list. |
+| `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age, and the Tax data. |
+
+There is one view, [`current_breakdowns`](money.md#the-current_breakdowns-view): the current Breakdowns, without the ones that a correction replaced. Reports read from it, never from `breakdowns`.
+
+### Business time zone
+
+`business_date(timestamptz)` returns the calendar day of an instant in `America/Mexico_City`. It is the only place in the database where the zone is written. The generated column `money_movements.occurred_on` uses it, and so does any query that turns an instant into a day.
+
+| Instant | `business_date()` | What it shows |
+| --- | --- | --- |
+| 30 Nov 2026, 21:00 in Mexico City (`2026-12-01 03:00+00`) | `2026-11-30` | With the session in UTC, `occurred_at::date` gives December. |
+| 30 Nov 2026, 22:30 in Tijuana | `2026-12-01` | The business zone counts, not the Creator's. |
+| 1 Dec 2026, 00:30 in Cancún | `2026-11-30` | The same, the other way round. |
+| One instant in July 2022 and one in July 2023 | With UTC−5 and with UTC−6 | Mexico dropped daylight saving time on 30 Oct 2022. A fixed number of hours fails for earlier dates. |
+
+When writing queries:
+
+- **Always use the zone's full name.** `AT TIME ZONE '-06'` moves the time the wrong way, and an invented abbreviation can be accepted without an error.
+- **To filter a `timestamptz` by month, convert the bound, not the column**: `column >= $1 AND column < $2`, with the bounds already calculated in the business zone. That way the index is used.
+- **Never use `BETWEEN` with instants.** It counts the one that falls exactly at midnight twice.
+- **`date_trunc('month', a_date)` returns `timestamptz`** and converts with the session's zone. To group days by month: `date_trunc('month', day::timestamp)::date`.
+- **Changing the body of `business_date()` does not recalculate what is stored** in `occurred_on`.
+
+## Overview
+
+```mermaid
+erDiagram
+    users ||--o| creators : is
+    users ||--o| staff_members : is
+    users ||--o{ brand_members : belongs
+    brands ||--o{ brand_members : has
+    brands ||--o{ subscriptions : pays
+    subscriptions ||--o{ subscription_charges : charges
+    brands ||--o{ campaigns : publishes
+    campaigns ||--o{ candidacies : receives
+    creators ||--o{ candidacies : joins
+    candidacies ||--o| contracts : originates
+    rate_cards ||--o{ contracts : sets
+    contracts ||--|{ periods : splits
+    contracts ||--o{ deliverables : requires
+    periods ||--o{ deliverables : validates
+    periods ||--|{ breakdowns : details
+    obligations ||--o| periods : is
+    obligations ||--o| subscription_charges : is
+    obligations ||--o| referral_bonuses : is
+    creators ||--o{ referral_bonuses : earns
+    money_movements ||--|{ movement_allocations : allocates
+    obligations ||--o{ movement_allocations : receives
+    obligations ||--o{ tax_documents : invoices
+    contracts ||--o{ signed_documents : signs
+    creators ||--o{ warnings : receives
+```
+
+## Tables behind the current screens
+
+The campaign, submission and catalog screens do not use the model above yet. They use tables of their own, created in the [first three migrations](../../migrations):
+
+| Table | What it stores |
+| --- | --- |
+| `profiles` | Whether the account uses the screens as a Brand or as a Creator, its name and its language. |
+| `creator_profiles` | The portfolios of the public catalog. |
+| `workspace_campaigns` | The saved briefs. They are not `campaigns`, which depend on a Rate card and lead to Contracts. |
+| `campaign_assignments` | Which Creator a brief was assigned to. |
+| `workspace_deliverables` | The versions submitted for an assignment and their review. They are not `deliverables`, which depend on a Contract. |
+
+The browser does write to these, under their own policies.
+
+## Starting data
+
+The migrations insert `breakdown_line_types`, `add_on_types`, `plans`, `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` template and its version 1, which is fictional.
+
+There are no rows in `rate_cards`, `plan_versions` or `plan_prices`: an Admin will publish them. There are none in `staff_role_permissions` either: which permissions each Staff role gets is still undefined.
+
+## Without a table yet
+
+| Entity | Belongs to | Note |
+| --- | --- | --- |
+| `conversations` and `messages` | Contract | One conversation per Contract, not per Campaign. |
+| `notifications` | User | |
+| `reviews` | Contract | One from the Brand to the Creator at the end; the rating comes from it. |
+| `ai_reviews` | Version or Publication | A suggestion from the AI; a person decides. |
+| `weekly_reports` | Contract | |
+
+## What the database does not check
+
+- That `contract_classic_terms` or `contract_canvas_terms` exists according to `contracts.kind`.
+- That the `total_cents` of a Breakdown is the sum of its lines.
+- That every Brand has an owner.
+- That an Allocation is positive. A negative one leaves room for the others to add up to more than the Movement without the trigger noticing.
+- That a paused Contract can be resumed when the Creator has already filled their cap with others. What to do in that case is still undefined.

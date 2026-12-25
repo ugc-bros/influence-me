@@ -1,0 +1,709 @@
+openapi: 3.1.0
+info:
+  title: Onset API
+  version: v1
+  description: |
+    Sign in with Amplify Auth: Google, Apple or an email code. The API has no routes to sign in or sign out.
+
+    To try the routes that need a session:
+
+    1. Sign in at `/login`. Locally the code goes to Mailpit; `aws amplifygen3 local status` prints its address.
+    2. In the browser's developer tools, open a request from the app to `/api/v1/me` and copy the token from its `Authorization` header, without `Bearer`. It lasts a few minutes.
+    3. Paste it in **Authentication**.
+
+    Errors carry a stable `code` to decide with and a `message` to display.
+tags:
+  - name: User
+    description: The caller.
+  - name: Terms
+    description: The platform terms and their acceptance.
+  - name: Catalogs
+    description: Active options for niches, sectors and formats.
+  - name: Creator
+    description: The calling Creator's profile and data.
+  - name: Brand
+    description: The data of a Brand that the caller is a Member of.
+  - name: System
+security:
+  - session: []
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Check the service
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: The API and the database respond.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ok, database: up }
+        "503":
+          description: The database does not respond.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: unavailable, database: down }
+
+  /api/v1/me:
+    get:
+      tags: [User]
+      summary: Read the calling User
+      operationId: getMe
+      responses:
+        "200":
+          description: The User.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/terms:
+    get:
+      tags: [Terms]
+      summary: Read the current terms
+      operationId: getTerms
+      security: []
+      responses:
+        "200":
+          description: The current version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Terms" }
+        "404": { $ref: "#/components/responses/TermsNotPublished" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/terms-acceptances:
+    post:
+      tags: [Terms]
+      summary: Accept the current terms
+      description: Accepting the same version twice keeps the date of the first time.
+      operationId: acceptTerms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template_version_id]
+              properties:
+                template_version_id:
+                  type: string
+                  format: uuid
+                  description: The one that `GET /api/v1/terms` returns.
+      responses:
+        "201":
+          description: The acceptance.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [template_version_id, accepted_at]
+                properties:
+                  template_version_id: { type: string, format: uuid }
+                  accepted_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/InvalidBody" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/TermsNotPublished" }
+        "409":
+          description: "`terms_outdated`: that version is no longer the current one."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/niches:
+    get:
+      tags: [Catalogs]
+      summary: List the niches
+      operationId: listNiches
+      security: []
+      responses:
+        "200":
+          description: The active niches, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [niches]
+                properties:
+                  niches:
+                    type: array
+                    items: { $ref: "#/components/schemas/CatalogItem" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/sectors:
+    get:
+      tags: [Catalogs]
+      summary: List the sectors
+      operationId: listSectors
+      security: []
+      responses:
+        "200":
+          description: The active sectors, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sectors]
+                properties:
+                  sectors:
+                    type: array
+                    items: { $ref: "#/components/schemas/CatalogItem" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/formats:
+    get:
+      tags: [Catalogs]
+      summary: List the formats
+      operationId: listFormats
+      security: []
+      responses:
+        "200":
+          description: The active formats, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [formats]
+                properties:
+                  formats:
+                    type: array
+                    items: { $ref: "#/components/schemas/CatalogItem" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/creator:
+    post:
+      tags: [Creator]
+      summary: Create the Creator profile
+      operationId: createCreator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CreatorInput"
+                - required: [username, display_name]
+            example:
+              username: ana_ugc
+              display_name: Ana
+              state: JAL
+              languages: [es]
+      responses:
+        "201":
+          description: The profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Creator" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "409":
+          description: "`already_creator`: the User already has a Creator profile. `username_taken`: the username is taken."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    get:
+      tags: [Creator]
+      summary: Read the Creator profile
+      operationId: getCreator
+      responses:
+        "200":
+          description: The profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Creator" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+    patch:
+      tags: [Creator]
+      summary: Edit the Creator profile
+      description: Changes only the fields that arrive; a null one counts as missing. An empty text erases `state`, `tagline` or `bio`.
+      operationId: updateCreator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatorInput" }
+            example: { bio: Fashion videos }
+      responses:
+        "200":
+          description: The profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Creator" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`username_taken`: the username is taken."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/creator/niches:
+    put:
+      tags: [Creator]
+      summary: Choose niches
+      description: The list replaces the previous one. `[]` removes them all.
+      operationId: setCreatorNiches
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [niche_ids]
+              properties:
+                niche_ids:
+                  type: array
+                  description: The `id` values from `GET /api/v1/niches`.
+                  items: { type: string, format: uuid }
+      responses:
+        "204": { description: The niches were saved. }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/creator/private-details:
+    get:
+      tags: [Creator]
+      summary: Read the private details
+      operationId: getPrivateDetails
+      responses:
+        "200":
+          description: The private details.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrivateDetails" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`private_details_not_found`: the Creator has not given them yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    put:
+      tags: [Creator]
+      summary: Save the private details
+      description: Replaces the previous ones.
+      operationId: setPrivateDetails
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PrivateDetailsInput" }
+      responses:
+        "200":
+          description: The private details.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrivateDetails" }
+        "400":
+          description: "`invalid_body` or `invalid_<field>`: a value breaks its rules. `underage`: not 18 yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/social-accounts:
+    put:
+      tags: [Creator]
+      summary: Declare the social accounts
+      description: The list replaces the previous one. `[]` removes them all. An account that was already there keeps its `id`.
+      operationId: setSocialAccounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [social_accounts]
+              properties:
+                social_accounts:
+                  type: array
+                  items: { $ref: "#/components/schemas/SocialAccountInput" }
+      responses:
+        "200":
+          description: The resulting accounts, by `platform` and then `handle`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [social_accounts]
+                properties:
+                  social_accounts:
+                    type: array
+                    items: { $ref: "#/components/schemas/SocialAccount" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`social_account_in_use`: it removes an account that already has Publications."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/tax-profile:
+    get:
+      tags: [Creator]
+      summary: Read the Tax data
+      operationId: getTaxProfile
+      responses:
+        "200":
+          description: The Tax data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxProfile" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`tax_profile_not_found`: the Creator has not given them yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    put:
+      tags: [Creator]
+      summary: Save the Tax data
+      description: Replaces the previous data and keeps the date of the first consent.
+      operationId: setTaxProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaxProfileInput" }
+      responses:
+        "200":
+          description: The Tax data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxProfile" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`rfc_taken`: another Creator already uses that RFC."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Read a Brand
+      operationId: getBrand
+      responses:
+        "200":
+          description: The Brand.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Brand" }
+        "400":
+          description: "`invalid_brand_id`: the identifier is not a UUID."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+    patch:
+      tags: [Brand]
+      summary: Edit a Brand
+      description: Owner only. Changes the fields that arrive; a null one counts as missing.
+      operationId: updateBrand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandInput" }
+            example: { name: Café Lupita }
+      responses:
+        "200":
+          description: The Brand.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Brand" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_brand_owner`: the caller is a Member but not the owner. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      description: The access token of the Amplify Auth session.
+
+  responses:
+    InvalidBody:
+      description: "`invalid_body`: the body is invalid or exceeds 64 KiB."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InvalidField:
+      description: "`invalid_<field>`: a field breaks its rules. `invalid_body`: the body is invalid."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthenticated:
+      description: "`unauthenticated`: there is no current Session."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { code: unauthenticated, message: Inicia sesión para continuar. } }
+    TermsPending:
+      description: "`terms_pending`: the terms are not accepted yet."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    CreatorForbidden:
+      description: "`not_creator`: the User has no Creator profile. `terms_pending`: the terms are not accepted yet."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BrandNotFound:
+      description: "`brand_not_found`: it does not exist or the caller is not a Member."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TermsNotPublished:
+      description: "`terms_not_published`: no terms are published yet."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Internal:
+      description: "`internal`: something failed in the API."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, description: Stable; the client decides with it. }
+            message: { type: string, description: For display. }
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+        database: { type: string, enum: [up, down] }
+    User:
+      type: object
+      required: [id, email, display_name, is_creator, is_admin, brands]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        is_creator: { type: boolean }
+        is_admin: { type: boolean }
+        brands:
+          type: array
+          description: The Brands the User is a Member of.
+          items:
+            type: object
+            required: [id, name, role]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              role: { type: string }
+    Terms:
+      type: object
+      required: [template_version_id, version, published_at, content]
+      properties:
+        template_version_id: { type: string, format: uuid }
+        version: { type: integer }
+        published_at: { type: string, format: date-time }
+        content: { type: string, description: The text in Markdown. }
+    CatalogItem:
+      type: object
+      required: [id, key, name]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, examples: [food] }
+        name: { type: string, examples: [Comida y recetas] }
+    State:
+      type: string
+      description: Mexican state, as its ISO 3166-2:MX code.
+      enum:
+        [AGU, BCN, BCS, CAM, CHH, CHP, CMX, COA, COL, DUR, GRO, GUA, HID, JAL, MEX, MIC,
+         MOR, NAY, NLE, OAX, PUE, QUE, ROO, SIN, SLP, SON, TAB, TAM, TLA, VER, YUC, ZAC]
+    Language:
+      type: string
+      enum: [es, en, fr, pt, de, it, ja, ko, zh]
+    CreatorInput:
+      type: object
+      properties:
+        username:
+          type: string
+          description: 3 to 30 unaccented letters, numbers or underscores. Saved in lowercase.
+          pattern: "^[A-Za-z0-9_]{3,30}$"
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        state:
+          description: An empty text erases it.
+          anyOf:
+            - $ref: "#/components/schemas/State"
+            - { type: string, const: "" }
+        languages:
+          type: array
+          items: { $ref: "#/components/schemas/Language" }
+        tagline: { type: string, maxLength: 90 }
+        bio: { type: string, maxLength: 300 }
+    Creator:
+      type: object
+      required: [id, username, display_name, state, languages, tagline, bio, niches, social_accounts, status, level, referral_code, has_rfc, academy_certified_at]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        state:
+          anyOf:
+            - $ref: "#/components/schemas/State"
+            - { type: "null" }
+        languages:
+          type: array
+          items: { $ref: "#/components/schemas/Language" }
+        tagline: { type: [string, "null"] }
+        bio: { type: [string, "null"] }
+        niches:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogItem" }
+        social_accounts:
+          type: array
+          items: { $ref: "#/components/schemas/SocialAccount" }
+        status: { type: string, enum: [onboarding, in_review, active, suspended, banned] }
+        level: { type: string, enum: [bronze, silver, gold] }
+        referral_code: { type: string }
+        has_rfc: { type: boolean }
+        academy_certified_at: { type: [string, "null"], format: date-time }
+    SocialPlatform:
+      type: string
+      enum: [tiktok, instagram, youtube]
+    SocialAccountInput:
+      type: object
+      required: [platform, handle, url]
+      properties:
+        platform: { $ref: "#/components/schemas/SocialPlatform" }
+        handle:
+          type: string
+          description: With or without `@`, up to 30 characters. Saved without `@` and in lowercase.
+          examples: ["@ana_ugc"]
+        url:
+          type: string
+          format: uri
+          maxLength: 300
+          description: Starts with `https://`.
+          examples: ["https://www.tiktok.com/@ana_ugc"]
+    SocialAccount:
+      type: object
+      required: [id, platform, handle, url, verification]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { $ref: "#/components/schemas/SocialPlatform" }
+        handle: { type: string }
+        url: { type: string, format: uri }
+        verification: { type: string, enum: [connected, declared] }
+    PrivateDetailsInput:
+      type: object
+      required: [legal_first_name, legal_last_name, birth_date]
+      properties:
+        legal_first_name: { type: string, minLength: 1, maxLength: 100, examples: [Ana] }
+        legal_last_name: { type: string, minLength: 1, maxLength: 100, examples: [Pérez] }
+        birth_date: { type: string, format: date, description: The Creator must be at least 18., examples: ["1998-05-20"] }
+        phone:
+          type: [string, "null"]
+          description: 10 digits, or `+` and the country code if it is not from Mexico.
+          examples: ["3312345678"]
+        city: { type: [string, "null"], maxLength: 100, examples: [Guadalajara] }
+    PrivateDetails:
+      type: object
+      required: [legal_first_name, legal_last_name, birth_date, phone, city]
+      properties:
+        legal_first_name: { type: string }
+        legal_last_name: { type: string }
+        birth_date: { type: string, format: date }
+        phone: { type: [string, "null"] }
+        city: { type: [string, "null"] }
+    TaxRegime:
+      type: string
+      description: Tax regime of an individual, as its SAT code.
+      enum: ["605", "606", "607", "608", "610", "611", "612", "614", "615", "616", "621", "625", "626"]
+    TaxProfileInput:
+      type: object
+      required: [rfc, legal_name, tax_regime, zip_code, consent]
+      properties:
+        rfc: { type: string, description: "An individual's, 13 characters without hyphens." }
+        curp: { type: [string, "null"], description: "18 characters." }
+        legal_name: { type: string, minLength: 1, maxLength: 300, description: As it appears on the tax certificate. }
+        tax_regime: { $ref: "#/components/schemas/TaxRegime" }
+        zip_code: { type: string, pattern: "^[0-9]{5}$" }
+        consent: { type: boolean, const: true, description: Consent to process the Tax data. }
+    TaxProfile:
+      type: object
+      required: [rfc, curp, legal_name, tax_regime, zip_code, consented_at]
+      properties:
+        rfc: { type: string }
+        curp: { type: [string, "null"] }
+        legal_name: { type: string }
+        tax_regime: { $ref: "#/components/schemas/TaxRegime" }
+        zip_code: { type: string }
+        consented_at: { type: string, format: date-time }
+    BrandInput:
+      type: object
+      properties:
+        name: { type: [string, "null"], minLength: 1, maxLength: 80 }
+        website_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 2048
+          description: Starts with `http://` or `https://`.
+        category: { type: [string, "null"], minLength: 1, maxLength: 80 }
+    Brand:
+      type: object
+      required: [id, name, website_url, category, logo_file_key, country, charge_currency, onboarding_step, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        website_url: { type: [string, "null"] }
+        category: { type: [string, "null"] }
+        logo_file_key: { type: [string, "null"] }
+        country: { type: string, examples: [MX] }
+        charge_currency: { type: string, enum: [MXN, USD] }
+        onboarding_step:
+          type: [string, "null"]
+          description: Null once finished.
+          enum: [goal, experience, target, website, research, plan, build, null]
+        status: { type: string, enum: [onboarding, active, suspended, closed] }

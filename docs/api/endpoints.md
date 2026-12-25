@@ -1,0 +1,252 @@
+# API endpoints
+
+A map of the API routes. Every business route hangs from `/api/v1`. The only endpoint outside is `GET /health`: it checks the machine, not the API.
+
+The routes marked with ✅ exist. The rest are **pending**, and their row is the contract they have to meet. When you implement one, mark it and add it to [openapi.yaml](openapi.yaml), which describes in detail the ones that exist. A test compares both files with the routes of the app.
+
+`/api/ai/...` and `/api/storage/...` are outside this map. They serve the current brief, submission and video screens.
+
+## Where it comes from
+
+The routes come from the journeys in [user-flows.md](../db/user-flows.md): each step that someone takes maps to one or more endpoints, and the last column of each table names the document that defines the data. The terms are the ones in [GLOSSARY.md](../../GLOSSARY.md).
+
+The endpoints marked with † do not appear in a step of a journey. A state in the schema or a rule in a document requires them. If one is not needed, remove it from here and do not implement it.
+
+## Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Version | All business routes hang from `/api/v1`. `GET /health` stays outside. |
+| Who calls | No route states the type of user: it comes from the session. `/api/v1/me/...` is what belongs to the calling User. `/api/v1/brands/{brandId}/...` requires being a Member of that Brand. `/api/v1/admin/...` requires the staff permission in the row. |
+| Names | Plural nouns with the glossary identifier: `creators`, `campaigns`, `candidacies`, `contracts`. Whatever changes a state is a sub-resource with `POST` (`/publish`, `/accept`, `/resolve`), so no client writes `status` by hand. |
+| Money | No endpoint writes Periods, Breakdowns, Movements or Allocations: the platform creates them when it charges, validates and releases. The API only reads them. |
+| Response | `201` when creating, `200` when reading or changing, `204` when there is no body to return. |
+| Errors | `{"error": {"code", "message"}}`. The client decides with `code`, which does not change; `message` is for display. Without a current Session, `401` with `unauthenticated`. If the current terms are not accepted, `403` with `terms_pending`, except in `GET /api/v1/me` and `POST /api/v1/me/terms-acceptances`. In `/api/v1/admin/...`, `403` with `not_admin` if the caller is not an Admin. In sensitive actions, `403` with `identification_required` if the caller did not identify in the last 10 minutes: the client asks them to sign in again and retries. Which ones they are: [identity.md](../db/identity.md#staff_members). |
+| Validation | A field that breaks its rules answers `400` with `invalid_` plus its name. A body that is not JSON, has a wrong type or exceeds 64 KiB answers `400` with `invalid_body`. |
+| Session | The Amplify Auth access token, in the `Authorization: Bearer <token>` header ([ADR 0001](../adr/0001-api-en-nextjs-y-acceso-con-amplify-auth.md)). |
+
+## System
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` ✅ | `/health` | Everyone | | `200` with `{"status": "ok", "database": "up"}`, or `503` with `unavailable` and `down` if the database does not respond | |
+
+## Access and terms
+
+Covers the "Signs in" step of the three journeys. Signing in, identifying again and signing out are not routes of this API: the client does them with Amplify Auth, with Google, Apple or an email code. The rules are in [identity.md](../db/identity.md#access-and-sessions).
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` ✅ | `/api/v1/me` | User | | `id`, `email`, `display_name`, `is_creator`, `is_admin` and `brands` (`id`, `name`, `role`) | [identity.md](../db/identity.md), `users` |
+| `GET` ✅ | `/api/v1/terms` | Everyone | | The current version of the terms: `template_version_id`, `version`, `published_at` and `content`, the text in Markdown. `404` `terms_not_published` if none is published | [compliance.md](../db/compliance.md), `legal_template_versions` |
+| `POST` ✅ | `/api/v1/me/terms-acceptances` | User | `template_version_id` | `201`. `template_version_id` and `accepted_at`. Stores the IP and the user agent of the request. `409` `terms_outdated` if it is not the current version; `404` `terms_not_published` if there is none | [compliance.md](../db/compliance.md), `terms_acceptances` |
+
+## Creator: profile
+
+Steps 2, 3 and 4 of their journey. The `/api/v1/me/...` routes that say "Creator" here require the User to have a Creator profile, in any state; otherwise, `403` with `not_creator`.
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `POST` ✅ | `/api/v1/me/creator` | User | `username` and `display_name`; optional, `state`, `languages`, `tagline` and `bio`. `accent_color` waits until the palette is defined | `201`. The Creator, with `status = onboarding`. `400` `invalid_` plus the field (`invalid_username`, `invalid_state`...) if one breaks its rules; `409` `username_taken` if another Creator has that username; `409` `already_creator` if the User is already a Creator | [identity.md](../db/identity.md), `creators` |
+| `GET` ✅ | `/api/v1/me/creator` | Creator | | Their profile: `id` and the fields of `POST`, plus `niches` (`id`, `key` and `name` of the ones still active), `social_accounts` (as in `PUT /api/v1/me/social-accounts`), `status`, `level`, `referral_code`, `has_rfc`, `academy_certified_at` | [identity.md](../db/identity.md), `creators` |
+| `PATCH` ✅ | `/api/v1/me/creator` | Creator | Any of the fields of `POST /api/v1/me/creator`. One that does not arrive, or arrives null, does not change; `state`, `tagline` and `bio` are erased with `""`, and `languages` with `[]` | The Creator. `400` `invalid_` plus the field and `409` `username_taken`, as when creating | [identity.md](../db/identity.md), `creators` |
+| `GET` ✅ | `/api/v1/me/creator/private-details` | Creator | | Their private details: the same fields that `PUT` saves. They never appear in the public profile. `404` `private_details_not_found` if they have not given them yet | [identity.md](../db/identity.md), `creator_private_details` |
+| `PUT` ✅ | `/api/v1/me/creator/private-details` | Creator | `legal_first_name`, `legal_last_name` and `birth_date` (`YYYY-MM-DD`); optional, `phone` and `city`. Replaces them all: an optional field that does not arrive is erased | `200`. The private details. On an error nothing changes: `400` `invalid_` plus the field if one breaks its rules; `400` `underage` if they are not 18 yet | [identity.md](../db/identity.md), `creator_private_details` |
+| `PUT` ✅ | `/api/v1/me/creator/niches` | Creator | `niche_ids` (the full list; `[]` removes them all) | `204`. `400` `invalid_niche_ids` if the list is missing or a niche does not exist or is inactive; nothing changes | [identity.md](../db/identity.md), `creator_niches` |
+| `PUT` ✅ | `/api/v1/me/social-accounts` | Creator | `social_accounts` (the full list; `[]` removes them all), each with `platform`, `handle` and `url` | `200`. `{"social_accounts": [{"id", "platform", "handle", "url", "verification"}]}`, by `platform` and then `handle`. On an error nothing changes: `400` `invalid_social_accounts` if the list is missing or repeats an account; `400` `invalid_platform`, `invalid_handle` or `invalid_url` if an account breaks its rules; `409` `social_account_in_use` if it removes an account with Publications | [identity.md](../db/identity.md), `social_accounts` |
+| `GET` | `/api/v1/me/portfolio-videos` | Creator | | Their portfolio videos, in order | [identity.md](../db/identity.md), `portfolio_videos` |
+| `POST` | `/api/v1/me/portfolio-videos` | Creator | `brand_name`, `product_name`, `format_id`, `sector_id`, `language`, `video_asset_id` or `source_url` | `201`. The video, up to 24 in total | [identity.md](../db/identity.md), `portfolio_videos` |
+| `PATCH` | `/api/v1/me/portfolio-videos/{id}` | Creator | The fields above, `is_featured`, `position` | The video | [identity.md](../db/identity.md), `portfolio_videos` |
+| `DELETE` | `/api/v1/me/portfolio-videos/{id}` | Creator | | `204` | [identity.md](../db/identity.md), `portfolio_videos` |
+| `PUT` | `/api/v1/me/test-videos/{position}` | Creator | `video_asset_id`. `position` is `1` or `2` | The test video | [identity.md](../db/identity.md), `creator_test_videos` |
+| `GET` ✅ | `/api/v1/niches`, `/api/v1/sectors`, `/api/v1/formats` | Everyone | | The active catalogs, to build a profile and a Campaign: `{"niches": [{"id", "key", "name"}]}`, or `sectors` or `formats`. They come complete, without pages | [identity.md](../db/identity.md), Portfolio |
+| `PUT` ✅ | `/api/v1/me/tax-profile` | Creator | `rfc`, `legal_name`, `tax_regime`, `zip_code` and `consent` set to `true`; optional, `curp`. All of them go every time: if `curp` does not arrive, it is erased | `200`. The Tax data, as in `GET`. Sets `creators.has_rfc`. `400` `invalid_` plus the field (`invalid_rfc`, `invalid_consent`...) if one breaks its rules; `409` `rfc_taken` if another Creator already uses that RFC | [identity.md](../db/identity.md), `creator_tax_profiles` |
+| `GET` ✅ | `/api/v1/me/tax-profile` | Creator | | Their Tax data: `rfc`, `curp`, `legal_name`, `tax_regime`, `zip_code` and `consented_at`. `404` `tax_profile_not_found` if they have not given it | [identity.md](../db/identity.md), `creator_tax_profiles` |
+| `POST` | `/api/v1/me/payout-account` | Creator | | `201`. Opens their connected Stripe account and returns the link to complete its setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `GET` | `/api/v1/me/payout-account` | Creator | | The state of the account: `details_submitted`, `transfers_status`, `payouts_enabled` and what Stripe asks for | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` | `/api/v1/me/payout-account/sync` | Creator | | The state of the account, after asking Stripe. Called on the way back from the setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` | `/api/v1/me/creator/submit-for-review` | Creator | | The Creator with `status = in_review`. Requires a complete profile, a validated identity and video `1` or the academy certificate | [user-flows.md](../db/user-flows.md#creator), step 4; [identity.md](../db/identity.md), `creators.status` |
+
+Verification, which belongs to the Admin, is under [Admin](#admin).
+
+## Campaigns and Candidacies
+
+Steps 5 and 6 of the Creator and 5 and 6 of the Brand. What gets charged is each Creator's Price, not the Campaign's Offered rate ([contracts.md](../db/contracts.md#candidacies)).
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/campaigns` | Creator | | The open Campaigns whose minimum Level they meet | [user-flows.md](../db/user-flows.md#creator), step 5; [contracts.md](../db/contracts.md), `campaigns` |
+| `GET` | `/api/v1/brands/{brandId}/campaigns` | Brand | | Its Campaigns, drafts included | [contracts.md](../db/contracts.md), `campaigns` |
+| `GET` | `/api/v1/campaigns/{campaignId}` | Creator, Brand | | The Campaign, with its Add-ons | [contracts.md](../db/contracts.md), `campaigns`, `campaign_add_ons` |
+| `GET` | `/api/v1/rate-cards/current` | Brand | | The current Rate card. Prefills the Offered rate and its limits in the Campaign form | [catalog.md](../db/catalog.md), `rate_cards` |
+| `POST` | `/api/v1/brands/{brandId}/campaigns` | Brand (`campaigns.manage`) | `kind`, `title`, `brief`, `requirements`, `min_level`, `visibility`, `slots`, `half_time`, `offered_amount_cents`, `brand_bonus_cents`, `add_on_keys` | `201`. The Campaign, with `status = draft` | [user-flows.md](../db/user-flows.md#brand), step 5; [contracts.md](../db/contracts.md), `campaigns` |
+| `PATCH` | `/api/v1/campaigns/{campaignId}` | Brand (`campaigns.manage`) | The fields of `POST` | The Campaign | [contracts.md](../db/contracts.md), `campaigns` |
+| `POST` | `/api/v1/campaigns/{campaignId}/publish` | Brand (`campaigns.manage`) | | The Campaign, with `status = published`. Checks the Plan's limit of open Campaigns, the floor of the Offered rate and the Canvas minimum | [contracts.md](../db/contracts.md), `campaigns`; [catalog.md](../db/catalog.md), `rate_cards` |
+| `POST` | `/api/v1/campaigns/{campaignId}/close` † | Brand (`campaigns.manage`) | | The Campaign, with `status = closed` | [contracts.md](../db/contracts.md), `campaigns.status` |
+| `POST` | `/api/v1/campaigns/{campaignId}/archive` † | Brand (`campaigns.manage`) | | The Campaign, with `status = archived` | [contracts.md](../db/contracts.md), `campaigns.status` |
+| `POST` | `/api/v1/campaigns/{campaignId}/candidacies` | Creator | `proposed_amount_cents`, inside the band of their Level | `201`. The Application, with `status = pending` | [user-flows.md](../db/user-flows.md#creator), step 6; [contracts.md](../db/contracts.md), `candidacies` |
+| `POST` | `/api/v1/campaigns/{campaignId}/invitations` | Brand (`campaigns.manage`) | `creator_id` | `201`. The Invitation, with `status = invited`. Counts towards the Plan's daily limit | [user-flows.md](../db/user-flows.md#brand), step 6; [contracts.md](../db/contracts.md), `candidacies` |
+| `GET` | `/api/v1/campaigns/{campaignId}/candidacies` | Brand | | The Candidacies of the Campaign with each Creator's Price | [contracts.md](../db/contracts.md), `candidacies` |
+| `GET` | `/api/v1/me/candidacies` | Creator | | Their Candidacies, including the Invitations waiting for them | [contracts.md](../db/contracts.md), `candidacies` |
+| `POST` | `/api/v1/candidacies/{candidacyId}/respond` | Creator | `proposed_amount_cents` | The Invitation, with `status = pending`. The Creator answers with their Price | [contracts.md](../db/contracts.md), `candidacies` |
+| `POST` | `/api/v1/candidacies/{candidacyId}/decline` | Creator, Brand | | `204`. Whoever has the turn declines: the Creator the Invitation, the Brand the Price | [contracts.md](../db/contracts.md), `candidacies` |
+| `POST` | `/api/v1/candidacies/{candidacyId}/withdraw` † | Creator, Brand | | `204`. Whoever started it withdraws it | [contracts.md](../db/contracts.md), `candidacies` |
+| `POST` | `/api/v1/candidacies/{candidacyId}/accept` | Brand (`contracts.sign`) | | `201`. The Contract drawn up with what was agreed, in `pending_signature` | [user-flows.md](../db/user-flows.md#brand), step 7; [contracts.md](../db/contracts.md), `contracts` |
+
+## Contracts
+
+Steps 7 and 8 of the Creator and 7 and 8 of the Brand. When the Brand accepts the Price, the Contract is created with its Periods and Deliverables. What follows is signing and fulfilling it.
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/me/contracts` | Creator | | Their Contracts | [contracts.md](../db/contracts.md), `contracts` |
+| `GET` | `/api/v1/brands/{brandId}/contracts` | Brand | | The Brand's Contracts | [contracts.md](../db/contracts.md), `contracts` |
+| `GET` | `/api/v1/contracts/{contractId}` | Creator, Brand | | The Contract with its terms by `kind`, its Add-ons and its `status` | [contracts.md](../db/contracts.md), `contracts` |
+| `GET` | `/api/v1/contracts/{contractId}/document` | Creator, Brand | | The document to sign, with its signed URL | [compliance.md](../db/compliance.md), `signed_documents` |
+| `POST` | `/api/v1/contracts/{contractId}/sign` | Creator, Brand (`contracts.sign`) | `method` | The Contract. When everyone has signed it becomes `active` and the Brand is charged | [user-flows.md](../db/user-flows.md#creator), step 7; [compliance.md](../db/compliance.md), `document_signers` |
+| `POST` | `/api/v1/contracts/{contractId}/terminate` † | Brand (`contracts.sign`) | | The Contract, with `status = terminated` and `termination_reason = brand_cancelled` | [contracts.md](../db/contracts.md), `contracts` |
+| `POST` | `/api/v1/contracts/{contractId}/replacement` | Brand (`campaigns.manage`) | `creator_id` | `201`. The Invitation to the replacement Creator. The Contract that comes from it has `replaces_contract_id` | [user-flows.md](../db/user-flows.md#brand), Replacement; [contracts.md](../db/contracts.md), `contracts.replaces_contract_id` |
+| `POST` | `/api/v1/contracts/{contractId}/justified-days` | Creator | `day`, `reason`, `evidence_file_key` | `201`. The Justified day. It is accepted on its own or waits for an Admin to review it | [contracts.md](../db/contracts.md), `justified_days` |
+| `POST` | `/api/v1/contracts/{contractId}/review` | Brand | The rating and its comment | `201`. The review at the end of the Contract | [user-flows.md](../db/user-flows.md#brand), step 9; [README](../db/README.md#without-a-table-yet), `reviews` |
+
+## Deliveries and validation
+
+Step 8 of the Creator and step 8 of the Brand. In Classic UGC the Brand approves each Version; in Canvas the Creator records the Publication and the platform validates the week.
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/contracts/{contractId}/deliverables` | Creator, Brand | | The Deliverables of the Contract, with their Versions or their Publication | [contracts.md](../db/contracts.md), `deliverables` |
+| `GET` | `/api/v1/deliverables/{deliverableId}` | Creator, Brand | | The Deliverable with its Versions, its Publication and its View readings | [contracts.md](../db/contracts.md), `deliverables` |
+| `POST` | `/api/v1/deliverables/{deliverableId}/versions` | Creator | `video_asset_id` | `201`. The Version, in the next round. Classic UGC only | [user-flows.md](../db/user-flows.md#creator), step 8; [contracts.md](../db/contracts.md), `deliverable_versions` |
+| `POST` | `/api/v1/deliverable-versions/{versionId}/decision` | Brand | `decision` (`approved` or `changes_requested`), `decision_comment` | The Version. The decision is written only once | [contracts.md](../db/contracts.md), `deliverable_versions` |
+| `POST` | `/api/v1/deliverables/{deliverableId}/publication` | Creator | `social_account_id`, `platform`, `url`, `external_post_id`, `published_at` | `201`. The Publication. Canvas only | [user-flows.md](../db/user-flows.md#creator), step 8; [contracts.md](../db/contracts.md), `publications` |
+| `GET` | `/api/v1/publications/{publicationId}/view-readings` | Creator, Brand | | The View readings of the Publication | [contracts.md](../db/contracts.md), `view_readings` |
+| `POST` | `/api/v1/periods/{periodId}/objections` | Brand | `reason_code`, `description`, `deliverable_ids` | `201`. The Objection, with the Deliverables it objects to. Only within the 48 hours | [user-flows.md](../db/user-flows.md#brand), step 8; [contracts.md](../db/contracts.md), `objections` |
+
+## Money: what each side can read
+
+Step 9 of the Creator and step 7 of the Brand. Everything is read-only: the platform's charges, validations and releases move the money ([money.md](../db/money.md)).
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/contracts/{contractId}/periods` | Creator, Brand | | The Periods of the Contract with their `status` and dates | [money.md](../db/money.md), `periods` |
+| `GET` | `/api/v1/periods/{periodId}/breakdown` | Creator, Brand | | The current Breakdown of the Period with its lines | [money.md](../db/money.md), `breakdowns`, `current_breakdowns` |
+| `GET` | `/api/v1/me/payouts` | Creator | | Their Payouts, each with the Periods it covers | [user-flows.md](../db/user-flows.md#creator), step 9; [money.md](../db/money.md), `money_movements` |
+| `GET` | `/api/v1/me/tax-documents` | Creator | | Their Withholding certificates | [money.md](../db/money.md), `tax_documents` |
+| `GET` | `/api/v1/tax-documents/{taxDocumentId}` | Creator, Brand | | The Tax document with the signed URLs of its XML and its PDF | [money.md](../db/money.md), `tax_documents` |
+| `GET` | `/api/v1/brands/{brandId}/tax-documents` | Brand | | Its invoices | [money.md](../db/money.md), `tax_documents` |
+| `GET` | `/api/v1/brands/{brandId}/subscription-charges` | Brand | | The Subscription charges with the invoiced amount and the VAT | [catalog.md](../db/catalog.md), `subscription_charges` |
+
+The reports by Brand, by Creator and by month are not defined yet.
+
+## Ambassador and referrals
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/me/ambassador-videos` | Creator | | Their Ambassador videos and their `status` | [money.md](../db/money.md), Ambassadors |
+| `POST` | `/api/v1/me/ambassador-videos` | Creator | `video_asset_id`, `published_url` | `201`. The video, with `status = submitted` | [user-flows.md](../db/user-flows.md#creator), Ambassador; [money.md](../db/money.md), `ambassador_videos` |
+| `GET` | `/api/v1/me/ambassador-months` | Creator | | The months in which they earned the discount | [money.md](../db/money.md), `ambassador_months` |
+| `GET` | `/api/v1/me/referrals` | Creator | | Their `referral_code` and the Brands they referred, each with the state of its Referral bonus | [user-flows.md](../db/user-flows.md#creator), Refers a Brand; [money.md](../db/money.md), `referral_bonuses` |
+
+## Brand: setup, team and Subscription
+
+Steps 2, 3 and 4 of its journey.
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/v1/brands` | User | `name`, `country`, `charge_currency`, `referral_code` | `201`. The Brand, with `status = onboarding`. Whoever creates it becomes its owner | [user-flows.md](../db/user-flows.md#brand), steps 1 and 2; [identity.md](../db/identity.md), `brands` |
+| `GET` | `/api/v1/me/brands` | User | | The Brands they are a Member of, with their Role | [identity.md](../db/identity.md), `brand_members` |
+| `GET` ✅ | `/api/v1/brands/{brandId}` | Brand | | The Brand: `id`, `name`, `website_url`, `category`, `logo_file_key`, `country`, `charge_currency`, `onboarding_step` and `status`. `400` `invalid_brand_id` if it is not a UUID; `404` `brand_not_found` if it does not exist or the caller is not a Member | [identity.md](../db/identity.md), `brands` |
+| `PATCH` ✅ | `/api/v1/brands/{brandId}` | Brand (owner) | `name`, `website_url` and `category`. One that does not arrive, or arrives null, does not change. Pending: `country`, `charge_currency` and `logo_file_key` | The Brand. `400` `invalid_` plus the field; `403` `not_brand_owner` if they are a Member but not the owner; `404` `brand_not_found`, as when reading | [identity.md](../db/identity.md), `brands` |
+| `PUT` | `/api/v1/brands/{brandId}/tax-profile` | Brand (owner) | `rfc`, `legal_name`, `tax_regime`, `zip_code`, `cfdi_use` | The Brand's Tax data | [identity.md](../db/identity.md), `brand_tax_profiles` |
+| `POST` | `/api/v1/brands/{brandId}/payment-method` | Brand (owner) | | What is needed to capture the card in Stripe. The card lives there, not in the database | [user-flows.md](../db/user-flows.md#brand), step 2; [identity.md](../db/identity.md), `brands.stripe_customer_id` |
+| `GET` | `/api/v1/plans` | Everyone | | The Plans with their current version and their prices by currency and term | [catalog.md](../db/catalog.md), `plans`, `plan_versions`, `plan_prices` |
+| `GET` | `/api/v1/brands/{brandId}/subscription` | Brand | | The Subscription, with its `status` and `paid_through` | [catalog.md](../db/catalog.md), `subscriptions` |
+| `POST` | `/api/v1/brands/{brandId}/subscription` | Brand (`subscription.manage`) | `plan_id`, `term_months`, `currency` | `201`. The Subscription and its first charge | [user-flows.md](../db/user-flows.md#brand), step 3; [catalog.md](../db/catalog.md), `subscriptions` |
+| `POST` | `/api/v1/brands/{brandId}/subscription/pause` † | Brand (`subscription.manage`) | | The Subscription, with `status = paused`. Monthly only and without active Contracts | [catalog.md](../db/catalog.md), `subscriptions` |
+| `POST` | `/api/v1/brands/{brandId}/subscription/resume` † | Brand (`subscription.manage`) | | The Subscription, with `status = active` | [catalog.md](../db/catalog.md), `subscriptions` |
+| `GET` | `/api/v1/brands/{brandId}/members` | Brand | | The Members of the Brand with their Role | [identity.md](../db/identity.md), `brand_members` |
+| `POST` | `/api/v1/brands/{brandId}/members` | Brand (`members.manage`) | `user_id`, `role_key` | `201`. The Member, up to the Plan's limit | [user-flows.md](../db/user-flows.md#brand), step 4; [identity.md](../db/identity.md), `brand_members` |
+| `PATCH` | `/api/v1/brands/{brandId}/members/{userId}` | Brand (`members.manage`) | `role_key` | The Member. The Brand always keeps an owner | [identity.md](../db/identity.md), `brand_members` |
+| `DELETE` | `/api/v1/brands/{brandId}/members/{userId}` | Brand (`members.manage`) | | `204` | [identity.md](../db/identity.md), `brand_members` |
+| `GET` | `/api/v1/brands/{brandId}/roles` | Brand | | The Brand's Roles: owner and member today | [identity.md](../db/identity.md), `brand_roles` |
+
+## Warnings and Appeals
+
+The Creator receives a Warning and has 5 days to appeal; an Admin issues Warnings and resolves Appeals ([compliance.md](../db/compliance.md)).
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/me/warnings` | Creator | | Their Warnings and the deadline to appeal each one | [compliance.md](../db/compliance.md), `warnings` |
+| `POST` | `/api/v1/warnings/{warningId}/appeal` | Creator | `statement` | `201`. The Appeal. One per Warning, within the 5 days | [user-flows.md](../db/user-flows.md#creator), Warning and Appeal; [compliance.md](../db/compliance.md), `appeals` |
+| `GET` | `/api/v1/admin/warnings` | Admin | | The Warnings, with their step and state | [compliance.md](../db/compliance.md), `warnings` |
+| `POST` | `/api/v1/admin/warnings` | Admin (`warning.issue`) | `creator_id`, `contract_id`, `reason` | `201`. The Warning, with the next step and its deadline to appeal | [user-flows.md](../db/user-flows.md#admin), Issue Warnings; [compliance.md](../db/compliance.md), `warnings` |
+| `GET` | `/api/v1/admin/appeals` | Admin | `status` | The Appeals; `open` is the queue | [compliance.md](../db/compliance.md), `appeals` |
+| `POST` | `/api/v1/admin/appeals/{appealId}/resolve` | Admin (`appeal.resolve`) | `accept` or `reject` | The Appeal. When accepted, the Warning becomes `overturned` and its consequence is reversed | [compliance.md](../db/compliance.md), `appeals` |
+
+## Admin
+
+The work queues of the platform's team. Every action is recorded in `admin_audit_log` ([user-flows.md](../db/user-flows.md#admin)).
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/admin/creators` | Admin | `status` | The Creators in that state; `in_review` is the Verification queue | [user-flows.md](../db/user-flows.md#admin), Verify Creators |
+| `POST` | `/api/v1/admin/creators/{creatorId}/approve` | Admin (`creator.verify`) | `review_note` | The Creator, with `status = active`, at Bronze | [identity.md](../db/identity.md), `creators.status` |
+| `POST` | `/api/v1/admin/creators/{creatorId}/reject` | Admin (`creator.verify`) | `review_note` | The Creator, back to `status = onboarding` | [identity.md](../db/identity.md), `creators.status` |
+| `GET` | `/api/v1/admin/objections` | Admin | `status` | The Objections; `open` is the queue | [contracts.md](../db/contracts.md), `objections` |
+| `POST` | `/api/v1/admin/objections/{objectionId}/resolve` | Admin (`objection.resolve`) | For each Deliverable objected to, whether the Brand is right (`upheld`); `resolution_note` | The Objection, with `status = upheld` or `rejected` | [user-flows.md](../db/user-flows.md#admin), Resolve Objections; [contracts.md](../db/contracts.md), `objection_deliverables` |
+| `GET` | `/api/v1/admin/justified-days` | Admin | `status` | The Justified days; `reported` is the queue of the ones with evidence | [user-flows.md](../db/user-flows.md#admin), Review Justified days |
+| `POST` | `/api/v1/admin/justified-days/{justifiedDayId}/review` | Admin (`justified_day.review`) | `accept` or `reject` | The Justified day. When accepted, the Periods and `ends_on` move | [contracts.md](../db/contracts.md), `justified_days` |
+| `GET` | `/api/v1/admin/rate-cards` | Admin | | The versions of the Rate card | [catalog.md](../db/catalog.md), `rate_cards` |
+| `POST` | `/api/v1/admin/rate-cards` | Admin (`rate_card.publish`) | `valid_from`, `ambassador_discount_cap_cents`, `referral_bonus_cents`, `canvas_campaign_min_cents`, `level_rates`, `add_ons`, `notes` | `201`. The new version. A published one is never edited | [user-flows.md](../db/user-flows.md#admin), Publish a Rate card; [catalog.md](../db/catalog.md), `rate_cards` |
+| `POST` | `/api/v1/admin/plans/{planId}/versions` | Admin | `valid_from`, the limits and tiers of the Plan, `prices` | `201`. The new version with its prices | [catalog.md](../db/catalog.md), `plan_versions`, `plan_prices` |
+| `GET` | `/api/v1/admin/creators/{creatorId}/tax-profile` | Admin (`tax_data.read`) | | The Creator's Tax data. The read is recorded in the audit log | [user-flows.md](../db/user-flows.md#admin), Read Tax data |
+| `GET` | `/api/v1/admin/brands/{brandId}/tax-profile` | Admin (`tax_data.read`) | | The Brand's Tax data. The read is recorded in the audit log | [user-flows.md](../db/user-flows.md#admin), Read Tax data |
+| `GET` | `/api/v1/admin/ambassador-videos` | Admin | `status` | The Ambassador videos; `submitted` is the queue | [user-flows.md](../db/user-flows.md#admin), Review Ambassador videos |
+| `POST` | `/api/v1/admin/ambassador-videos/{videoId}/review` | Admin | `approve` or `reject` | The video. The discount is created at 2 approved in the month | [money.md](../db/money.md), Ambassadors |
+| `GET` | `/api/v1/admin/referral-bonuses` | Admin | `status` | The Referral bonuses; `pending_review` is the queue | [user-flows.md](../db/user-flows.md#admin), Review Referral bonuses |
+| `POST` | `/api/v1/admin/referral-bonuses/{bonusId}/review` | Admin | `approve`, or `reject` with `rejection_reason` | The Referral bonus. Once approved, the Creator is paid | [money.md](../db/money.md), `referral_bonuses` |
+| `POST` | `/api/v1/admin/impersonation-sessions` | Admin (`impersonate`) | `target_user_id`, `reason`, `read_only` | `201`. The Impersonation and its session, which lasts at most 60 minutes | [user-flows.md](../db/user-flows.md#admin), Impersonate; [identity.md](../db/identity.md), `impersonation_sessions` |
+| `DELETE` | `/api/v1/admin/impersonation-sessions/{sessionId}` | Admin (`impersonate`) | | `204`. Closes the Impersonation | [identity.md](../db/identity.md), `impersonation_sessions` |
+| `GET` | `/api/v1/admin/staff` | Admin (`staff.manage`) | | The Admins with their Staff roles | [identity.md](../db/identity.md), `staff_members` |
+| `POST` | `/api/v1/admin/staff` | Admin (`staff.manage`) | `user_id` | `201`. The Admin | [user-flows.md](../db/user-flows.md#admin), Manage the staff |
+| `PATCH` | `/api/v1/admin/staff/{userId}` | Admin (`staff.manage`) | `disabled_reason` to disable them | The Admin | [identity.md](../db/identity.md), `staff_members` |
+| `PUT` | `/api/v1/admin/staff/{userId}/roles` | Admin (`staff.manage`) | `role_keys` | The Admin with their Staff roles | [identity.md](../db/identity.md), `staff_member_roles` |
+| `GET` | `/api/v1/admin/audit-log` | Admin | Filters by Admin, action and object | The audit log, in chronological order | [identity.md](../db/identity.md), `admin_audit_log` |
+
+## Stripe webhooks
+
+Stripe calls them, not a client. They store the event and update the state of what already exists; they never create Periods or Breakdowns.
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and updates the `status` of its Movement | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
+| `POST` | `/api/v1/webhooks/stripe/connect` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and refreshes the Creator's Payout account | [identity.md](../db/identity.md), `creator_payout_accounts` |
+
+## Files †
+
+Files live in object storage and the database only keeps their key ([README](../db/README.md), Conventions). An endpoint is needed to upload them.
+
+| Method | Route | Who | Request | Response | Comes from |
+| --- | --- | --- | --- | --- | --- |
+| `POST` | `/api/v1/uploads` | User | `purpose` (`logo`, `evidence`), `content_type` | `201`. `file_key` and a signed URL to upload the file to | [README](../db/README.md), Conventions |
+
+## What is not an endpoint
+
+The platform does it on its own, without anyone calling. None of these steps has a route:
+
+- The monthly review of each Creator's Level (`creator_level_changes`).
+- Reading the views of each Publication (`view_readings`).
+- The charge, transfer and release of each Period, and the Payout that follows.
+- Issuing Tax documents and the monthly Withholding certificate.
+- Automatic Warnings and the expiry of Applications and Invitations.
+
+## To be decided
+
+| Topic | What is missing |
+| --- | --- |
+| Lists | How they are paginated (`limit`, cursor). Settle it with the first list that is implemented and write it here. |
+| Brand onboarding data | The 7 steps capture data that the schema does not store: only `brands.onboarding_step` and `brands.category` exist. `PATCH /api/v1/brands/{brandId}` covers what there is. |
+| Inviting Members | `brand_members` needs a `user_id`: today only a User who has already signed in can be added. There is no table of invitations. |
+| File uploads | Which video service provides `video_asset_id` and how uploads are signed. Depends on `POST /api/v1/uploads`. |
+| Undefined permissions | Reviewing Ambassador videos and reviewing Referral bonuses have no staff permission. Publishing a Plan version is assumed to use `rate_card.publish`. |

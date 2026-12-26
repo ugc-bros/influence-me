@@ -2,14 +2,35 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, FolderOpen, Plus, LockKeyhole } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  FolderOpen,
+  LockKeyhole,
+  Plus,
+} from "lucide-react";
 import { CampaignBrief } from "@/components/CampaignBrief";
 import { TierBadge } from "@/components/UiBadges";
-import { listCampaigns, readCampaign, type Campaign, type CampaignSummary } from "@/lib/campaigns";
+import {
+  Alert,
+  ButtonAccentIcon,
+  OnsetButton,
+  OnsetButtonLink,
+} from "@/components/ui";
+import {
+  listCampaigns,
+  readCampaign,
+  type Campaign,
+  type CampaignSummary,
+} from "@/lib/campaigns";
 import { useAccount, campaignWorkspace, type Account } from "@/lib/use-account";
 import { AssignCreator } from "./AssignCreator";
+import styles from "./campaigns.module.css";
 
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const money = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
 const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
 export function CampaignLibrary({ id }: { id?: string }) {
@@ -18,42 +39,101 @@ export function CampaignLibrary({ id }: { id?: string }) {
   const identity = account.kind === "signed-in" ? account.id : account.kind;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10 space-y-7">
-      <Link href={id ? "/brand/campaigns" : "/brand"} className="inline-flex items-center gap-2 text-action text-sm font-semibold">
-        <ArrowLeft className="h-4 w-4" /> {id ? "My campaigns" : "Brand Studio"}
-      </Link>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold text-ink">{id ? "Campaign brief" : "My campaigns"}</h1>
-          {account.kind === "demo" && (
-            <p className="mt-2 text-sm text-ink-muted">Demo · Saved on this browser and visible to anyone who uses it.</p>
-          )}
-          {account.kind === "signed-in" && (
-            <p className="mt-2 text-sm text-ink-muted flex items-center gap-1.5">
-              <LockKeyhole className="h-4 w-4" /> Only assigned creators can see shared briefs
-            </p>
-          )}
-        </div>
-        <Link href="/brand" className="btn btn-primary"><Plus className="h-4 w-4" /> New campaign</Link>
-      </div>
-      {account.kind === "loading" ? <p role="status">Checking your session…</p>
-        : account.kind === "error" ? <p role="alert">Unable to verify your session. Reload to try again.</p>
-        : account.kind === "signed-out" ? (
-          <div className="card p-8 text-center space-y-4">
-            <p>Sign in to open your private campaigns.</p>
-            <Link href="/login" className="btn btn-primary">Sign in</Link>
+    <div className={styles.page}>
+      <div className={styles.container}>
+        <Link
+          href={id ? "/brand/campaigns" : "/brand"}
+          transitionTypes={["nav-back"]}
+          className={styles.backLink}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>{id ? "My campaigns" : "Brand Studio"}</span>
+        </Link>
+
+        <header className={styles.headerRow}>
+          <div className={styles.titleBlock}>
+            <h1 className={styles.title}>
+              {id ? "Campaign brief" : "My campaigns"}
+            </h1>
+            {account.kind === "demo" && (
+              <p className={styles.metaNote}>
+                Demo · Saved on this browser and visible to anyone who uses it.
+              </p>
+            )}
+            {account.kind === "signed-in" && (
+              <p className={styles.metaNote}>
+                <LockKeyhole size={15} aria-hidden="true" />
+                <span>Only assigned creators can see shared briefs</span>
+              </p>
+            )}
           </div>
+
+          <OnsetButtonLink
+            href="/brand"
+            variant="primary"
+            size="md"
+            transitionTypes={["nav-forward"]}
+          >
+            <ButtonAccentIcon>
+              <Plus size={16} />
+            </ButtonAccentIcon>
+            <span>New campaign</span>
+          </OnsetButtonLink>
+        </header>
+
+        {account.kind === "loading" ? (
+          <p role="status" className={styles.loadingText}>
+            Checking your session...
+          </p>
+        ) : account.kind === "error" ? (
+          <Alert tone="error">
+            Unable to verify your session. Reload to try again.
+          </Alert>
+        ) : account.kind === "signed-out" ? (
+          <section className={styles.statusCard}>
+            <span className={styles.statusIcon} aria-hidden="true">
+              <LockKeyhole size={22} />
+            </span>
+            <h2>Sign in to open your private campaigns</h2>
+            <p>
+              Saved campaign briefs stay private to your workspace and assigned
+              creators.
+            </p>
+            <OnsetButtonLink
+              href="/login"
+              variant="primary"
+              transitionTypes={["nav-forward"]}
+            >
+              Sign in
+            </OnsetButtonLink>
+          </section>
         ) : (
-          <SavedContent key={JSON.stringify([identity, id, attempt])} account={account} id={id}
-            retry={() => setAttempt((value) => value + 1)} />
+          <SavedContent
+            key={JSON.stringify([identity, id, attempt])}
+            account={account}
+            id={id}
+            retry={() => setAttempt((value) => value + 1)}
+          />
         )}
+      </div>
     </div>
   );
 }
 
-type Result = { list: CampaignSummary[] } | { campaign: Campaign | null } | { error: true };
+type Result =
+  | { list: CampaignSummary[] }
+  | { campaign: Campaign | null }
+  | { error: true };
 
-function SavedContent({ account, id, retry }: { account: Account; id?: string; retry: () => void }) {
+function SavedContent({
+  account,
+  id,
+  retry,
+}: {
+  account: Account;
+  id?: string;
+  retry: () => void;
+}) {
   const [result, setResult] = useState<Result | null>(null);
   useEffect(() => {
     let current = true;
@@ -69,55 +149,134 @@ function SavedContent({ account, id, retry }: { account: Account; id?: string; r
       }
     }
     void load();
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, [account, id]);
 
-  if (!result) return <p role="status">Loading campaigns…</p>;
-  if ("error" in result) return (
-    <div className="card p-6 space-y-3">
-      <p role="alert">Could not read your saved campaigns.</p>
-      <button className="btn btn-secondary" onClick={retry}>Try again</button>
-    </div>
-  );
+  if (!result) {
+    return (
+      <p role="status" className={styles.loadingText}>
+        Loading campaigns...
+      </p>
+    );
+  }
+  if ("error" in result) {
+    return (
+      <section className={styles.statusCard}>
+        <Alert tone="error">Could not read your saved campaigns.</Alert>
+        <OnsetButton type="button" variant="secondary" onClick={retry}>
+          Try again
+        </OnsetButton>
+      </section>
+    );
+  }
   if ("campaign" in result) {
     const c = result.campaign;
-    if (!c) return <p role="status" className="card p-6">Campaign unavailable.</p>;
+    if (!c) {
+      return (
+        <section className={styles.statusCard} role="status">
+          <h2>Campaign unavailable</h2>
+          <p>This saved brief could not be found in your current workspace.</p>
+          <OnsetButtonLink
+            href="/brand/campaigns"
+            variant="secondary"
+            transitionTypes={["nav-back"]}
+          >
+            Back to My campaigns
+          </OnsetButtonLink>
+        </section>
+      );
+    }
     return (
-      <div className="grid lg:grid-cols-[1fr_2fr] gap-5 items-start">
-        <aside className="card p-5 space-y-4 text-sm [overflow-wrap:anywhere]">
-          <p className="font-semibold">{c.brief_json.brandName}</p>
-          <p className="text-ink-muted">{c.product_url}</p>
-          {c.brief_json.goal && <p><strong>Goal</strong><br />{c.brief_json.goal}</p>}
-          <p>{c.format === "canvas" ? "Canvas" : "Classic UGC"}
-            {c.brief_json.videoCount && ` · ${c.brief_json.videoCount} ${c.brief_json.videoCount === 1 ? "video" : "videos"}`}
+      <div className={styles.detailGrid}>
+        <aside className={styles.sidebarCard}>
+          <div>
+            <p className={styles.brandHeading}>{c.brief_json.brandName}</p>
+            <p className={styles.urlText}>{c.product_url}</p>
+          </div>
+
+          {c.brief_json.goal && (
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>Goal</span>
+              <p>{c.brief_json.goal}</p>
+            </div>
+          )}
+
+          <div className={styles.metaItem}>
+            <span className={styles.metaLabel}>Format</span>
+            <p>
+              {c.format === "canvas" ? "Canvas" : "Classic UGC"}
+              {c.brief_json.videoCount &&
+                ` · ${c.brief_json.videoCount} ${c.brief_json.videoCount === 1 ? "video" : "videos"}`}
+            </p>
+          </div>
+
+          <div className={styles.metaItem}>
+            <span className={styles.metaLabel}>Protected payout</span>
+            <p className={styles.payoutValue}>
+              {money.format(c.weekly_payout_cents / 100)} / week
+            </p>
+          </div>
+
+          <p className={styles.savedMeta}>
+            Saved {date.format(new Date(c.created_at))} ·{" "}
+            {c.brief_json.category}
           </p>
-          <p className="text-action font-semibold">{money.format(c.weekly_payout_cents / 100)} / week</p>
-          <p className="text-ink-muted text-xs">Saved {date.format(new Date(c.created_at))} · {c.brief_json.category}</p>
-          {account.kind === "signed-in" && <AssignCreator account={account} campaign={c} />}
+
+          {account.kind === "signed-in" && (
+            <AssignCreator account={account} campaign={c} />
+          )}
         </aside>
         <CampaignBrief brief={c.brief_json} />
       </div>
     );
   }
-  if (!result.list.length) return (
-    <div className="card p-10 text-center space-y-3 border-dashed">
-      <FolderOpen className="h-8 w-8 mx-auto text-action" />
-      <h2 className="font-display font-bold text-xl">No saved campaigns yet</h2>
-      <p className="text-sm text-ink-muted">Generate and save a brief in Brand Studio to see it here.</p>
-    </div>
-  );
+  if (!result.list.length) {
+    return (
+      <section className={styles.statusCard}>
+        <span className={styles.statusIcon} aria-hidden="true">
+          <FolderOpen size={22} />
+        </span>
+        <h2>No saved campaigns yet</h2>
+        <p>Generate and save a brief in Brand Studio to see it here.</p>
+        <OnsetButtonLink
+          href="/brand"
+          variant="primary"
+          transitionTypes={["nav-forward"]}
+        >
+          <span>Open Brand Studio</span>
+          <ButtonAccentIcon>
+            <ArrowRight size={16} />
+          </ButtonAccentIcon>
+        </OnsetButtonLink>
+      </section>
+    );
+  }
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
+    <ul className={styles.grid}>
       {result.list.map((c) => (
         <li key={c.id}>
-          <Link href={`/brand/campaigns/${c.id}`} className="card flex flex-col p-5 gap-4 h-full hover:border-action focus-visible:outline-action">
-            <div className="flex items-center justify-between text-xs text-ink-muted">
-              <TierBadge tier={c.tier} />{date.format(new Date(c.created_at))}
+          <Link
+            href={`/brand/campaigns/${c.id}`}
+            transitionTypes={["nav-forward"]}
+            className={styles.campaignCard}
+          >
+            <div className={styles.cardTop}>
+              <TierBadge tier={c.tier} />
+              <span>{date.format(new Date(c.created_at))}</span>
             </div>
-            <h2 className="font-display font-bold text-xl flex-1 [overflow-wrap:anywhere]">{c.title}</h2>
-            <div className="flex items-center gap-2 text-sm text-ink-muted">
-              {c.format === "canvas" ? "Canvas" : "Classic UGC"} · {money.format(c.weekly_payout_cents / 100)} / week
-              <ArrowRight className="h-4 w-4 ml-auto text-action" />
+            <h2 className={styles.cardTitle}>{c.title}</h2>
+            <div className={styles.cardFooter}>
+              <span>
+                {c.format === "canvas" ? "Canvas" : "Classic UGC"} ·{" "}
+                {money.format(c.weekly_payout_cents / 100)} / week
+              </span>
+              <ArrowRight
+                size={16}
+                className={styles.cardArrow}
+                aria-hidden="true"
+              />
             </div>
           </Link>
         </li>

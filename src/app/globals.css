@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Self-hosted Geist for the landing. Keep the workspace typefaces independent. */
+/* Self-hosted Geist as the unified Onset typeface across landing and workspace. */
 @font-face {
   font-family: "Geist";
   font-style: normal;
@@ -69,8 +69,8 @@
 }
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   /* Semantic palette mirrored from Penpot "UGC - Frontend" */
   --color-canvas: #f5f7ff;
@@ -155,15 +155,17 @@
     gap: 0.5rem;
     min-height: 2.75rem;
     padding: 0.625rem 1.25rem;
-    border-radius: var(--radius-md);
+    border-radius: 12px;
     font-size: 0.875rem;
     font-weight: 600;
+    letter-spacing: -0.015em;
     line-height: 1.2;
     white-space: nowrap;
     cursor: pointer;
     transition:
       background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
       border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
       transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .btn:active {
@@ -176,28 +178,242 @@
   .btn-accent {
     background: var(--color-action);
     color: #fff;
+    box-shadow: 0 3px 10px -2px rgb(41 72 232 / 0.28);
   }
   .btn-accent:hover:not(:disabled) {
     background: var(--color-action-strong);
   }
   .btn-primary {
-    background: var(--color-ink);
+    background: linear-gradient(
+      110deg,
+      #10152c,
+      #2a3353 35%,
+      var(--color-ink) 65%,
+      #10152c
+    );
     color: #fff;
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.32), 0 3px 8px rgb(23 28 55 / 0.22);
   }
   .btn-primary:hover:not(:disabled) {
-    background: #2a3154;
+    filter: brightness(1.06);
   }
   .btn-secondary {
     background: var(--color-surface);
     color: var(--color-ink);
     border: 1px solid var(--color-line);
+    box-shadow: 0 1px 3px rgb(23 28 55 / 0.05);
   }
   .btn-secondary:hover:not(:disabled) {
-    border-color: var(--color-ink-faint);
+    border-color: #b7c2df;
+    background: #fbfcff;
   }
   .card {
     background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
+    border-radius: 18px;
+    box-shadow: 0 10px 32px -18px rgb(23 28 55 / 0.14);
   }
+  .screen-frame {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+/* Native React 19 / Next.js 16 View Transitions */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(landing-header) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 110;
+}
+
+::view-transition-old(landing-header),
+::view-transition-new(landing-header) {
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(.brand-morph) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 120;
+}
+
+::view-transition-old(.brand-morph),
+::view-transition-new(.brand-morph) {
+  height: 100%;
+  object-fit: contain;
+}
+
+::view-transition-group(.card-morph) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(.card-morph),
+::view-transition-new(.card-morph) {
+  height: 100%;
+  overflow: clip;
+}
+
+::view-transition-old(.screen-fade) {
+  animation: 140ms ease-out both vt-fade-out;
+}
+::view-transition-new(.screen-fade) {
+  animation: 250ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both vt-fade-up;
+}
+
+::view-transition-old(.screen-forward) {
+  --vt-slide: -28px;
+  animation:
+    140ms ease-out both vt-fade-out,
+    240ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-out;
+}
+::view-transition-new(.screen-forward) {
+  --vt-slide: 28px;
+  animation:
+    220ms ease-out 50ms both vt-fade-in,
+    300ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-in;
+}
+
+::view-transition-old(.screen-back) {
+  --vt-slide: 28px;
+  animation:
+    140ms ease-out both vt-fade-out,
+    240ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-out;
+}
+::view-transition-new(.screen-back) {
+  --vt-slide: -28px;
+  animation:
+    220ms ease-out 50ms both vt-fade-in,
+    300ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-in;
+}
+
+::view-transition-old(.step-forward) {
+  --vt-slide: -18px;
+  animation:
+    120ms ease-out both vt-fade-out,
+    200ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-out;
+}
+::view-transition-new(.step-forward) {
+  --vt-slide: 18px;
+  animation:
+    190ms ease-out 50ms both vt-fade-in,
+    250ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-in;
+}
+
+::view-transition-old(.step-back) {
+  --vt-slide: 18px;
+  animation:
+    120ms ease-out both vt-fade-out,
+    200ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-out;
+}
+::view-transition-new(.step-back) {
+  --vt-slide: -18px;
+  animation:
+    190ms ease-out 50ms both vt-fade-in,
+    250ms cubic-bezier(0.22, 1, 0.36, 1) both vt-slide-in;
+}
+
+::view-transition-old(.step-fade) {
+  animation: 120ms ease-out both vt-fade-out;
+}
+::view-transition-new(.step-fade) {
+  animation: 190ms ease-out 40ms both vt-fade-in;
+}
+
+@keyframes vt-fade-out {
+  from {
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes vt-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vt-slide-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--vt-slide));
+  }
+}
+
+@keyframes vt-slide-in {
+  from {
+    transform: translateX(var(--vt-slide));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* Integrated Onset Custom Scrollbar across the entire web app */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(41, 72, 232, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(23, 28, 55, 0.16);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background-color 150ms ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(41, 72, 232, 0.42);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }

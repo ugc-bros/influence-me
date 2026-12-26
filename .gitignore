@@ -43,3 +43,6 @@ next-env.d.ts
 
 .secrets/
 /amplify.local.json
+
+# local design/product reference videos (never commit)
+/references/

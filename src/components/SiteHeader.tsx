@@ -1,97 +1,91 @@
 "use client";
 
+import { ViewTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sparkles, Video, Users, LayoutGrid, LogIn, UserRound } from "lucide-react";
+import { useLocale } from "@/lib/i18n";
 import { useAccount } from "@/lib/use-account";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { LandingHeader } from "./landing/LandingHeader";
-
-const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutGrid },
-  { href: "/brand", label: "Brand Studio", icon: Sparkles },
-  { href: "/creators", label: "Creators", icon: Users },
-  { href: "/deliverables", label: "AI Reviewer", icon: Video },
-];
+import styles from "./SiteHeader.module.css";
 
 export function SiteHeader() {
   const pathname = usePathname();
   const signedIn = useAccount().kind === "signed-in";
-  const AccountIcon = signedIn ? UserRound : LogIn;
-  if (pathname === "/") return <LandingHeader signedIn={signedIn} />;
+  const [locale] = useLocale();
+  const es = locale === "es";
+
+  if (pathname === "/" || pathname === "/for-creators") {
+    return (
+      <LandingHeader
+        signedIn={signedIn}
+        mode={pathname === "/for-creators" ? "creators" : "brands"}
+      />
+    );
+  }
+  if (
+    pathname === "/login" ||
+    pathname === "/terms" ||
+    pathname === "/onboarding" ||
+    pathname === "/app" ||
+    pathname.startsWith("/app/")
+  ) {
+    return null;
+  }
+
+  const isCreatorContext = pathname.startsWith("/creator/");
+  const switchHref = isCreatorContext ? "/for-creators" : "/";
+  const switchLabel = isCreatorContext
+    ? es
+      ? "Soy creador"
+      : "I'm a creator"
+    : es
+      ? "Soy una marca"
+      : "I'm a brand";
+  const accountLabel = signedIn
+    ? es
+      ? "Mi cuenta"
+      : "My account"
+    : es
+      ? "Iniciar sesión"
+      : "Sign in";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <Image src="/onset.svg" alt="" width={32} height={32} />
-          <span className="[font-family:var(--font-landing)] font-bold text-xl tracking-tight text-ink">Onset</span>
-          <span className="hidden lg:inline-flex items-center rounded-sm bg-lime px-2 py-0.5 text-[11px] font-semibold text-ink">
-            Amplify Gen 3
-          </span>
-        </Link>
+    <header className={styles.header}>
+      <div className={styles.inner}>
+        <div className={styles.brandGroup}>
+          <ViewTransition name="onset-brand" share="brand-morph" default="none">
+            <Link
+              href="/"
+              transitionTypes={["nav-back"]}
+              aria-label="Onset home"
+              className={styles.logo}
+            >
+              <Image src="/onset.svg" alt="" width={34} height={34} />
+              <span>Onset</span>
+            </Link>
+          </ViewTransition>
+        </div>
 
-        <nav
-          aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-1"
-        >
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active =
-              href === "/"
-                ? pathname === "/"
-                : pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2 lg:px-3 py-2 text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-action-tint text-action font-semibold"
-                    : "text-ink-body hover:bg-subtle hover:text-ink"
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex items-center gap-2">
+        <div className={styles.actions}>
           <Link
-            href="/login"
-            className="btn btn-secondary min-h-9 px-3 py-1.5 text-xs sm:text-sm"
+            href={signedIn ? "/app" : "/login"}
+            transitionTypes={["nav-forward"]}
+            className={styles.backHome}
           >
-            <AccountIcon className="h-4 w-4" aria-hidden="true" />
-            <span>{signedIn ? "My account" : "Sign in / Demo"}</span>
+            {accountLabel}
           </Link>
+          <Link
+            href={switchHref}
+            transitionTypes={["nav-forward"]}
+            className={styles.signInButton}
+          >
+            <span>{switchLabel}</span>
+          </Link>
+          <LanguageSwitcher compact />
         </div>
       </div>
-
-      {/* Compact mobile nav bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden border-t border-line bg-surface px-2 py-1.5 flex items-center justify-around"
-      >
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active =
-            href === "/"
-              ? pathname === "/"
-              : pathname === href || pathname.startsWith(`${href}/`);
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={`inline-flex flex-col items-center gap-0.5 rounded-md px-1 sm:px-2.5 py-1 text-[11px] font-medium ${
-                active ? "text-action font-semibold" : "text-ink-muted"
-              }`}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
     </header>
   );
 }

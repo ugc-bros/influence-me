@@ -1,28 +1,61 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Play } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { ClipError, loadVideo } from "@/lib/video-client";
+import { Alert, OnsetButton } from "@/components/ui";
+import styles from "./workspace.module.css";
 
 type VideoProps = { id: string; jump: { time: number } | null };
 
-export function PrivateVideo({ id, jump, onClose }: VideoProps & { onClose: () => void }) {
+export function PrivateVideo({
+  id,
+  jump,
+  onClose,
+}: VideoProps & { onClose: () => void }) {
   const [open, setOpen] = useState(false);
-  if (!open && !jump) return (
-    <button className="btn btn-secondary" onClick={() => setOpen(true)}>
-      <Play size={16} /> View private video
-    </button>
-  );
+
+  if (!open && !jump) {
+    return (
+      <div>
+        <OnsetButton
+          type="button"
+          variant="secondary"
+          size="md"
+          onClick={() => setOpen(true)}
+        >
+          <Play size={15} fill="currentColor" aria-hidden="true" />
+          <span>View private video</span>
+        </OnsetButton>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2">
+    <div className={styles.videoShell}>
       <Player id={id} jump={jump} />
-      <button className="text-action font-semibold" onClick={() => { setOpen(false); onClose(); }}>Close video</button>
+      <div>
+        <button
+          type="button"
+          className={styles.textLink}
+          onClick={() => {
+            setOpen(false);
+            onClose();
+          }}
+        >
+          <span className="inline-flex items-center gap-1">
+            <X size={14} aria-hidden="true" />
+            <span>Close video</span>
+          </span>
+        </button>
+      </div>
     </div>
   );
 }
 
 function Player({ id, jump }: VideoProps) {
   const player = useRef<HTMLVideoElement>(null);
+
   useEffect(() => {
     const video = player.current;
     if (!jump || !video) return;
@@ -30,33 +63,59 @@ function Player({ id, jump }: VideoProps) {
     video.currentTime = jump.time;
     video.scrollIntoView({ block: "center" });
   }, [jump]);
+
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
+
   useEffect(() => {
     const controller = new AbortController();
     let objectUrl = "";
-    loadVideo(id, controller.signal).then((blob) => {
-      if (!controller.signal.aborted) {
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      }
-    }).catch((e) => {
-      if (!controller.signal.aborted) setError(e instanceof ClipError ? e.message : "Could not load video.");
-    });
+    loadVideo(id, controller.signal)
+      .then((blob) => {
+        if (!controller.signal.aborted) {
+          objectUrl = URL.createObjectURL(blob);
+          setUrl(objectUrl);
+        }
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          setError(
+            e instanceof ClipError ? e.message : "Could not load video.",
+          );
+        }
+      });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [id]);
-  if (error) return <p role="alert" className="text-error">{error}</p>;
-  if (!url) return <p role="status">Loading private video…</p>;
+
+  if (error) return <Alert tone="error">{error}</Alert>;
+  if (!url) {
+    return (
+      <p role="status" className={styles.loadingText}>
+        Loading private video...
+      </p>
+    );
+  }
+
   return (
-    <video ref={player} onLoadedMetadata={(event) => {
-      if (jump) {
-        event.currentTarget.currentTime = jump.time;
-        event.currentTarget.scrollIntoView({ block: "center" });
-      }
-    }} className="w-full max-h-96 rounded-lg bg-ink" controls playsInline src={url}
-      aria-label="Submission video" onError={() => setError("This browser cannot play this file.")} />
+    <div className={styles.videoBezel}>
+      <video
+        ref={player}
+        onLoadedMetadata={(event) => {
+          if (jump) {
+            event.currentTarget.currentTime = jump.time;
+            event.currentTarget.scrollIntoView({ block: "center" });
+          }
+        }}
+        className={styles.videoElement}
+        controls
+        playsInline
+        src={url}
+        aria-label="Submission video"
+        onError={() => setError("This browser cannot play this file.")}
+      />
+    </div>
   );
 }

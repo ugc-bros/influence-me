@@ -4,6 +4,7 @@
   top: 0;
   background: var(--landing-sky);
   font-family: var(--font-landing);
+  view-transition-name: landing-header;
 }
 
 .inner {
@@ -103,9 +104,8 @@
 }
 @media (max-width: 600px) {
   .inner { width: calc(100% - 32px); height: 68px; }
-  .actions .browse { display: none; }
-  .actions { gap: .25rem; margin-right: -8px; }
-  .start { padding-inline: .9rem; gap: 5px; }
+  .actions { gap: .4rem; margin-right: -4px; }
+  .browse { min-height: 40px; padding-inline: .85rem; font-size: .88em; }
   .logo { font-size: 1.8rem; gap: 6px; }
   .logo img { width: 28px; height: 28px; }
 }
@@ -118,7 +118,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .inner { animation: arrive .45s cubic-bezier(.2,.8,.2,1) backwards; }
+  .navSwap { animation: headerSwap .24s cubic-bezier(.22,1,.36,1) both; }
   .logo img, .nav svg, .start svg { transition: transform .3s cubic-bezier(.2,.8,.3,1); }
   .logo:hover img { transform: rotate(-18deg); }
   .nav > a, .nav button, .signIn { transition: color .18s; position: relative; }
@@ -157,5 +157,5 @@
     color: var(--color-action);
   }
 }
-@keyframes arrive { from { opacity: 0; transform: translateY(-7px); } }
+@keyframes headerSwap { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes turn { from { opacity: .25; transform: rotate(-25deg) scale(.86); } }

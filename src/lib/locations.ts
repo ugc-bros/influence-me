@@ -1,0 +1,298 @@
+export interface CountryEntry {
+  code: string;
+  flag: string;
+  nameEn: string;
+  nameEs: string;
+  cities: readonly string[];
+}
+
+export const COUNTRIES: readonly CountryEntry[] = [
+  {
+    code: "MX",
+    flag: "🇲🇽",
+    nameEn: "Mexico",
+    nameEs: "México",
+    cities: [
+      "Ciudad de México",
+      "Guadalajara",
+      "Monterrey",
+      "Puebla",
+      "Querétaro",
+      "Mérida",
+      "Tijuana",
+      "Cancún",
+      "Playa del Carmen",
+      "León",
+      "Toluca",
+      "San Luis Potosí",
+      "Aguascalientes",
+      "Chihuahua",
+      "Oaxaca",
+      "Veracruz",
+      "Hermosillo",
+      "Morelia",
+      "Saltillo",
+      "Culiacán",
+    ],
+  },
+  {
+    code: "US",
+    flag: "🇺🇸",
+    nameEn: "United States",
+    nameEs: "Estados Unidos",
+    cities: [
+      "Los Angeles",
+      "New York",
+      "Miami",
+      "Austin",
+      "Chicago",
+      "San Francisco",
+      "Dallas",
+      "Houston",
+      "San Diego",
+      "Seattle",
+      "Atlanta",
+      "Boston",
+      "Denver",
+      "Phoenix",
+      "Orlando",
+      "Nashville",
+    ],
+  },
+  {
+    code: "CO",
+    flag: "🇨🇴",
+    nameEn: "Colombia",
+    nameEs: "Colombia",
+    cities: [
+      "Bogotá",
+      "Medellín",
+      "Cali",
+      "Barranquilla",
+      "Cartagena",
+      "Bucaramanga",
+      "Pereira",
+      "Santa Marta",
+      "Manizales",
+    ],
+  },
+  {
+    code: "AR",
+    flag: "🇦🇷",
+    nameEn: "Argentina",
+    nameEs: "Argentina",
+    cities: [
+      "Buenos Aires",
+      "Córdoba",
+      "Rosario",
+      "Mendoza",
+      "La Plata",
+      "Mar del Plata",
+      "Salta",
+      "Tucumán",
+    ],
+  },
+  {
+    code: "ES",
+    flag: "🇪🇸",
+    nameEn: "Spain",
+    nameEs: "España",
+    cities: [
+      "Madrid",
+      "Barcelona",
+      "Valencia",
+      "Sevilla",
+      "Málaga",
+      "Bilbao",
+      "Zaragoza",
+      "Palma de Mallorca",
+      "Alicante",
+    ],
+  },
+  {
+    code: "CL",
+    flag: "🇨🇱",
+    nameEn: "Chile",
+    nameEs: "Chile",
+    cities: [
+      "Santiago",
+      "Valparaíso",
+      "Viña del Mar",
+      "Concepción",
+      "Antofagasta",
+      "La Serena",
+      "Temuco",
+    ],
+  },
+  {
+    code: "PE",
+    flag: "🇵🇪",
+    nameEn: "Peru",
+    nameEs: "Perú",
+    cities: [
+      "Lima",
+      "Arequipa",
+      "Cusco",
+      "Trujillo",
+      "Piura",
+      "Chiclayo",
+    ],
+  },
+  {
+    code: "EC",
+    flag: "🇪🇨",
+    nameEn: "Ecuador",
+    nameEs: "Ecuador",
+    cities: ["Quito", "Guayaquil", "Cuenca", "Manta", "Ambato"],
+  },
+  {
+    code: "UY",
+    flag: "🇺🇾",
+    nameEn: "Uruguay",
+    nameEs: "Uruguay",
+    cities: ["Montevideo", "Punta del Este", "Salto", "Colonia del Sacramento"],
+  },
+  {
+    code: "CR",
+    flag: "🇨🇷",
+    nameEn: "Costa Rica",
+    nameEs: "Costa Rica",
+    cities: ["San José", "Heredia", "Alajuela", "Cartago", "Liberia"],
+  },
+  {
+    code: "PA",
+    flag: "🇵🇦",
+    nameEn: "Panama",
+    nameEs: "Panamá",
+    cities: ["Ciudad de Panamá", "David", "Colón", "Boquete"],
+  },
+  {
+    code: "DO",
+    flag: "🇩🇴",
+    nameEn: "Dominican Republic",
+    nameEs: "República Dominicana",
+    cities: ["Santo Domingo", "Santiago", "Punta Cana", "La Romana"],
+  },
+  {
+    code: "GT",
+    flag: "🇬🇹",
+    nameEn: "Guatemala",
+    nameEs: "Guatemala",
+    cities: ["Ciudad de Guatemala", "Antigua Guatemala", "Quetzaltenango"],
+  },
+  {
+    code: "SV",
+    flag: "🇸🇻",
+    nameEn: "El Salvador",
+    nameEs: "El Salvador",
+    cities: ["San Salvador", "Santa Tecla", "Santa Ana", "San Miguel"],
+  },
+  {
+    code: "HN",
+    flag: "🇭🇳",
+    nameEn: "Honduras",
+    nameEs: "Honduras",
+    cities: ["Tegucigalpa", "San Pedro Sula", "La Ceiba"],
+  },
+  {
+    code: "BO",
+    flag: "🇧🇴",
+    nameEn: "Bolivia",
+    nameEs: "Bolivia",
+    cities: ["Santa Cruz de la Sierra", "La Paz", "Cochabamba", "Sucre"],
+  },
+  {
+    code: "PY",
+    flag: "🇵🇾",
+    nameEn: "Paraguay",
+    nameEs: "Paraguay",
+    cities: ["Asunción", "Ciudad del Este", "Encarnación"],
+  },
+  {
+    code: "VE",
+    flag: "🇻🇪",
+    nameEn: "Venezuela",
+    nameEs: "Venezuela",
+    cities: ["Caracas", "Valencia", "Maracaibo", "Barquisimeto", "Mérida"],
+  },
+  {
+    code: "BR",
+    flag: "🇧🇷",
+    nameEn: "Brazil",
+    nameEs: "Brasil",
+    cities: [
+      "São Paulo",
+      "Rio de Janeiro",
+      "Belo Horizonte",
+      "Curitiba",
+      "Brasília",
+      "Florianópolis",
+      "Porto Alegre",
+    ],
+  },
+  {
+    code: "CA",
+    flag: "🇨🇦",
+    nameEn: "Canada",
+    nameEs: "Canadá",
+    cities: [
+      "Toronto",
+      "Vancouver",
+      "Montreal",
+      "Calgary",
+      "Ottawa",
+      "Edmonton",
+    ],
+  },
+  {
+    code: "GB",
+    flag: "🇬🇧",
+    nameEn: "United Kingdom",
+    nameEs: "Reino Unido",
+    cities: ["London", "Manchester", "Birmingham", "Edinburgh", "Bristol"],
+  },
+  {
+    code: "FR",
+    flag: "🇫🇷",
+    nameEn: "France",
+    nameEs: "Francia",
+    cities: ["Paris", "Lyon", "Marseille", "Bordeaux", "Nice"],
+  },
+  {
+    code: "DE",
+    flag: "🇩🇪",
+    nameEn: "Germany",
+    nameEs: "Alemania",
+    cities: ["Berlin", "Munich", "Hamburg", "Frankfurt", "Cologne"],
+  },
+  {
+    code: "IT",
+    flag: "🇮🇹",
+    nameEn: "Italy",
+    nameEs: "Italia",
+    cities: ["Milan", "Rome", "Florence", "Naples", "Turin"],
+  },
+  {
+    code: "PT",
+    flag: "🇵🇹",
+    nameEn: "Portugal",
+    nameEs: "Portugal",
+    cities: ["Lisbon", "Porto", "Braga", "Faro"],
+  },
+];
+
+export function findCountry(code: string): CountryEntry | undefined {
+  return COUNTRIES.find((c) => c.code === code);
+}
+
+export function formatLocationLabel(
+  city: string,
+  countryCode: string,
+): string {
+  const cleanCity = city.trim();
+  const code = countryCode.trim().toUpperCase();
+  if (cleanCity && code) return `${cleanCity}, ${code}`;
+  if (cleanCity) return cleanCity;
+  const country = findCountry(code);
+  return country ? country.nameEn : "";
+}

@@ -1,0 +1,626 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  BarChart3,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  ChevronsUpDown,
+  Clapperboard,
+  LayoutDashboard,
+  Megaphone,
+  Menu,
+  MessageSquareText,
+  Plus,
+  Settings2,
+  SlidersHorizontal,
+  Sparkles,
+  UploadCloud,
+  UserRound,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
+import { OnsetMark } from "@/components/ui";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useLocale } from "@/lib/i18n";
+import {
+  DEFAULT_WORKSPACE_PROFILE,
+  readWorkspaceProfile,
+  saveWorkspaceProfile,
+  subscribeWorkspaceProfile,
+  type WorkspaceRole,
+} from "@/lib/workspace-preview";
+import styles from "./AppShell.module.css";
+
+interface NavItem {
+  href: string;
+  labelEn: string;
+  labelEs: string;
+  icon: typeof LayoutDashboard;
+  badge?: string;
+  exact?: boolean;
+}
+
+interface NavSection {
+  labelEn: string;
+  labelEs: string;
+  items: readonly NavItem[];
+}
+
+const BRAND_SECTIONS: readonly NavSection[] = [
+  {
+    labelEn: "Brand Hub",
+    labelEs: "Brand Hub",
+    items: [
+      {
+        href: "/app/brand",
+        labelEn: "Overview",
+        labelEs: "Resumen",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
+        href: "/app/brand/campaigns",
+        labelEn: "Campaigns",
+        labelEs: "Campañas",
+        icon: Megaphone,
+      },
+      {
+        href: "/app/brand/creators",
+        labelEn: "Creators",
+        labelEs: "Creadores",
+        icon: Users,
+      },
+      {
+        href: "/app/brand/reviews",
+        labelEn: "Reviews",
+        labelEs: "Revisiones",
+        icon: Clapperboard,
+        badge: "2",
+      },
+      {
+        href: "/app/brand/payouts",
+        labelEn: "Payouts",
+        labelEs: "Pagos",
+        icon: Wallet,
+      },
+    ],
+  },
+];
+
+const CREATOR_SECTIONS: readonly NavSection[] = [
+  {
+    labelEn: "Studio",
+    labelEs: "Estudio",
+    items: [
+      {
+        href: "/app/creator",
+        labelEn: "Home",
+        labelEs: "Inicio",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
+        href: "/app/creator/calendar",
+        labelEn: "Publish",
+        labelEs: "Publicar",
+        icon: CalendarDays,
+      },
+      {
+        href: "/app/creator/inbox",
+        labelEn: "Inbox",
+        labelEs: "Inbox",
+        icon: MessageSquareText,
+        badge: "3",
+      },
+      {
+        href: "/app/creator/analytics",
+        labelEn: "Analytics",
+        labelEs: "Métricas",
+        icon: BarChart3,
+      },
+    ],
+  },
+  {
+    labelEn: "Monetize",
+    labelEs: "Ingresos",
+    items: [
+      {
+        href: "/app/creator/opportunities",
+        labelEn: "Brand Deals",
+        labelEs: "Campañas",
+        icon: Sparkles,
+        badge: "3",
+      },
+      {
+        href: "/app/creator/submissions",
+        labelEn: "Campaign Videos",
+        labelEs: "Entregas",
+        icon: UploadCloud,
+      },
+      {
+        href: "/app/creator/portfolio",
+        labelEn: "Media Kit",
+        labelEs: "Media Kit",
+        icon: UserRound,
+      },
+      {
+        href: "/app/creator/earnings",
+        labelEn: "Payouts",
+        labelEs: "Pagos",
+        icon: Wallet,
+      },
+    ],
+  },
+];
+
+function initials(label: string): string {
+  const parts = label.trim().split(/\s+/);
+  if (!parts[0]) return "ON";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [locale] = useLocale();
+  const es = locale === "es";
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    function onPointer(event: PointerEvent) {
+      if (!profileMenuRef.current?.contains(event.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setProfileMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [profileMenuOpen]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setDrawerOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
+  const profile = useSyncExternalStore(
+    subscribeWorkspaceProfile,
+    readWorkspaceProfile,
+    () => DEFAULT_WORKSPACE_PROFILE,
+  );
+
+  // Full-bleed campaign builder wizard owns its own 3-column stepper + Copilot rail.
+  if (pathname === "/app/brand/campaigns/new") {
+    return <>{children}</>;
+  }
+
+  const activeRole: WorkspaceRole = pathname.startsWith("/app/creator")
+    ? "creator"
+    : "brand";
+  const isCreator = activeRole === "creator";
+  const navSections = isCreator ? CREATOR_SECTIONS : BRAND_SECTIONS;
+  const publicHomeHref = isCreator ? "/for-creators" : "/";
+  const setupHref = isCreator ? "/onboarding?role=creator" : "/onboarding";
+  const workspaceName = isCreator ? profile.creatorName : profile.brandName;
+
+  const activeCreatorProfile =
+    profile.creatorProfiles.find(
+      (p) => p.id === profile.activeCreatorProfileId,
+    ) ?? profile.creatorProfiles[0];
+
+  const allItems = navSections.flatMap((sec) => sec.items);
+  const currentItem = allItems.find((item) =>
+    item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`),
+  );
+  const topTitle = currentItem
+    ? es
+      ? currentItem.labelEs
+      : currentItem.labelEn
+    : pathname.startsWith("/app/creator/settings")
+      ? es
+        ? "Perfiles y equipo"
+        : "Profiles & Team"
+      : isCreator
+        ? "Creator Studio"
+        : "Brand Hub";
+
+  function handleRoleChange(next: WorkspaceRole) {
+    saveWorkspaceProfile({ role: next });
+    setDrawerOpen(false);
+    router.push(next === "creator" ? "/app/creator" : "/app/brand");
+  }
+
+  function handleSelectCreatorProfile(id: string) {
+    saveWorkspaceProfile({ activeCreatorProfileId: id });
+    setProfileMenuOpen(false);
+  }
+
+  return (
+    <div className={`${styles.appShell} ${styles.appShellCreator}`}>
+      <div
+        className={[styles.backdrop, drawerOpen ? styles.backdropOpen : ""]
+          .filter(Boolean)
+          .join(" ")}
+        aria-hidden="true"
+        onClick={() => setDrawerOpen(false)}
+      />
+
+      <aside
+        className={[
+          styles.sidebar,
+          styles.sidebarCreator,
+          drawerOpen ? styles.sidebarOpen : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        aria-label={isCreator ? "Creator Studio sidebar" : "Brand Hub sidebar"}
+      >
+        <div className={styles.sidebarTop}>
+          <Link
+            href={publicHomeHref}
+            className={styles.logo}
+            aria-label={
+              isCreator ? "Onset for Creators home" : "Onset for Brands home"
+            }
+          >
+            <OnsetMark size={28} tone="light" />
+            <span>Onset</span>
+          </Link>
+          <button
+            type="button"
+            aria-label={es ? "Cerrar menú" : "Close sidebar"}
+            className={styles.closeMobile}
+            onClick={() => setDrawerOpen(false)}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Brand Workspace Identity Card */}
+        {!isCreator && (
+          <div className={styles.profileSwitchWrap}>
+            <div className={styles.profileSwitchBtn} style={{ cursor: "default" }}>
+              <span className={styles.profileAvatar} aria-hidden="true">
+                {initials(workspaceName)}
+              </span>
+              <div className={styles.profileSwitchMeta}>
+                <strong>{workspaceName}</strong>
+                <span>{es ? "Brand Hub · Activo" : "Brand Hub · Active"}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Creator active social profile switcher (clean card + animated open/close) */}
+        {isCreator && activeCreatorProfile && (
+          <div ref={profileMenuRef} className={styles.profileSwitchWrap}>
+            <button
+              type="button"
+              className={styles.profileSwitchBtn}
+              aria-haspopup="listbox"
+              aria-expanded={profileMenuOpen}
+              onClick={() => setProfileMenuOpen((v) => !v)}
+            >
+              <span className={styles.profileAvatar} aria-hidden="true">
+                {initials(activeCreatorProfile.name)}
+              </span>
+              <div className={styles.profileSwitchMeta}>
+                <strong>{activeCreatorProfile.name}</strong>
+                <span>
+                  {activeCreatorProfile.handle} ·{" "}
+                  {activeCreatorProfile.channels.length}{" "}
+                  {es ? "redes" : "networks"}
+                </span>
+              </div>
+              <ChevronsUpDown
+                size={15}
+                className={styles.profileChevron}
+                aria-hidden="true"
+              />
+            </button>
+
+            <div
+              className={styles.profileMenu}
+              role="listbox"
+              aria-label={es ? "Cambiar perfil" : "Switch profile"}
+              hidden={!profileMenuOpen}
+              inert={!profileMenuOpen}
+            >
+              {profile.creatorProfiles.map((item) => {
+                const selected = item.id === activeCreatorProfile.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => handleSelectCreatorProfile(item.id)}
+                    className={[
+                      styles.profileOption,
+                      selected ? styles.profileOptionActive : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <span className={styles.profileOptionLeft}>
+                      <span
+                        className={styles.profileOptionAvatar}
+                        aria-hidden="true"
+                      >
+                        {initials(item.name)}
+                      </span>
+                      <span className={styles.profileOptionCopy}>
+                        <strong>{item.name}</strong>
+                        <small>
+                          {item.handle} · {item.channels.length}{" "}
+                          {es ? "redes" : "networks"}
+                        </small>
+                      </span>
+                    </span>
+                    {selected && (
+                      <Check
+                        size={15}
+                        strokeWidth={2.6}
+                        className={styles.profileOptionCheck}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+
+              <div className={styles.profileMenuDivider} role="separator" />
+
+              <Link
+                href="/app/creator/settings"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  setDrawerOpen(false);
+                }}
+                className={styles.profileManageLink}
+              >
+                <Plus size={14} aria-hidden="true" />
+                <span>
+                  {es ? "Administrar perfiles" : "Manage profiles"}
+                </span>
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <nav
+          aria-label={
+            isCreator ? "Creator Studio navigation" : "Brand Hub navigation"
+          }
+          className={styles.navStack}
+        >
+          {navSections.map((section) => (
+            <div key={section.labelEn} className={styles.navGroup}>
+              <span className={styles.navSectionLabel}>
+                {es ? section.labelEs : section.labelEn}
+              </span>
+              {section.items.map(
+                ({ href, labelEn, labelEs, icon: Icon, badge, exact }) => {
+                  const active = exact
+                    ? pathname === href
+                    : pathname === href || pathname.startsWith(`${href}/`);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setDrawerOpen(false)}
+                      className={[
+                        styles.navItem,
+                        active ? styles.navItemActive : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <span className={styles.navItemLeft}>
+                        <Icon size={17} aria-hidden="true" />
+                        <span>{es ? labelEs : labelEn}</span>
+                      </span>
+                      {badge && (
+                        <span
+                          className={[
+                            styles.navBadge,
+                            active ? "" : styles.navBadgeMuted,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                        >
+                          {badge}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                },
+              )}
+            </div>
+          ))}
+        </nav>
+
+        <div className={styles.sidebarFooter}>
+          {isCreator ? (
+            <>
+              <Link
+                href="/app/creator/settings"
+                onClick={() => setDrawerOpen(false)}
+                className={[
+                  styles.navItem,
+                  pathname.startsWith("/app/creator/settings")
+                    ? styles.navItemActive
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <span className={styles.navItemLeft}>
+                  <Settings2 size={16} aria-hidden="true" />
+                  <span>{es ? "Perfiles y equipo" : "Profiles & Team"}</span>
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => handleRoleChange("brand")}
+                className={styles.switchHubBtn}
+              >
+                <span>{es ? "Ir a Brand Hub" : "Switch to Brand Hub"}</span>
+                <ArrowLeft
+                  size={14}
+                  style={{ transform: "rotate(180deg)" }}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div className={styles.utilityLinks}>
+                <Link href={setupHref} onClick={() => setDrawerOpen(false)}>
+                  <SlidersHorizontal size={13} aria-hidden="true" />
+                  <span>{es ? "Configurar" : "Setup"}</span>
+                </Link>
+                <Link
+                  href={publicHomeHref}
+                  transitionTypes={["nav-back"]}
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  <ArrowLeft size={13} aria-hidden="true" />
+                  <span>{es ? "Landing" : "Site"}</span>
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => handleRoleChange("creator")}
+                className={styles.switchHubBtn}
+              >
+                <span>
+                  {es ? "Ir a Creator Studio" : "Switch to Creator Studio"}
+                </span>
+                <ArrowLeft
+                  size={14}
+                  style={{ transform: "rotate(180deg)" }}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div className={styles.utilityLinks}>
+                <Link href={setupHref} onClick={() => setDrawerOpen(false)}>
+                  <SlidersHorizontal size={13} aria-hidden="true" />
+                  <span>{es ? "Configurar" : "Setup"}</span>
+                </Link>
+                <Link
+                  href={publicHomeHref}
+                  transitionTypes={["nav-back"]}
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  <ArrowLeft size={13} aria-hidden="true" />
+                  <span>{es ? "Landing" : "Site"}</span>
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+      </aside>
+
+      <div className={`${styles.mainArea} ${styles.mainAreaCreator}`}>
+        <header className={styles.topBar}>
+          <div className={styles.topBarLeft}>
+            <button
+              type="button"
+              aria-label={es ? "Abrir navegación" : "Open navigation"}
+              className={styles.mobileToggle}
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu size={18} aria-hidden="true" />
+            </button>
+
+            {isCreator && activeCreatorProfile ? (
+              <div className={styles.breadcrumb}>
+                <span className={styles.crumbMuted}>
+                  {activeCreatorProfile.name}
+                </span>
+                <ChevronRight
+                  size={14}
+                  className={styles.crumbSep}
+                  aria-hidden="true"
+                />
+                <span className={styles.topBarTitle}>{topTitle}</span>
+                <span className={styles.syncPill}>
+                  <span className={styles.syncDot} aria-hidden="true" />
+                  <span>
+                    {activeCreatorProfile.channels.length}/4{" "}
+                    {es ? "conectadas" : "synced"}
+                  </span>
+                </span>
+              </div>
+            ) : (
+              <div className={styles.breadcrumb}>
+                <span className={styles.crumbMuted}>{workspaceName}</span>
+                <ChevronRight
+                  size={14}
+                  className={styles.crumbSep}
+                  aria-hidden="true"
+                />
+                <span className={styles.topBarTitle}>{topTitle}</span>
+                <span className={styles.syncPill}>
+                  <span className={styles.syncDot} aria-hidden="true" />
+                  <span>{es ? "2 activas" : "2 active"}</span>
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.topBarRight}>
+            {isCreator ? (
+              <Link
+                href="/app/creator/settings"
+                className={styles.trialBadgeLink}
+              >
+                <Sparkles size={13} aria-hidden="true" />
+                <span>
+                  {profile.creatorPlan.toUpperCase()} ·{" "}
+                  {es ? "14 días gratis" : "14-day trial"}
+                </span>
+              </Link>
+            ) : (
+              <Link href="/app/brand/payouts" className={styles.trialBadgeLink}>
+                <Sparkles size={13} aria-hidden="true" />
+                <span>
+                  {es ? "PRO · 14 días gratis" : "PRO · 14-day trial"}
+                </span>
+              </Link>
+            )}
+            <LanguageSwitcher compact />
+          </div>
+        </header>
+
+        <div className={styles.content}>{children}</div>
+      </div>
+    </div>
+  );
+}

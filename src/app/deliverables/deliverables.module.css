@@ -1,0 +1,505 @@
+.page {
+  min-height: 100%;
+  background:
+    radial-gradient(
+      ellipse 78% 420px at 50% 0%,
+      #dfe8ff 0%,
+      #eef2ff 45%,
+      transparent 80%
+    ),
+    var(--color-canvas);
+  padding: clamp(1.6rem, 3.6vw, 2.75rem) 0 clamp(2.25rem, 5vw, 3.5rem);
+  font-family: var(--font-landing);
+  color: var(--color-ink);
+}
+
+.container {
+  width: min(92%, 1240px);
+  margin-inline: auto;
+  display: grid;
+  gap: clamp(1.35rem, 2.6vw, 1.9rem);
+}
+
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.titleBlock {
+  display: grid;
+  gap: 0.48rem;
+  max-width: 720px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  width: fit-content;
+  padding: 0.34rem 0.82rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #d7dff4;
+  box-shadow: 0 2px 6px rgba(23, 28, 55, 0.05);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-action-strong);
+}
+
+.eyebrowDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-action);
+}
+
+.eyebrowMuted {
+  color: var(--color-ink-muted);
+  font-weight: 500;
+}
+
+.title {
+  font-family: var(--font-landing);
+  font-size: clamp(2.05rem, 4vw, 3rem);
+  font-weight: 670;
+  line-height: 1.06;
+  letter-spacing: -0.044em;
+  color: var(--color-ink);
+}
+
+.subtitle {
+  font-size: clamp(0.95rem, 1.2vw, 1.04rem);
+  line-height: 1.54;
+  letter-spacing: -0.012em;
+  color: var(--color-ink-muted);
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.presetButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 42px;
+  padding: 0.5rem 1.05rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 2px 6px rgba(23, 28, 55, 0.05);
+  color: var(--color-ink-body);
+  font-size: 0.85rem;
+  font-weight: 590;
+  letter-spacing: -0.014em;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.presetButton:hover {
+  border-color: #b7c3e2;
+  color: var(--color-ink);
+  box-shadow: 0 5px 12px rgba(23, 28, 55, 0.09);
+}
+
+.presetButtonActive {
+  background: #f0f4ff;
+  border-color: var(--color-action);
+  color: var(--color-action-strong);
+  box-shadow: 0 0 0 3px var(--color-action-tint);
+}
+
+.presetPassIcon {
+  color: var(--color-paid);
+}
+
+.presetWarnIcon {
+  color: var(--color-pending);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.25rem, 2.5vw, 1.75rem);
+  align-items: start;
+}
+
+.formCard {
+  padding: clamp(1.3rem, 2.6vw, 1.8rem);
+  border-radius: 28px;
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 20px 54px -26px rgba(29, 50, 114, 0.16),
+    0 3px 10px -4px rgba(23, 28, 55, 0.06),
+    0 0 0 1px var(--color-line);
+  display: grid;
+  gap: 1.2rem;
+}
+
+.demoBanner {
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  background: var(--color-canvas);
+  border: 1px solid #e3e8f6;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+
+.demoBanner a {
+  color: var(--color-action);
+  font-weight: 620;
+}
+
+.demoBanner a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.42rem;
+}
+
+.label {
+  font-size: 0.74rem;
+  font-weight: 640;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-ink-muted);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid #dce2f0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-landing);
+  font-size: 0.92rem;
+  letter-spacing: -0.01em;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.input {
+  height: 44px;
+  padding: 0 0.9rem;
+}
+
+.textarea {
+  padding: 0.75rem 0.9rem;
+  line-height: 1.54;
+  resize: vertical;
+}
+
+.input:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--color-action);
+  box-shadow: 0 0 0 4px var(--color-action-tint);
+}
+
+.checkRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.checkPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  padding: 0.45rem 0.82rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: var(--color-canvas);
+  color: var(--color-ink-body);
+  font-size: 0.8rem;
+  font-weight: 560;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.checkPill:hover {
+  border-color: #b7c3e2;
+}
+
+.checkPill[data-checked="true"] {
+  background: var(--color-action-tint);
+  border-color: #a6b9f7;
+  color: var(--color-action-strong);
+  font-weight: 610;
+}
+
+.checkPill input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--color-action);
+  cursor: pointer;
+}
+
+/* Right Report Column */
+.emptyCard {
+  padding: clamp(2.25rem, 5vw, 3.5rem) clamp(1.5rem, 3.5vw, 2.5rem);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, #eef3ff 0%, transparent 72%),
+    var(--color-surface);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 20px 54px -26px rgba(29, 50, 114, 0.14),
+    0 0 0 1px var(--color-line);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+}
+
+.emptyIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #eef2ff 0%, #dbe4ff 100%);
+  border: 1px solid #cedaff;
+  color: var(--color-action);
+  display: grid;
+  place-items: center;
+}
+
+.emptyCard h2 {
+  font-family: var(--font-landing);
+  font-size: 1.38rem;
+  font-weight: 650;
+  letter-spacing: -0.032em;
+  color: var(--color-ink);
+}
+
+.emptyCard p {
+  font-size: 0.94rem;
+  line-height: 1.56;
+  color: var(--color-ink-muted);
+  max-width: 44ch;
+}
+
+.emptyFeatures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.emptyPill {
+  padding: 0.32rem 0.75rem;
+  border-radius: 999px;
+  background: var(--color-canvas);
+  border: 1px solid #e2e7f4;
+  font-size: 0.78rem;
+  font-weight: 560;
+  color: var(--color-ink-body);
+}
+
+.reportCard {
+  border-radius: 28px;
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 22px 58px -26px rgba(29, 50, 114, 0.18),
+    0 3px 10px -4px rgba(23, 28, 55, 0.06),
+    0 0 0 1px var(--color-line);
+  overflow: hidden;
+}
+
+.scoreBanner {
+  padding: clamp(1.3rem, 2.6vw, 1.75rem);
+  color: #ffffff;
+  background:
+    radial-gradient(ellipse at 90% 114%, #30488c, transparent 58%),
+    linear-gradient(122deg, #273052, var(--color-ink) 48%, #0f142a);
+  display: grid;
+  gap: 0.85rem;
+}
+
+.bannerTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.bannerBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.verdictPass {
+  padding: 0.24rem 0.68rem;
+  border-radius: 999px;
+  background: var(--color-lime);
+  color: var(--color-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.verdictChanges {
+  padding: 0.24rem 0.68rem;
+  border-radius: 999px;
+  background: #fde68a;
+  color: #78350f;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sourceText {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.scoreRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.scoreTitle {
+  font-family: var(--font-landing);
+  font-size: clamp(1.5rem, 2.6vw, 1.95rem);
+  font-weight: 660;
+  letter-spacing: -0.038em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.scoreBarTrack {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.scoreBarFillPass {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-lime);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scoreBarFillWarn {
+  height: 100%;
+  border-radius: 999px;
+  background: #fbbf24;
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.summaryText {
+  font-size: 0.9rem;
+  line-height: 1.52;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.reportBody {
+  padding: clamp(1.25rem, 2.5vw, 1.7rem);
+  display: grid;
+  gap: 1.15rem;
+}
+
+.checksList {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.checkCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  border: 1px solid #e4e9f7;
+  background: #f9fbff;
+}
+
+.checkCardFail {
+  border-color: #f6c9c9;
+  background: #fef6f6;
+}
+
+.checkIconPass {
+  color: var(--color-paid);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.checkIconFail {
+  color: var(--color-error);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.checkContent {
+  display: grid;
+  gap: 0.16rem;
+}
+
+.checkLabel {
+  font-size: 0.92rem;
+  font-weight: 630;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+}
+
+.checkEvidence {
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: var(--color-ink-body);
+}
+
+.decisionBar {
+  padding-top: 1rem;
+  border-top: 1px solid #ebeff8;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 960px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 540px) {
+  .twoCol,
+  .decisionBar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

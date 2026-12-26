@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import "./globals.css";
+import { AppProviders } from "@/components/AppProviders";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 
 export const metadata: Metadata = {
   applicationName: "Onset",
   title: "Onset",
-  description: "Find UGC creators, share campaign briefs and review creator submissions with Onset.",
+  description:
+    "Find UGC creators, share campaign briefs and review creator submissions with Onset.",
   icons: { icon: { url: "/onset.svg?v=2", type: "image/svg+xml" } },
 };
 
@@ -24,28 +26,13 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <SiteHeader />
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
-        <footer className="border-t border-line bg-surface mt-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-ink-muted">
-            <div className="flex items-center gap-2.5">
-              <Image src="/onset.svg" alt="" width={24} height={24} />
-              <span className="[font-family:var(--font-landing)] font-bold text-ink">
-                Onset
-              </span>
-              <span className="text-ink-faint">·</span>
-              <span>Built for AWS Amplify Your Ideas (#commercial-potential)</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs">
-              <span>AWS Amplify Gen 3</span>
-              <span>PostgreSQL 17 + RLS</span>
-              <span>Amazon S3</span>
-              <span>Amazon Bedrock</span>
-            </div>
-          </div>
-        </footer>
+        <AppProviders>
+          <SiteHeader />
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+        </AppProviders>
       </body>
     </html>
   );

@@ -1,29 +1,94 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { startTransition, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, CircleMinus,
-  Pause, Play, RotateCcw, Volume2, VolumeX,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  CircleMinus,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
+import {
+  Alert,
+  Badge,
+  ButtonAccentIcon,
+  OnsetButton,
+  OnsetButtonLink,
+  SegmentedControl,
+} from "@/components/ui";
+import styles from "./demo.module.css";
 
 type Role = "brand" | "creator";
 type Stage = "draft" | "review" | "approved" | "changes";
 
 // These are hand-annotated moments in the two bundled clips, independent of any model.
 const comparisons = [
-  { name: "Paid disclosure", time: 0, evidence: "The revision displays #Ad from the first frame.", fixed: true },
-  { name: "Brand name", time: 1, evidence: "Orbit Notes appears in the top left of both clips.", fixed: false },
-  { name: "Product demo", time: 4, evidence: "The app organizes loose notes into three tasks.", fixed: false },
-  { name: "Call to action", time: 7, evidence: "The revision adds “Try Orbit Notes free” and “Link in bio”.", fixed: true },
-  { name: "Length", time: 8, evidence: "Both cuts run for exactly nine seconds.", fixed: false },
+  {
+    name: "Paid disclosure",
+    time: 0,
+    evidence: "The revision displays #Ad from the first frame.",
+    fixed: true,
+  },
+  {
+    name: "Brand name",
+    time: 1,
+    evidence: "Orbit Notes appears in the top left of both clips.",
+    fixed: false,
+  },
+  {
+    name: "Product demo",
+    time: 4,
+    evidence: "The app organizes loose notes into three tasks.",
+    fixed: false,
+  },
+  {
+    name: "Call to action",
+    time: 7,
+    evidence: "The revision adds “Try Orbit Notes free” and “Link in bio”.",
+    fixed: true,
+  },
+  {
+    name: "Length",
+    time: 8,
+    evidence: "Both cuts run for exactly nine seconds.",
+    fixed: false,
+  },
 ];
 
-const clips = ["Original", "Revision"];
-const stamp = (seconds: number) => "0:" + String(Math.floor(seconds)).padStart(2, "0");
+const ROLE_OPTIONS = [
+  { value: "brand" as const, label: "Brand" },
+  { value: "creator" as const, label: "Creator" },
+];
+
+const clips = [
+  { name: "Original", version: "V1", score: "3/5" },
+  { name: "Revision", version: "V2", score: "5/5" },
+];
+
+const stamp = (seconds: number) =>
+  "0:" + String(Math.floor(seconds)).padStart(2, "0");
+
+function stageBadge(stage: Stage): {
+  label: string;
+  tone: "neutral" | "accent" | "success" | "lime";
+} {
+  if (stage === "approved") return { label: "Approved", tone: "success" };
+  if (stage === "changes") return { label: "Changes requested", tone: "lime" };
+  if (stage === "review") return { label: "Ready for review", tone: "accent" };
+  return { label: "Draft cut", tone: "neutral" };
+}
 
 export function ClipComparison({ initialRole }: { initialRole: Role }) {
-  const [role, setRole] = useState(initialRole);
-  const [stage, setStage] = useState<Stage>(initialRole === "brand" ? "review" : "draft");
+  const [role, setRole] = useState<Role>(initialRole);
+  const [stage, setStage] = useState<Stage>(
+    initialRole === "brand" ? "review" : "draft",
+  );
   const [comment, setComment] = useState("");
   const [writing, setWriting] = useState(false);
   const [selected, setSelected] = useState(0);
@@ -33,7 +98,10 @@ export function ClipComparison({ initialRole }: { initialRole: Role }) {
   const [failed, setFailed] = useState(false);
   const players = useRef<(HTMLVideoElement | null)[]>([]);
   const board = useRef<HTMLDivElement>(null);
+
   const isBrand = role === "brand";
+  const activeMoment = comparisons[selected];
+  const currentStage = stageBadge(stage);
 
   function pause() {
     players.current.forEach((v) => v?.pause());
@@ -41,7 +109,9 @@ export function ClipComparison({ initialRole }: { initialRole: Role }) {
   }
 
   function seek(at: number) {
-    players.current.forEach((v) => { if (v) v.currentTime = at; });
+    players.current.forEach((v) => {
+      if (v) v.currentTime = at;
+    });
     setTime(at);
   }
 
@@ -67,164 +137,489 @@ export function ClipComparison({ initialRole }: { initialRole: Role }) {
     }
   }
 
+  function switchRole(next: Role) {
+    startTransition(() => {
+      setRole(next);
+    });
+  }
+
   function reset() {
     select(0);
-    setRole(initialRole);
-    setStage(initialRole === "brand" ? "review" : "draft");
-    setComment("");
-    setWriting(false);
-    setMuted(true);
-    setFailed(false);
+    startTransition(() => {
+      setRole(initialRole);
+      setStage(initialRole === "brand" ? "review" : "draft");
+      setComment("");
+      setWriting(false);
+      setMuted(true);
+      setFailed(false);
+    });
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-7 sm:pt-10 space-y-6">
-      <div className="flex flex-wrap justify-between items-end gap-4">
-        <div>
-          <p className="flex items-center gap-2 font-semibold text-xs text-action tracking-wide">
-            <span className="size-2 rounded-full bg-action" /> INTERACTIVE DEMO
-            <span className="text-ink-muted font-medium tracking-normal">· Sample campaign</span>
-          </p>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-ink tracking-tight mt-2">Orbit Notes</h1>
-          <p className="text-sm text-ink-muted mt-2">One brief · Two cuts · 9 seconds each</p>
-        </div>
-        <div className="flex gap-3 items-center">
-          <div className="flex rounded-lg border border-line bg-surface p-1" role="group" aria-label="Demo perspective">
-            {(["brand", "creator"] as const).map((name) => (
-              <button key={name} type="button" aria-pressed={role === name}
-                onClick={() => setRole(name)}
-                className={`px-4 py-2 rounded-md text-sm font-semibold cursor-pointer ${role === name ? "bg-ink text-white" : "text-ink-muted hover:bg-canvas"}`}>
-                {name === "brand" ? "Brand" : "Creator"}
-              </button>
-            ))}
+    <div className={styles.page}>
+      <div className={styles.container}>
+        <header className={styles.headerRow}>
+          <div className={styles.titleBlock}>
+            <p className={styles.eyebrow}>
+              <span className={styles.eyebrowDot} aria-hidden="true" />
+              <span>Interactive demo</span>
+              <span className={styles.eyebrowMuted}>· Sample campaign</span>
+            </p>
+            <h1 className={styles.title}>Orbit Notes</h1>
+            <div className={styles.metaRow}>
+              <span>One brief · Two cuts · 9 seconds each</span>
+              <Badge tone={currentStage.tone}>{currentStage.label}</Badge>
+            </div>
           </div>
-          <button onClick={reset} className="flex items-center gap-1 text-sm font-medium text-ink-muted cursor-pointer hover:text-action">
-            <RotateCcw size={15} />Reset
-          </button>
-        </div>
-      </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1.08fr_1fr]">
-        <div ref={board} className="bg-ink text-white rounded-2xl p-3 sm:p-5 min-w-0 scroll-mt-32 sm:scroll-mt-20">
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            {clips.map((name, index) => (
-              <div key={name} className="min-w-0">
-                <div className="flex items-center justify-between pb-3 text-xs sm:text-sm">
-                  <span className="font-semibold">{name}</span>
-                  <span className={`font-mono font-bold ${index ? "text-lime" : "text-white/75"}`}>{index ? "5/5" : "3/5"}</span>
+          <div className={styles.controls}>
+            <SegmentedControl
+              label="Demo perspective"
+              value={role}
+              options={ROLE_OPTIONS}
+              onChange={switchRole}
+              className={styles.roleSwitch}
+            />
+            <button
+              type="button"
+              onClick={reset}
+              className={styles.resetButton}
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          </div>
+        </header>
+
+        <div className={styles.workspace}>
+          <div ref={board} className={styles.stageCard}>
+            <div className={styles.videoGrid}>
+              {clips.map((clip, index) => (
+                <div key={clip.name} className={styles.clipColumn}>
+                  <div className={styles.clipHead}>
+                    <span className={styles.clipLabel}>
+                      <span>{clip.name}</span>
+                      <span className={styles.clipVersion}>{clip.version}</span>
+                    </span>
+                    <span
+                      className={[
+                        styles.scoreBadge,
+                        index ? styles.scoreBadgePass : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {clip.score}
+                    </span>
+                  </div>
+
+                  <div
+                    className={[
+                      styles.videoFrame,
+                      index && activeMoment.fixed
+                        ? styles.videoFrameHighlight
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    onClick={() => void togglePlay()}
+                  >
+                    <video
+                      className={styles.video}
+                      ref={(node) => {
+                        players.current[index] = node;
+                      }}
+                      src={`/demo/orbit-v${index + 1}.mp4`}
+                      poster={`/demo/orbit-v${index + 1}.jpg`}
+                      playsInline
+                      muted={!index || muted}
+                      preload="metadata"
+                      aria-label={clip.name + " Orbit Notes clip"}
+                      aria-describedby="clip-description"
+                      onError={() => {
+                        pause();
+                        setFailed(true);
+                      }}
+                      onEnded={pause}
+                      onTimeUpdate={
+                        index
+                          ? undefined
+                          : (event) => {
+                              const t = event.currentTarget.currentTime;
+                              setTime(t);
+                              const revision = players.current[1];
+                              if (
+                                playing &&
+                                revision &&
+                                Math.abs(t - revision.currentTime) > 0.12
+                              ) {
+                                revision.currentTime = t;
+                              }
+                            }
+                      }
+                    />
+                  </div>
                 </div>
-                <video
-                  className="block rounded-lg w-full aspect-[9/16] bg-black object-cover"
-                  ref={(node) => { players.current[index] = node; }}
-                  src={`/demo/orbit-v${index + 1}.mp4`} poster={`/demo/orbit-v${index + 1}.jpg`}
-                  playsInline muted={!index || muted} preload="metadata" aria-label={name + " Orbit Notes clip"}
-                  aria-describedby="clip-description"
-                  onError={() => { pause(); setFailed(true); }}
-                  onEnded={pause}
-                  onTimeUpdate={index ? undefined : (event) => {
-                    const t = event.currentTarget.currentTime;
-                    setTime(t);
-                    const revision = players.current[1];
-                    if (playing && revision && Math.abs(t - revision.currentTime) > 0.12) revision.currentTime = t;
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-3 sm:gap-4 items-center mt-4">
-            <button type="button" aria-label={playing ? "Pause both videos" : "Play both videos"} onClick={togglePlay}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lime text-ink cursor-pointer hover:brightness-95">
-              {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-            </button>
-            <input type="range" aria-label="Video time" min={0} max={9} step={0.05} value={time}
-              onChange={(e) => { pause(); seek(Number(e.target.value)); }}
-              className="flex-1 min-w-0 accent-lime cursor-pointer" />
-            <span className="text-xs font-mono tabular-nums">{stamp(time)} / 0:09</span>
-            <button type="button" aria-label={muted ? "Unmute revision" : "Mute revision"}
-              className="cursor-pointer p-1" onClick={() => setMuted(!muted)}>
-              {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
-            </button>
-          </div>
-          <p id="clip-description" className="sr-only">
-            Both clips show scattered study notes turning into three checked tasks. The revision
-            adds an ad disclosure and a free trial invitation. Instrumental music only.
-          </p>
-          {failed && <p role="alert" className="mt-3 text-sm">Playback interrupted. Press play to retry or read the evidence.</p>}
-          <div className="mt-4 border-t border-white/15 pt-4 flex gap-3 items-start">
-            <span className="shrink-0 text-lime font-mono text-xs pt-0.5">{stamp(comparisons[selected].time)}</span>
-            <p className="text-sm text-white/90" aria-live="polite">{comparisons[selected].evidence}</p>
-          </div>
-        </div>
+              ))}
+            </div>
 
-        <div className="min-w-0 space-y-4">
-          <section className="card p-4 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-bold">Brief checklist</h2>
-              <span className="text-xs font-semibold rounded-sm bg-action-tint px-2 py-1 text-action">2 fixes</span>
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">Select a requirement to jump to the same moment in both cuts.</p>
-            <div className="grid grid-cols-[1fr_42px_42px_62px] gap-1 mt-4 mb-1 text-xs text-ink-muted font-semibold text-center">
-              <span className="text-left">Requirement</span><span>V1</span><span>V2</span><span>Time</span>
-            </div>
-            {comparisons.map((row, i) => (
-              <button type="button" key={row.name} onClick={() => select(i)} aria-pressed={selected === i}
-                className={`grid grid-cols-[1fr_42px_42px_62px] items-center gap-1 w-full border-t border-line py-3 text-sm text-left cursor-pointer hover:text-action ${selected === i ? "text-action" : "text-ink"}`}>
-                <span className="font-semibold">{row.name}</span>
-                {row.fixed ? <CircleMinus className="text-error mx-auto" aria-label="Missing in version 1" size={18} />
-                  : <CircleCheck className="text-paid mx-auto" aria-label="Passed in version 1" size={18} />}
-                <CircleCheck className="text-paid mx-auto" aria-label="Passed in version 2" size={18} />
-                <span className={`inline-flex gap-1 items-center justify-center font-mono text-xs py-1 rounded-sm ${selected === i ? "bg-action text-white" : "bg-canvas text-ink-body"}`}>
-                  {stamp(row.time)}<ChevronRight size={12} />
-                </span>
+            <div className={styles.playerBar}>
+              <button
+                type="button"
+                aria-label={playing ? "Pause both videos" : "Play both videos"}
+                onClick={() => void togglePlay()}
+                className={styles.playButton}
+              >
+                {playing ? (
+                  <Pause size={17} fill="currentColor" aria-hidden="true" />
+                ) : (
+                  <Play size={17} fill="currentColor" aria-hidden="true" />
+                )}
               </button>
-            ))}
-            <p className="text-xs text-ink-muted mt-2">Hand-marked examples · No live AI or payments</p>
-          </section>
-          <section className="card p-4 sm:p-6 space-y-3" aria-live="polite">
-            <h2 className="text-xl font-bold">{isBrand ? "Your decision" : "Your revision"}</h2>
-            {stage === "approved" ? (
-              <p className="text-paid font-semibold flex items-center gap-2"><Check size={18} />Revision approved in this demo</p>
-            ) : stage === "changes" ? (
-              <p className="text-sm break-words"><strong>Changes requested</strong> · {comment}</p>
-            ) : (
-              <p className="text-sm text-ink-body">
-                {isBrand ? "You asked Alex to add #Ad and a free trial invitation. Both are visible in the revision."
-                  : "The brand requested #Ad at the start and a free trial invitation at the end. Compare the cuts to check both edits."}
+
+              <div className={styles.scrubberWrap}>
+                <input
+                  type="range"
+                  aria-label="Video time"
+                  min={0}
+                  max={9}
+                  step={0.05}
+                  value={time}
+                  onChange={(event) => {
+                    pause();
+                    seek(Number(event.target.value));
+                  }}
+                  className={styles.range}
+                />
+                <div className={styles.momentTicks}>
+                  {comparisons.map((row, idx) => (
+                    <button
+                      key={row.name}
+                      type="button"
+                      style={{ left: `${(row.time / 9) * 100}%` }}
+                      aria-label={`Jump to ${row.name} at ${stamp(row.time)}`}
+                      onClick={() => select(idx)}
+                      className={[
+                        styles.tickButton,
+                        row.fixed ? styles.tickFixed : "",
+                        selected === idx ? styles.tickActive : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <span className={styles.tickDot} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <span className={styles.timecode}>{stamp(time)} / 0:09</span>
+
+              <button
+                type="button"
+                aria-label={muted ? "Unmute revision" : "Mute revision"}
+                className={styles.muteButton}
+                onClick={() => setMuted(!muted)}
+              >
+                {muted ? (
+                  <VolumeX size={17} aria-hidden="true" />
+                ) : (
+                  <Volume2 size={17} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            <p id="clip-description" className="sr-only">
+              Both clips show scattered study notes turning into three checked
+              tasks. The revision adds an ad disclosure and a free trial
+              invitation. Instrumental music only.
+            </p>
+
+            {failed && (
+              <p role="alert" className={styles.playbackAlert}>
+                Playback interrupted. Press play to retry or inspect the
+                evidence below.
               </p>
             )}
-            {stage === "draft" && (isBrand ? (
-              <button className="btn btn-secondary" onClick={() => setRole("creator")}>See creator’s draft <ArrowRight size={15} /></button>
-            ) : (
-              <button className="btn btn-accent" onClick={() => { setStage("review"); setRole("brand"); }}>
-                Submit revision for review <ArrowRight size={15} />
-              </button>
-            ))}
-            {stage === "review" && (isBrand ? writing ? (
-              <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (comment.trim()) setStage("changes"); }}>
-                <label className="block text-sm font-semibold">Feedback for Alex
-                  <textarea className="block mt-2 text-sm border border-line p-2 rounded-md w-full font-normal" required maxLength={300}
-                    value={comment} onChange={(e) => setComment(e.target.value)} />
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button disabled={!comment.trim()} className="btn btn-accent">Save feedback</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setWriting(false)}>Cancel</button>
+
+            <div className={styles.evidenceBar}>
+              <span className={styles.evidenceStamp}>
+                {stamp(activeMoment.time)}
+              </span>
+              <div className={styles.evidenceContent}>
+                <div className={styles.evidenceTitleRow}>
+                  <span className={styles.evidenceTitle}>
+                    {activeMoment.name}
+                  </span>
+                  {activeMoment.fixed && (
+                    <span className={styles.fixedTag}>Fixed in V2</span>
+                  )}
                 </div>
-              </form>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <button className="btn btn-accent" onClick={() => setStage("approved")}>Approve revision <Check size={16} /></button>
-                <button className="btn btn-secondary" onClick={() => setWriting(true)}>Request changes</button>
+                <p className={styles.evidenceText} aria-live="polite">
+                  {activeMoment.evidence}
+                </p>
               </div>
-            ) : (
-              <button className="btn btn-secondary" onClick={() => setRole("brand")}>Review as brand <ArrowUpRight size={15} /></button>
-            ))}
-            {(stage === "approved" || stage === "changes") && (
-              <button className="text-sm font-semibold text-action cursor-pointer" onClick={() => setRole(isBrand ? "creator" : "brand")}>
-                See {isBrand ? "creator" : "brand"} view →
-              </button>
-            )}
-          </section>
+            </div>
+          </div>
+
+          <div className={styles.sideColumn}>
+            <section className={styles.surfaceCard}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardTitle}>Brief checklist</h2>
+                <Badge tone="accent">2 fixes</Badge>
+              </div>
+              <p className={styles.cardSubtitle}>
+                Select a requirement to jump to the same moment in both cuts.
+              </p>
+
+              <div className={styles.tableHeader}>
+                <span>Requirement</span>
+                <span>V1</span>
+                <span>V2</span>
+                <span>Time</span>
+              </div>
+
+              <div className={styles.checklist}>
+                {comparisons.map((row, index) => {
+                  const active = selected === index;
+                  return (
+                    <button
+                      type="button"
+                      key={row.name}
+                      onClick={() => select(index)}
+                      aria-pressed={active}
+                      className={[
+                        styles.checkRow,
+                        active ? styles.checkRowActive : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <span className={styles.checkName}>{row.name}</span>
+                      {row.fixed ? (
+                        <CircleMinus
+                          className={styles.iconFail}
+                          aria-label="Missing in version 1"
+                          size={18}
+                        />
+                      ) : (
+                        <CircleCheck
+                          className={styles.iconPass}
+                          aria-label="Passed in version 1"
+                          size={18}
+                        />
+                      )}
+                      <CircleCheck
+                        className={styles.iconPass}
+                        aria-label="Passed in version 2"
+                        size={18}
+                      />
+                      <span
+                        className={[
+                          styles.timeChip,
+                          active ? styles.timeChipActive : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      >
+                        {stamp(row.time)}
+                        <ChevronRight size={12} aria-hidden="true" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className={styles.footnote}>
+                Hand-marked examples · No live AI or payments
+              </p>
+            </section>
+
+            <section className={styles.surfaceCard} aria-live="polite">
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardTitle}>
+                  {isBrand ? "Your decision" : "Your revision"}
+                </h2>
+                <Badge tone={currentStage.tone}>{currentStage.label}</Badge>
+              </div>
+
+              <div className={styles.decisionBody}>
+                {stage === "approved" ? (
+                  <Alert tone="success">
+                    Revision approved in this demo.
+                  </Alert>
+                ) : stage === "changes" ? (
+                  <Alert tone="warning">
+                    <span className="break-words">
+                      <strong>Changes requested</strong> · {comment}
+                    </span>
+                  </Alert>
+                ) : (
+                  <p className={styles.decisionCopy}>
+                    {isBrand
+                      ? "You asked Alex to add #Ad and a free trial invitation. Both are visible in the revision."
+                      : "The brand requested #Ad at the start and a free trial invitation at the end. Compare the cuts to check both edits."}
+                  </p>
+                )}
+
+                {stage === "draft" &&
+                  (isBrand ? (
+                    <div className={styles.actionRow}>
+                      <OnsetButton
+                        type="button"
+                        variant="secondary"
+                        onClick={() => switchRole("creator")}
+                      >
+                        <span>See creator’s draft</span>
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </OnsetButton>
+                    </div>
+                  ) : (
+                    <div className={styles.actionRow}>
+                      <OnsetButton
+                        type="button"
+                        variant="primary"
+                        onClick={() => {
+                          startTransition(() => {
+                            setStage("review");
+                            setRole("brand");
+                          });
+                        }}
+                      >
+                        <span>Submit revision for review</span>
+                        <ButtonAccentIcon>
+                          <ArrowRight size={16} />
+                        </ButtonAccentIcon>
+                      </OnsetButton>
+                    </div>
+                  ))}
+
+                {stage === "review" &&
+                  (isBrand ? (
+                    writing ? (
+                      <form
+                        className={styles.feedbackForm}
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          if (comment.trim()) {
+                            startTransition(() => setStage("changes"));
+                          }
+                        }}
+                      >
+                        <div className={styles.feedbackLabelRow}>
+                          <label htmlFor="demo-feedback">
+                            Feedback for Alex
+                          </label>
+                          <span className={styles.charCount}>
+                            {comment.length}/300
+                          </span>
+                        </div>
+                        <textarea
+                          id="demo-feedback"
+                          className={styles.textarea}
+                          required
+                          maxLength={300}
+                          placeholder="Note any timing, disclosure, or call-to-action tweak..."
+                          value={comment}
+                          onChange={(event) => setComment(event.target.value)}
+                        />
+                        <div className={styles.actionRow}>
+                          <OnsetButton
+                            type="submit"
+                            variant="primary"
+                            disabled={!comment.trim()}
+                          >
+                            <span>Save feedback</span>
+                          </OnsetButton>
+                          <OnsetButton
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setWriting(false)}
+                          >
+                            Cancel
+                          </OnsetButton>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className={styles.actionRow}>
+                        <OnsetButton
+                          type="button"
+                          variant="primary"
+                          onClick={() =>
+                            startTransition(() => setStage("approved"))
+                          }
+                        >
+                          <span>Approve revision</span>
+                          <ButtonAccentIcon>
+                            <Check size={16} />
+                          </ButtonAccentIcon>
+                        </OnsetButton>
+                        <OnsetButton
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setWriting(true)}
+                        >
+                          Request changes
+                        </OnsetButton>
+                      </div>
+                    )
+                  ) : (
+                    <div className={styles.actionRow}>
+                      <OnsetButton
+                        type="button"
+                        variant="secondary"
+                        onClick={() => switchRole("brand")}
+                      >
+                        <span>Review as brand</span>
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </OnsetButton>
+                    </div>
+                  ))}
+
+                {(stage === "approved" || stage === "changes") && (
+                  <button
+                    type="button"
+                    className={styles.switchLink}
+                    onClick={() => switchRole(isBrand ? "creator" : "brand")}
+                  >
+                    <span>See {isBrand ? "creator" : "brand"} view</span>
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
+
+        <aside className={styles.nextStrip} aria-label="Next steps">
+          <div className={styles.nextStripText}>
+            <strong>Ready to run this on your own campaign?</strong>
+            <span>
+              Draft a brief in Brand Studio or browse verified creators.
+            </span>
+          </div>
+          <div className={styles.actionRow}>
+            <OnsetButtonLink
+              href="/brand"
+              variant="primary"
+              size="md"
+              transitionTypes={["nav-forward"]}
+            >
+              <span>Open Brand Studio</span>
+              <ButtonAccentIcon>
+                <ArrowRight size={16} />
+              </ButtonAccentIcon>
+            </OnsetButtonLink>
+            <OnsetButtonLink
+              href="/creators"
+              variant="secondary"
+              size="md"
+              transitionTypes={["nav-forward"]}
+            >
+              Browse creators
+            </OnsetButtonLink>
+          </div>
+        </aside>
       </div>
     </div>
   );

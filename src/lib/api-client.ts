@@ -1,5 +1,6 @@
 "use client";
 
+import type { Me } from "./account-type";
 import { getAmplifyBrowserClient } from "./amplify-client";
 
 /** Calls this app's API as the signed-in user. A failure has the code of the error body. */
@@ -17,3 +18,10 @@ export async function callApi<T>(
   const value = response.status === 204 ? null : await response.json();
   return response.ok ? { data: value } : { code: String(value?.error?.code ?? "internal") };
 }
+
+/** For fetchQuery: callers at the same time share one request, and a later one reads again. */
+export const meQuery = (userId: string) => ({
+  queryKey: ["me", userId],
+  queryFn: () => callApi<Me>("/api/v1/me"),
+  staleTime: 0,
+});

@@ -9,30 +9,22 @@ import { Notice } from "@/components/Notice";
 import { countryName, type Brand } from "@/lib/brand-form";
 import { BrandEditor } from "./BrandEditor";
 
-/** A creator cannot have a brand with the same account. */
-export const CreatorNotice = ({ title }: { title: string }) => (
-  <Notice back title={title}>
-    <p className="text-ink-muted">
-      This account is a creator&apos;s. To create a brand, sign out and sign in with another email.
-    </p>
-  </Notice>
-);
+const createHref = "/onboarding?role=brand";
 
-type Props = { initial: Brand[]; isCreator: boolean; referral: string };
+type Props = { initial: Brand[]; isCreator: boolean };
 
-/** The brand the person owns, or the form to create it, and the ones they only belong to. */
-export function Brands({ initial, isCreator, referral }: Props) {
+/** The brand the person owns, and the ones they only belong to. A brand is created in the onboarding. */
+export function Brands({ initial, isCreator }: Props) {
   // The API decides who can change a brand. This only avoids a form that would be refused.
   const [owned, setOwned] = useState(initial.find(({ role }) => role === "owner"));
   const others = initial.filter(({ role }) => role !== "owner");
-  const [creating, setCreating] = useState(!others.length || referral !== "");
   const [unsaved, setUnsaved] = useState(false);
   const [status, setStatus] = useState("");
   // Saving closes the form and shows what was saved.
   const [closed, setClosed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
-  const showForm = Boolean(owned) || (creating && !isCreator);
+  const empty = !initial.length && !isCreator;
 
   // What had the focus goes away with each view, so the focus needs a new place.
   const id = owned?.id;
@@ -43,8 +35,25 @@ export function Brands({ initial, isCreator, referral }: Props) {
     shown.current = view;
   }, [view]);
 
-  if (isCreator && !initial.length) {
-    return <CreatorNotice title="Brand profile" />;
+  useEffect(() => {
+    if (empty) router.replace(createHref);
+  }, [empty, router]);
+
+  if (empty) {
+    return (
+      <Notice title="Create your brand">
+        <p role="status" className="text-ink-muted">Opening your brand setup...</p>
+      </Notice>
+    );
+  }
+  if (!initial.length) {
+    return (
+      <Notice back title="Brand profile">
+        <p className="text-ink-muted">
+          This account is a creator&apos;s. To create a brand, sign out and sign in with another email.
+        </p>
+      </Notice>
+    );
   }
 
   return (
@@ -55,15 +64,9 @@ export function Brands({ initial, isCreator, referral }: Props) {
         tabIndex={-1}
         className="scroll-mt-32 text-3xl font-extrabold tracking-tight outline-none sm:text-4xl"
       >
-        {owned ? "Your brand" : showForm ? "Create your brand" : "Your brands"}
+        {owned ? "Your brand" : "Your brands"}
       </h1>
-      {showForm && !closed && (
-        <p className="mt-3 text-ink-muted">
-          {owned
-            ? "Keep these details up to date."
-            : "You will be its owner. You can change these details later."}
-        </p>
-      )}
+      {owned && !closed && <p className="mt-3 text-ink-muted">Keep these details up to date.</p>}
       <div role="status">
         {status && (
           <p className="mt-5 flex gap-2 rounded-md bg-paid-bg px-4 py-3 font-medium text-paid">
@@ -82,7 +85,7 @@ export function Brands({ initial, isCreator, referral }: Props) {
             A few questions about what you are looking for. You can stop and continue later.
           </p>
           <Link
-            href="/brand-onboarding"
+            href={createHref}
             className="btn btn-primary"
             onNavigate={(event) => {
               if (unsaved && !window.confirm("Leave without saving your changes?"))
@@ -114,28 +117,26 @@ export function Brands({ initial, isCreator, referral }: Props) {
           </div>
         </div>
       )}
-      {showForm && !closed && (
+      {owned && !closed && (
         <BrandEditor
-          key={id ?? "new"}
+          key={id}
           brand={owned}
-          referral={referral}
           onEdit={(changed) => {
             setUnsaved(changed);
             setStatus("");
           }}
           onSaved={(brand) => {
             setUnsaved(false);
-            setStatus(owned ? "Your changes were saved." : "Your brand is ready.");
-            setClosed(Boolean(owned));
+            setStatus("Your changes were saved.");
+            setClosed(true);
             setOwned(brand);
-            if (!owned) router.push("/brand-onboarding");
           }}
         />
       )}
 
       {others.length > 0 && (
         <section className="mt-10" aria-label="Brands you belong to">
-          {showForm && <h2 className="font-bold">Brands you belong to</h2>}
+          {owned && <h2 className="font-bold">Brands you belong to</h2>}
           <ul className="mt-3 space-y-3">
             {others.map((brand) => (
               <li key={brand.id}>
@@ -146,10 +147,10 @@ export function Brands({ initial, isCreator, referral }: Props) {
           <p className="mt-3 text-sm text-ink-muted">Only the owner of a brand can change it.</p>
         </section>
       )}
-      {!showForm && !isCreator && (
-        <button type="button" onClick={() => setCreating(true)} className="btn btn-secondary mt-6">
+      {!owned && !isCreator && (
+        <Link href={createHref} className="btn btn-secondary mt-6">
           Create your own brand
-        </button>
+        </Link>
       )}
     </div>
   );

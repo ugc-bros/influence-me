@@ -272,6 +272,70 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/usernames/{username}:
+    parameters:
+      - name: username
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Creator]
+      summary: Check whether a username is free
+      description: The caller's own counts as available. It reserves nothing; saving the profile decides.
+      operationId: checkUsername
+      responses:
+        "200":
+          description: Whether it is free and, if it is not, others that are.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [username, available, suggestions]
+                properties:
+                  username: { type: string }
+                  available: { type: boolean }
+                  suggestions: { type: array, maxItems: 3, items: { type: string } }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/creator/onboarding:
+    get:
+      tags: [Creator]
+      summary: Read the Creator's onboarding answers
+      operationId: getCreatorOnboarding
+      responses:
+        "200":
+          description: The answers. Each one is null while it is missing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatorOnboarding" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+    patch:
+      tags: [Creator]
+      summary: Save the Creator's onboarding answers
+      description: Changes the answers that arrive; a null one counts as missing. An answer can change, but not go back to empty.
+      operationId: updateCreatorOnboarding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatorOnboarding" }
+            example: { goal: ugc_deals }
+      responses:
+        "200":
+          description: All the answers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatorOnboarding" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/me/creator/niches:
     put:
       tags: [Creator]
@@ -823,8 +887,9 @@ components:
           description: 3 to 30 unaccented letters, numbers or underscores. Saved in lowercase.
           pattern: "^[A-Za-z0-9_]{3,30}$"
         display_name: { type: string, minLength: 1, maxLength: 80 }
+        country: { type: string, description: ISO 3166-1 alpha-2 code., examples: [MX] }
         state:
-          description: An empty text erases it.
+          description: Only for Mexico. An empty text erases it.
           anyOf:
             - $ref: "#/components/schemas/State"
             - { type: string, const: "" }
@@ -835,11 +900,12 @@ components:
         bio: { type: string, maxLength: 300 }
     Creator:
       type: object
-      required: [id, username, display_name, state, languages, tagline, bio, niches, social_accounts, status, level, referral_code, has_rfc, academy_certified_at]
+      required: [id, username, display_name, country, state, languages, tagline, bio, niches, social_accounts, status, level, referral_code, has_rfc, academy_certified_at]
       properties:
         id: { type: string, format: uuid }
         username: { type: string }
         display_name: { type: string }
+        country: { type: [string, "null"], description: ISO 3166-1 alpha-2 code. }
         state:
           anyOf:
             - $ref: "#/components/schemas/State"
@@ -860,9 +926,21 @@ components:
         referral_code: { type: string }
         has_rfc: { type: boolean }
         academy_certified_at: { type: [string, "null"], format: date-time }
+    CreatorOnboarding:
+      type: object
+      properties:
+        goal:
+          type: [string, "null"]
+          description: What the Creator wants the platform for.
+          enum: [grow_personal, ugc_deals, multi_brand, null]
+        plan:
+          type: [string, "null"]
+          description: The plan that interests them. It is not a Subscription.
+          enum: [starter, pro, studio, null]
+        plan_months: { type: [integer, "null"], enum: [1, 6, 12, null], description: How often they would rather pay. }
     SocialPlatform:
       type: string
-      enum: [tiktok, instagram, youtube]
+      enum: [tiktok, instagram, youtube, facebook]
     SocialAccountInput:
       type: object
       required: [platform, handle, url]
@@ -870,7 +948,7 @@ components:
         platform: { $ref: "#/components/schemas/SocialPlatform" }
         handle:
           type: string
-          description: With or without `@`, up to 30 characters. Saved without `@` and in lowercase.
+          description: With or without `@`, up to 30 characters, or 50 on Facebook. Saved without `@` and in lowercase.
           examples: ["@ana_ugc"]
         url:
           type: string

@@ -15,7 +15,7 @@ The three meet at the Contract: the Brand draws it up, the Creator fulfils it an
 The tables of the three journeys exist. With the API you can already:
 
 - sign in and accept the terms (step 1 of all three);
-- create and edit the Creator's profile, with their niches, social accounts and private details (step 2, without portfolio or test videos);
+- create and edit the Creator's profile, with their niches, social accounts, onboarding answers and private details (step 2, without portfolio or test videos);
 - save and read their Tax data (step 3, without the Payout account);
 - create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers (part of the Brand's step 2);
 - read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
@@ -46,7 +46,7 @@ flowchart TD
 | Step | What they do | Tables that change |
 | --- | --- | --- |
 | 1. Signs in | Signs in with Google, Apple or an email code, and accepts the terms. | `users`, `terms_acceptances` |
-| 2. Builds their profile | Chooses their username and fills in tagline, bio, niches, social accounts and portfolio. Records their test video with a sample brief, or enters with the academy certificate. | `creators` (`status = onboarding`), `creator_private_details`, `creator_niches`, `social_accounts`, `portfolio_videos`, `creator_test_videos` |
+| 2. Builds their profile | Says what they want the platform for and which plan interests them, chooses their username and fills in country, tagline, bio, niches, social accounts and portfolio. Records their test video with a sample brief, or enters with the academy certificate. | `creators` (`status = onboarding`), `creator_onboarding_answers`, `creator_private_details`, `creator_niches`, `social_accounts`, `portfolio_videos`, `creator_test_videos` |
 | 3. Tax data and Payout account | Gives their RFC (optional) and opens their Payout account in Stripe, where their bank account number (CLABE) lives. | `creator_tax_profiles`, `creators.has_rfc`, `creator_payout_accounts` |
 | 4. Submits for review | Submits once they have a complete profile, an identity validated by Stripe and a test video (or the academy certificate). An Admin reviews the profile and the video, and approves or rejects them. If rejected, they go back to building their profile. | `creators.status → in_review`. When approved: `→ active`, the first row of `creator_level_changes` (`reason = initial`, Bronze) and `creator_test_videos.reviewed_by`. When rejected: `→ onboarding`. |
 | 5. Looks for Campaigns | Sees the open Campaigns whose minimum Level they meet. | Only reads `campaigns` |
@@ -105,6 +105,8 @@ The API already saves the step, the Brand's data and the answers, which go in [`
 | `build` | Creates that Campaign as a draft, with a title and a brief written by the AI. | The ones of `plan`. Creates a row in `campaigns` | Yes | `POST .../onboarding/build` |
 
 The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Subscription, which is chosen in step 3 of the journey.
+
+**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. Until `plan` and `build` exist, it ends in a summary of the answers. Without a session, the same address is a demo that saves nothing.
 
 **Reading the link.** The AI proposes a category from the `sectors` catalog; the Brand can write another. Nothing is saved until the Brand confirms it. The API only opens public addresses, also after a redirect, and limits the size and the time of the reading. The logo waits until files can be uploaded.
 

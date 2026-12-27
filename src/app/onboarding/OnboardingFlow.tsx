@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { DisplayCurrency } from "@/lib/markets";
+import { useLocale } from "@/lib/i18n";
 import { useAccount } from "@/lib/use-account";
 import type { CreatorPlanId } from "@/lib/workspace-preview";
 import { BrandOnboarding } from "./BrandOnboarding";
+import { BrandSetup } from "./BrandSetup";
 import { CreatorOnboarding } from "./CreatorOnboarding";
+import { CreatorSetup } from "./CreatorSetup";
 
 const ROLE_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -23,22 +25,28 @@ export function OnboardingFlow({
   initialCurrency?: DisplayCurrency;
 }) {
   const [mode, setMode] = useState<"brand" | "creator">(initialMode);
-  const router = useRouter();
   const account = useAccount();
-  // This brand flow is a preview kept in the browser. An account has the one that saves.
-  const saves = mode === "brand" && account.kind === "signed-in";
+  const es = useLocale()[0] === "es";
 
-  useEffect(() => {
-    if (saves) router.replace("/brand-onboarding");
-  }, [saves, router]);
-
-  if (saves || (mode === "brand" && account.kind === "loading")) {
+  if (account.kind === "signed-in") {
+    return mode === "creator" ? (
+      <CreatorSetup key={account.id} userId={account.id} initialCurrency={initialCurrency} onSwitchToBrand={() => setMode("brand")} />
+    ) : (
+      <BrandSetup key={account.id} userId={account.id} onSwitchToCreator={() => setMode("creator")} />
+    );
+  }
+  // Until the session is known, the demo could take answers that are never saved.
+  if (account.kind === "loading" || account.kind === "error") {
+    const failed = account.kind === "error";
     return (
-      <p role="status" className="px-4 py-14 text-center text-sm text-ink-muted">
-        Opening your brand setup...
+      <p role={failed ? "alert" : "status"} className={`px-4 py-14 text-center text-sm ${failed ? "text-error" : "text-ink-muted"}`}>
+        {failed
+          ? es ? "No pudimos comprobar tu sesión. Recarga la página para intentarlo de nuevo." : "Unable to check your session. Reload to try again."
+          : es ? "Abriendo tu registro..." : "Opening your setup..."}
       </p>
     );
   }
+  const signInHref = account.kind === "signed-out" ? `/login?next=${encodeURIComponent(`/onboarding?role=${mode}`)}` : undefined;
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -62,6 +70,7 @@ export function OnboardingFlow({
             initialEmail={initialEmail}
             initialCurrency={initialCurrency}
             onSwitchToBrand={() => setMode("brand")}
+            signInHref={signInHref}
           />
         </motion.div>
       ) : (
@@ -83,6 +92,7 @@ export function OnboardingFlow({
             initialEmail={initialEmail}
             initialCurrency={initialCurrency}
             onSwitchToCreator={() => setMode("creator")}
+            signInHref={signInHref}
           />
         </motion.div>
       )}

@@ -23,6 +23,7 @@ begin
     values (creator, 'rfc-' || tag, 'Ana García', '626', '44100', now());
   insert into public.creator_payout_accounts (creator_id, stripe_account_id, transfers_status, synced_at)
     values (creator, 'acct_' || tag, 'active', now());
+  insert into public.creator_onboarding_answers (creator_id, goal) values (creator, 'ugc_deals');
   insert into public.creator_niches (creator_id, niche_id) select creator, id from public.niches where key = 'food';
   insert into public.social_accounts (creator_id, platform, handle, url, verification)
     values (creator, 'tiktok', tag, 'https://tiktok.example/' || tag, 'declared') returning id into account;

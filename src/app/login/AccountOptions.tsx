@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, Video } from "lucide-react";
-import type { AccountType, Me } from "@/lib/account-type";
+import { useRouter } from "next/navigation";
+import { Building2, Video } from "lucide-react";
+import { OptionCards } from "@/app/onboarding/OptionCards";
+import { workspacePath, type AccountType, type Me } from "@/lib/account-type";
+import { useLocale } from "@/lib/i18n";
 import { createRole, loadAccount, type LoadedAccount } from "./account";
 
 const looks = {
@@ -12,7 +15,7 @@ const looks = {
     icon: Video,
     band: "bg-lime text-ink",
     links: [
-      { href: "/creator-profile", label: "Creator profile" },
+      { href: "/onboarding?role=creator", label: "Creator profile" },
       { href: "/app/creator", label: "Creator Studio" },
       { href: "/app/creator/submissions", label: "Campaign Videos" },
     ],
@@ -30,23 +33,9 @@ const looks = {
   },
 };
 
-const choices = [
-  {
-    type: "brand",
-    href: "/brand-profile",
-    title: "I'm a brand",
-    text: "Create campaigns and work with creators.",
-  },
-  {
-    type: "creator",
-    href: "/creator-profile",
-    title: "I'm a creator",
-    text: "Build your profile and make videos for brands.",
-  },
-] as const;
-
 /** What the person can open from their account, depending on whether it is a brand or a creator. */
-export function AccountOptions({ userId }: { userId: string }) {
+export function AccountOptions({ userId, opensApp }: { userId: string; opensApp: boolean }) {
+  const router = useRouter();
   const [account, setAccount] = useState<LoadedAccount | "loading" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
 
@@ -62,7 +51,12 @@ export function AccountOptions({ userId }: { userId: string }) {
     };
   }, [userId, attempt]);
 
-  if (account === "loading") {
+  const workspace = opensApp && typeof account === "object" && account.types.length ? workspacePath(account.types) : null;
+  useEffect(() => {
+    if (workspace) router.replace(workspace);
+  }, [workspace, router]);
+
+  if (account === "loading" || workspace) {
     return (
       <p role="status" className="text-sm text-ink-muted">
         Loading your account...
@@ -143,36 +137,37 @@ function TypePanel({ type, me }: { type: AccountType; me: Me }) {
 }
 
 function TypeChoice({ onChoose }: { onChoose: (type: AccountType) => void }) {
+  const es = useLocale()[0] === "es";
+  const router = useRouter();
   return (
     <section aria-labelledby="account-type" className="space-y-3">
       <h2 id="account-type" className="text-lg font-bold text-ink">
-        How will you use Onset?
+        {es ? "¿Cómo usarás Onset?" : "How will you use Onset?"}
       </h2>
       <p className="text-sm text-ink-muted">
-        An account is for a brand or for a creator. To be both, use a different email for each.
+        {es
+          ? "Cada cuenta es de una marca o de un creador. Para ser ambos, usa un correo distinto para cada una."
+          : "An account is for a brand or for a creator. To be both, use a different email for each."}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {choices.map(({ type, href, title, text }) => {
-          const { icon: Icon, band } = looks[type];
-          return (
-            <Link
-              key={type}
-              href={href}
-              onClick={() => onChoose(type)}
-              className="card flex flex-col gap-2 p-4 hover:border-action"
-            >
-              <span className={`grid size-9 place-items-center rounded-md ${band}`}>
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <span className="flex items-center justify-between gap-2 font-bold text-ink">
-                {title}
-                <ArrowRight className="size-4 text-action" aria-hidden="true" />
-              </span>
-              <span className="text-sm text-ink-muted">{text}</span>
-            </Link>
-          );
-        })}
-      </div>
+      <OptionCards<AccountType>
+        chosen={null}
+        onPick={(type) => {
+          onChoose(type);
+          router.push(`/onboarding?role=${type}`);
+        }}
+        options={[
+          {
+            id: "brand", icon: Building2, iconBg: "linear-gradient(135deg, #eef3ff 0%, #dfe9ff 100%)", iconColor: "#2948e8",
+            title: es ? "Soy una marca" : "I'm a brand",
+            sub: es ? "Crea campañas y trabaja con creadores." : "Create campaigns and work with creators.",
+          },
+          {
+            id: "creator", icon: Video, iconBg: "linear-gradient(135deg, #ecfdf5 0%, #d8fae8 100%)", iconColor: "#0f766e",
+            title: es ? "Soy creador" : "I'm a creator",
+            sub: es ? "Arma tu perfil y haz videos para marcas." : "Build your profile and make videos for brands.",
+          },
+        ]}
+      />
     </section>
   );
 }

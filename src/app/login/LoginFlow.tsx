@@ -115,6 +115,7 @@ export function LoginFlow({
   const es = locale === "es";
 
   const [step, setStep] = useState<"email" | "code">("email");
+  const [justSignedIn, setJustSignedIn] = useState(false);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -170,6 +171,13 @@ export function LoginFlow({
     };
   }, []);
 
+  // /app only opens by the type of the account, which this page also knows, or asks for.
+  const opensApp = returnTo === "/app" || (justSignedIn && !returnTo);
+  const leaving = account.kind === "signed-in" && returnTo !== null && !opensApp;
+  useEffect(() => {
+    if (leaving && returnTo) router.replace(returnTo);
+  }, [leaving, returnTo, router]);
+
   const signedInEmail =
     account.kind === "signed-in" ? (account.email ?? "member") : null;
 
@@ -200,7 +208,8 @@ export function LoginFlow({
     setBusy(true);
     setActiveProvider(provider);
     try {
-      const callbackURL = `${window.location.origin}${returnTo ?? "/login"}`;
+      // It comes back here, also with an error, which this page shows.
+      const callbackURL = `${window.location.origin}/login?next=${encodeURIComponent(returnTo ?? "/app")}`;
       const res = await client.auth.signIn.social({ provider, callbackURL });
       // The backend translates the message, so only the code is stable.
       if (res.error?.code === "PROVIDER_NOT_FOUND") {
@@ -329,9 +338,7 @@ export function LoginFlow({
         return;
       }
       setCode("");
-      if (returnTo) {
-        router.push(returnTo);
-      }
+      setJustSignedIn(true);
     } catch {
       setError("Could not reach the sign-in service. Please try again.");
     } finally {
@@ -370,6 +377,7 @@ export function LoginFlow({
     setError(null);
     setNotice(null);
     try {
+      setJustSignedIn(false);
       const { error: signOutError } = await client.auth.signOut();
       if (signOutError) {
         setError("Could not confirm sign-out. Please try again.");
@@ -388,7 +396,7 @@ export function LoginFlow({
   }
 
   const activeViewKey =
-    account.kind === "loading"
+    account.kind === "loading" || leaving
       ? "loading"
       : account.kind === "error"
         ? "error"
@@ -451,7 +459,7 @@ export function LoginFlow({
               default="none"
             >
               <div className={styles.stepContent}>
-                {account.kind === "loading" ? (
+                {account.kind === "loading" || leaving ? (
                   <div className={styles.heading}>
                     <h1>Log in</h1>
                     <p className={styles.subtitle}>Checking your session...</p>
@@ -486,7 +494,7 @@ export function LoginFlow({
 
                     <div className={styles.accountActions}>
                       {account.kind === "signed-in" && (
-                        <AccountOptions key={account.id} userId={account.id} />
+                        <AccountOptions key={account.id} userId={account.id} opensApp={opensApp} />
                       )}
                       <button
                         type="button"

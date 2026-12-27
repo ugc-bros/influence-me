@@ -1,5 +1,6 @@
 import { messages as brandMessages, refusalOf as brandRefusal, webAddress } from "./brand-form.ts";
 import { brandRules, onboardingRules, onboardingSteps } from "./brand-input.ts";
+import type { Text } from "./creator-onboarding.ts";
 
 // The questions of the brand's onboarding: what they ask, what they send and where they resume.
 
@@ -14,75 +15,73 @@ export type Draft = {
   category: string;
   description: string;
 };
-export type Errors = Partial<Record<keyof Draft | "form", string>>;
+export type Errors = Partial<Record<keyof Draft | "form", Text>>;
 type Nullable<T> = { [Name in keyof T]?: T[Name] | null };
 
 export const options = {
   goal: [
-    ["paid_ads", "In paid ads"],
-    ["own_channels", "On our own social accounts or website"],
-    ["creator_posts", "Creators will post them"],
-    ["not_sure", "Not sure yet"],
+    ["paid_ads", ["In paid ads", "En anuncios pagados"]],
+    ["own_channels", ["On our own social accounts or website", "En nuestras redes o sitio web"]],
+    ["creator_posts", ["Creators will post them", "Los publicarán los creadores"]],
+    ["not_sure", ["Not sure yet", "Aún no lo sé"]],
   ],
   experience: [
-    ["none", "Never"],
-    ["some", "A few times"],
-    ["regular", "Often"],
+    ["none", ["Never", "Nunca"]],
+    ["some", ["A few times", "Algunas veces"]],
+    ["regular", ["Often", "Seguido"]],
   ],
   target_age_ranges: [
-    ["18_24", "18–24"],
-    ["25_34", "25–34"],
-    ["35_44", "35–44"],
-    ["45_54", "45–54"],
-    ["55_plus", "55+"],
+    ["18_24", ["18–24", "18–24"]],
+    ["25_34", ["25–34", "25–34"]],
+    ["35_44", ["35–44", "35–44"]],
+    ["45_54", ["45–54", "45–54"]],
+    ["55_plus", ["55+", "55+"]],
   ],
-} satisfies Record<string, [string, string][]>;
+} satisfies Record<string, [string, Text][]>;
 
 export type Key = "goal" | "experience" | "target" | "website" | "research";
-type Step = { key: Key; name: string; title: string; text: string; fields: (keyof Draft)[] };
+type Step = { key: Key; name: Text; title: Text; text: Text; fields: (keyof Draft)[] };
 
 export const steps: (Step & { optional?: boolean })[] = [
   {
     key: "goal",
-    name: "Goal",
-    title: "Where will you use the videos?",
-    text: "It helps us suggest the right kind of campaign.",
+    name: ["Goal", "Objetivo"],
+    title: ["Where will you use the videos?", "¿Dónde usarás los videos?"],
+    text: ["It helps us suggest the right kind of campaign.", "Nos ayuda a sugerirte el tipo de campaña adecuado."],
     fields: ["goal"],
   },
   {
     key: "experience",
-    name: "Experience",
-    title: "Have you worked with creators before?",
-    text: "It helps us suggest how many creators to start with.",
+    name: ["Experience", "Experiencia"],
+    title: ["Have you worked with creators before?", "¿Ya has trabajado con creadores?"],
+    text: ["It helps us suggest how many creators to start with.", "Nos ayuda a sugerirte con cuántos creadores empezar."],
     fields: ["experience"],
   },
   {
     key: "target",
-    name: "Target",
-    title: "Who do you want to sell to?",
-    text: "Creators will use it to speak to the right people.",
+    name: ["Target", "Público"],
+    title: ["Who do you want to sell to?", "¿A quién le quieres vender?"],
+    text: ["Creators will use it to speak to the right people.", "Los creadores lo usarán para hablarles a las personas correctas."],
     fields: ["target_age_ranges", "target_description"],
   },
   {
     key: "website",
-    name: "Website",
-    title: "Do you have a website?",
-    text: "Creators can visit it to get to know your products.",
+    name: ["Website", "Sitio web"],
+    title: ["Do you have a website?", "¿Tienes un sitio web?"],
+    text: ["Creators can visit it to get to know your products.", "Los creadores pueden visitarlo para conocer tus productos."],
     fields: ["website_url"],
     optional: true,
   },
   {
     key: "research",
-    name: "Brand details",
-    title: "Tell creators about your brand",
-    text: "You can change these details later in your brand profile.",
+    name: ["Brand details", "Datos de tu marca"],
+    title: ["Tell creators about your brand", "Cuéntales a los creadores sobre tu marca"],
+    text: ["You can change these details later in your brand profile.", "Puedes cambiar estos datos después en el perfil de tu marca."],
     fields: ["name", "website_url", "category", "description"],
     optional: true,
   },
 ];
 
-/** The seven, for the progress bar. */
-export const stepNames = [...steps.map(({ name }) => name), "Campaign plan", "Build"];
 /** Where the questions end and the summary shows. */
 export const planIndex = steps.length;
 
@@ -127,12 +126,12 @@ export function isChanged(key: Key, draft: Draft, saved: Draft) {
   return text(draft) !== text(saved);
 }
 
-// The API's own rules decide, and its messages are in Spanish, so each field has one here.
+// The API's own rules decide, and its messages are only in Spanish, so each field has one here.
 const messages: Errors = {
-  goal: "Choose where you will use the videos.",
-  experience: "Choose one option.",
-  target_age_ranges: "Choose at least one age range.",
-  target_description: "Describe your customers, in up to 300 characters.",
+  goal: ["Choose where you will use the videos.", "Elige dónde usarás los videos."],
+  experience: ["Choose one option.", "Elige una opción."],
+  target_age_ranges: ["Choose at least one age range.", "Elige al menos un rango de edad."],
+  target_description: ["Describe your customers, in up to 300 characters.", "Describe a tus clientes, en hasta 300 caracteres."],
   name: brandMessages.name,
   website_url: brandMessages.website_url,
   category: brandMessages.category,
@@ -157,4 +156,4 @@ export function refusalOf(key: Key, code: string): Errors {
   const field = stepOf(key).fields.find((name) => code === `invalid_${name}`);
   return field ? { [field]: messages[field] } : { form: brandRefusal(code).form ?? fallback };
 }
-const fallback = "We could not save this step. Please try again.";
+const fallback: Text = ["We could not save this step. Please try again.", "No pudimos guardar este paso. Inténtalo de nuevo."];

@@ -28,7 +28,6 @@ export function SiteHeader() {
     pathname === "/login" ||
     pathname === "/terms" ||
     pathname === "/onboarding" ||
-    pathname === "/brand-onboarding" ||
     pathname === "/app" ||
     pathname.startsWith("/app/")
   ) {

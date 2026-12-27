@@ -10,7 +10,6 @@ import {
   planIndex,
   refusalOf,
   resumeIndex,
-  stepNames,
   steps,
 } from "../src/lib/brand-onboarding.ts";
 
@@ -28,7 +27,7 @@ test("the steps follow the order of the API", () => {
     steps.map(({ key }) => key),
     onboardingSteps.slice(0, planIndex),
   );
-  assert.equal(stepNames.length, onboardingSteps.length);
+  assert.equal(onboardingSteps[planIndex], "plan");
 });
 
 test("the API accepts every option", () => {
@@ -80,7 +79,7 @@ test("an error of the API goes to its field, or to the whole step", () => {
   assert.deepEqual(Object.keys(refusalOf("target", "invalid_target_description")), [
     "target_description",
   ]);
-  assert.match(refusalOf("goal", "permission_required").form, /role/);
+  assert.match(refusalOf("goal", "permission_required").form[0], /role/);
   for (const code of ["internal", "invalid_onboarding_step", "invalid_name"])
-    assert.match(refusalOf("goal", code).form, /try again/);
+    assert.match(refusalOf("goal", code).form[0], /try again/);
 });

@@ -9,7 +9,7 @@ type Row = {
 };
 
 /** What profile() needs from a creators row. */
-export const profileFields = "id,username,display_name,state,languages,tagline,bio,"
+export const profileFields = "id,username,display_name,country,state,languages,tagline,bio,"
   + "creator_niches(niches(id,key,name,is_active)),social_accounts(id,platform,handle,url,verification),"
   + "status,level,referral_code,has_rfc,academy_certified_at";
 

@@ -11,6 +11,7 @@ const visible = {
   // Two system roles and their eight permissions, plus the brand's own role.
   brand_roles: [3, 3, 2], brand_role_permissions: [9, 9, 8],
   creators: creator, creator_private_details: creator, creator_tax_profiles: creator, creator_payout_accounts: creator,
+  creator_onboarding_answers: creator,
   creator_test_videos: creator, creator_niches: creator, social_accounts: creator, portfolio_videos: creator,
   subscriptions: brand, subscription_charges: brand, referral_bonuses: creator,
   campaigns: both, campaign_add_ons: both, candidacies: both, contracts: both, contract_classic_terms: both,

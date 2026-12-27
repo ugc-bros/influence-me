@@ -99,10 +99,11 @@ try {
   await check("/app/brand/settings", 200, /Brand profile/);
   await check("/report/orbit-notes", 200, /View only/);
   await check("/login", 200, /Try as creator/);
-  await check("/creator-profile", 200, /Creator accounts are not available in this demo/);
+  await redirects("/creator-profile", "/onboarding");
+  await check("/onboarding?role=creator", 200, /How do you want to use Onset Studio/);
   await check("/brand-profile", 200, /Brand accounts are not available in this demo/);
   await check("/onboarding", 200, /Paid ad creatives/);
-  await check("/brand-onboarding", 200, /Brand accounts are not available in this demo/);
+  await redirects("/brand-onboarding", "/onboarding");
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);
   for (const v of [1, 2]) {

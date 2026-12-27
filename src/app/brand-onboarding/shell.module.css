@@ -1,0 +1,34 @@
+/* The navy frame of the redesigned /onboarding, around the steps that save. */
+.shell {
+  min-height: 100dvh;
+  padding: 0 8px 8px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background:
+    radial-gradient(ellipse 320px 220px at 60px 0, rgba(41, 72, 232, 0.36), transparent 68%),
+    linear-gradient(180deg, #1b2859 0%, #15214c 52%, #131d44 100%);
+  font-family: var(--font-landing);
+}
+
+:global(body):has(.shell) > footer {
+  display: none;
+}
+
+.header {
+  padding: 0.9rem 1rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font: 700 1.44rem / 1 var(--font-landing);
+  letter-spacing: -0.055em;
+  color: #ffffff;
+}
+
+.stage {
+  min-width: 0;
+  border-radius: 22px;
+  background: var(--color-surface);
+}

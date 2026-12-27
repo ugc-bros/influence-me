@@ -25,6 +25,10 @@ import styles from "./workspace.module.css";
 
 type Data = { profile: Profile; jobs: Assignment[]; history: Delivery[] };
 
+const LEGACY_BASE = "/deliverables/workspace";
+
+// Full-page private assignments, kept at /deliverables/workspace until the
+// Brand Hub and Creator Studio screens are verified against Amplify.
 export function AssignmentWorkspace({ id }: { id?: string }) {
   const account = useAccount();
   const [reload, setReload] = useState(0);
@@ -35,7 +39,7 @@ export function AssignmentWorkspace({ id }: { id?: string }) {
         <div className={styles.topBar}>
           <Link
             className={styles.backLink}
-            href={id ? "/deliverables/workspace" : "/login"}
+            href={id ? LEGACY_BASE : "/login"}
             transitionTypes={["nav-back"]}
           >
             <ArrowLeft size={16} aria-hidden="true" />
@@ -74,12 +78,12 @@ export function AssignmentWorkspace({ id }: { id?: string }) {
                 : "Sign in to view your assigned briefs, private videos, and review decisions."}
             </p>
             <OnsetButtonLink
-              href={account.kind === "demo" ? "/deliverables" : "/login"}
+              href={account.kind === "demo" ? "/demo/brand" : "/login"}
               variant="primary"
               transitionTypes={["nav-forward"]}
             >
               <span>
-                {account.kind === "demo" ? "Try the sample reviewer" : "Sign in"}
+                {account.kind === "demo" ? "Try the sample review" : "Sign in"}
               </span>
               <ButtonAccentIcon>
                 <ArrowRight size={16} />
@@ -91,6 +95,7 @@ export function AssignmentWorkspace({ id }: { id?: string }) {
             key={JSON.stringify([account.id, id, reload])}
             account={account}
             id={id}
+            basePath={LEGACY_BASE}
           />
         )}
       </div>
@@ -98,7 +103,19 @@ export function AssignmentWorkspace({ id }: { id?: string }) {
   );
 }
 
-function WorkspaceData({ account, id }: { account: Account; id?: string }) {
+// Live assignments for a signed-in account: the list, or one assignment with
+// its submission history. basePath is where each assignment opens.
+export function WorkspaceData({
+  account,
+  id,
+  basePath,
+  title = "My assignments",
+}: {
+  account: Account;
+  id?: string;
+  basePath: string;
+  title?: string;
+}) {
   const [data, setData] = useState<Data | "error" | null>(null);
   useEffect(() => {
     let active = true;
@@ -146,11 +163,11 @@ function WorkspaceData({ account, id }: { account: Account; id?: string }) {
             <p className={styles.eyebrow}>
               {isBrand ? "Brand workspace" : "Creator workspace"}
             </p>
-            <h1 className={styles.title}>My assignments</h1>
+            <h1 className={styles.title}>{title}</h1>
           </div>
           {!profile.creator_code && (
             <OnsetButtonLink
-              href="/brand/campaigns"
+              href="/app/brand/campaigns"
               variant="primary"
               transitionTypes={["nav-forward"]}
             >
@@ -181,7 +198,7 @@ function WorkspaceData({ account, id }: { account: Account; id?: string }) {
             {jobs.map((job) => (
               <li key={job.id}>
                 <Link
-                  href={`/deliverables/workspace/${job.id}`}
+                  href={`${basePath}/${job.id}`}
                   transitionTypes={["nav-forward"]}
                   className={styles.jobCard}
                 >
@@ -263,7 +280,7 @@ function WorkspaceData({ account, id }: { account: Account; id?: string }) {
 
           {isBrand && (
             <Link
-              href={`/brand/campaigns/${job.campaign_id}`}
+              href={`/app/brand/campaigns/${job.campaign_id}`}
               transitionTypes={["nav-back"]}
               className={styles.textLink}
             >

@@ -15,8 +15,8 @@ const STEPS_BY_LOCALE = {
       name: "Brief",
       title: "Start with your product link.",
       text: "Add your goal and talking points. Onset turns them into a creator brief.",
-      action: "Open Brand Studio",
-      href: "/brand",
+      action: "Create a brief",
+      href: "/app/brand/campaigns/new",
     },
     {
       name: "Creators",
@@ -38,8 +38,8 @@ const STEPS_BY_LOCALE = {
       name: "Brief",
       title: "Empieza con el enlace de tu producto.",
       text: "Agrega tu objetivo y puntos clave. Onset los convierte en un brief listo para creadores.",
-      action: "Abrir Brand Studio",
-      href: "/brand",
+      action: "Crear un brief",
+      href: "/app/brand/campaigns/new",
     },
     {
       name: "Creadores",

@@ -187,7 +187,7 @@ export function BrandLandingClient({
           </h2>
           <Link
             className={styles.primary}
-            href="/brand"
+            href="/app/brand/campaigns/new"
             transitionTypes={["nav-forward"]}
           >
             {es ? "Crear un brief" : "Create a brief"}{" "}

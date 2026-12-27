@@ -1,0 +1,141 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.back:hover {
+  color: var(--color-action);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+  margin-bottom: 0.2rem;
+}
+
+.savedChip,
+.formatChip {
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 660;
+}
+
+.savedChip {
+  background: #e8edff;
+  color: var(--color-action);
+}
+
+.formatChip {
+  background: #f1f4fa;
+  color: #5b6178;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.rail {
+  display: grid;
+  gap: 1rem;
+}
+
+.cycle {
+  padding: 1.15rem 1.25rem;
+  border-radius: 20px;
+  background: var(--color-ink);
+  color: #ffffff;
+  display: grid;
+  gap: 0.75rem;
+  font-family: var(--font-landing);
+}
+
+.cycle h2 {
+  font-size: 1rem;
+  font-weight: 630;
+  letter-spacing: -0.02em;
+}
+
+.cycle ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.cycle li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.day {
+  flex-shrink: 0;
+  min-width: 46px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-lime);
+}
+
+.status {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid #dce5f8;
+  font-size: 0.92rem;
+  color: var(--color-ink-body);
+}
+
+.retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1.5px solid #bfd0f5;
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-landing);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 1120px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

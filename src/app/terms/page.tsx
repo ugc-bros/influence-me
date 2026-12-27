@@ -14,7 +14,7 @@ function first(value: SearchValue): string | undefined {
 
 function safeReturnUrl(raw: string | undefined): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
-    return "/brand";
+    return "/app";
   }
   return raw;
 }

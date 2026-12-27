@@ -53,7 +53,7 @@ export function SiteFooter() {
               <Link href="/">
                 {es ? "Onset para Marcas" : "Onset for Brands"}
               </Link>
-              <Link href="/brand">Brand Studio</Link>
+              <Link href="/app/brand">Brand Hub</Link>
               <Link href="/creators">
                 {es ? "Catálogo de creadores" : "Creator directory"}
               </Link>
@@ -94,9 +94,6 @@ export function SiteFooter() {
               </Link>
               <Link href="/login">
                 {es ? "Iniciar sesión" : "Sign in"}
-              </Link>
-              <Link href="/deliverables">
-                {es ? "Revisor IA" : "AI Reviewer"}
               </Link>
               <Link href="/terms">
                 {es ? "Términos y condiciones" : "Terms & Conditions"}

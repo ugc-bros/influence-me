@@ -64,9 +64,8 @@ function getNavigation(mode: LandingHeaderMode, locale: Locale): NavEntry[] {
       {
         label: "Producto",
         links: [
-          { href: "/brand", label: "Brand Studio" },
+          { href: "/app/brand/campaigns/new", label: "Crear un brief" },
           { href: "/creators", label: "Portafolios de creadores" },
-          { href: "/deliverables", label: "Revisor IA" },
           { href: "#campaign", label: "Resumen de campaña" },
           { href: "/demo/brand", label: "Revisar campaña de ejemplo" },
         ],
@@ -87,9 +86,8 @@ function getNavigation(mode: LandingHeaderMode, locale: Locale): NavEntry[] {
     {
       label: "Product",
       links: [
-        { href: "/brand", label: "Brand Studio" },
+        { href: "/app/brand/campaigns/new", label: "Create a brief" },
         { href: "/creators", label: "Creator portfolios" },
-        { href: "/deliverables", label: "AI Reviewer" },
         { href: "#campaign", label: "Campaign overview" },
         { href: "/demo/brand", label: "Review a sample campaign" },
       ],

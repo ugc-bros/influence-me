@@ -595,17 +595,17 @@ export function ClipComparison({ initialRole }: { initialRole: Role }) {
           <div className={styles.nextStripText}>
             <strong>Ready to run this on your own campaign?</strong>
             <span>
-              Draft a brief in Brand Studio or browse verified creators.
+              Draft a brief in the Brand Hub or browse verified creators.
             </span>
           </div>
           <div className={styles.actionRow}>
             <OnsetButtonLink
-              href="/brand"
+              href="/app/brand/campaigns/new"
               variant="primary"
               size="md"
               transitionTypes={["nav-forward"]}
             >
-              <span>Open Brand Studio</span>
+              <span>Create a brief</span>
               <ButtonAccentIcon>
                 <ArrowRight size={16} />
               </ButtonAccentIcon>

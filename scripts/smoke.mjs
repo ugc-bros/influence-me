@@ -29,6 +29,12 @@ async function check(path, status, pattern, params) {
   console.log("OK", status, path);
   return body;
 }
+async function redirects(path, target) {
+  const response = await fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(10000) });
+  assert.equal(response.status, 307, path);
+  assert.equal(new URL(response.headers.get("location"), origin).pathname, target, path);
+  console.log("OK", 307, path, "->", target);
+}
 try {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (app.exitCode !== null) throw new Error("Next.js exited before startup.");
@@ -36,7 +42,7 @@ try {
     await delay(100);
   }
   const home = await check("/", 200, /Onset/);
-  for (const href of ["/demo/brand", "/demo/creator", "/creators", "/brand", "/login", "/deliverables"]) {
+  for (const href of ["/demo/brand", "/demo/creator", "/creators", "/app/brand/campaigns/new", "/login"]) {
     assert.ok(home.includes(`href="${href}"`), "Missing landing link to " + href);
   }
   for (const id of ["campaign", "how-it-works", "pricing", "rates", "cycle"]) {
@@ -45,6 +51,7 @@ try {
   assert.match(home, /<title>Onset<\/title>/);
   assert.match(home, /Illustrative data/);
   assert.doesNotMatch(home, /(?:Pause|Resume) (?:brand|campaign) animation/);
+  assert.doesNotMatch(home, /href="\/(?:brand|deliverables)(?:["\/])/);
   assert.match(home, /Video views in 30 days/);
   assert.match(home, /Paid to creators/);
   assert.match(home, /Videos published/);
@@ -75,8 +82,15 @@ try {
   assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), "wOF2");
   const catalog = await check("/creators", 200, /Daniela R\./);
   assert.equal(new Set(catalog.match(/href="\/creator\/[^"]+"/g)).size, 4);
-  await check("/brand", 200, /Campaign Format/);
-  await check("/deliverables", 200, /Parlate/);
+  // The old Brand Studio and text reviewer pages moved into the Brand Hub.
+  await redirects("/brand", "/app/brand/campaigns/new");
+  await redirects("/brand/campaigns", "/app/brand/campaigns");
+  await redirects("/brand/campaigns/00000000-0000-4000-8000-000000000000", "/app/brand/campaigns/00000000-0000-4000-8000-000000000000");
+  await redirects("/deliverables", "/demo/brand");
+  await check("/app/brand/campaigns", 200, /Running campaigns/);
+  await check("/app/brand/creators", 200, /vetted creators/);
+  await check("/app/brand/payouts", 200, /Protected this cycle/);
+  await check("/app/brand/reviews", 200, /Content Reviews/);
   await check("/login", 200, /Try as creator/);
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);
@@ -86,7 +100,6 @@ try {
     assert.equal(response.headers.get("content-type"), "video/mp4");
     assert.equal((await response.arrayBuffer()).byteLength, 16);
   }
-  await check("/brand/campaigns", 200, /My campaigns/);
   await check("/creator/mariana-fit", 200, /Fintech/);
   await check("/creator/not-a-creator", 404);
   await check("/api/ai/brief", 200, /"source":"demo-simulator"/, {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { displayCurrency } from "@/lib/markets";
 import type { CreatorPlanId } from "@/lib/workspace-preview";
+import { ScreenTransition } from "@/components/ui";
 import { OnboardingFlow } from "./OnboardingFlow";
 
 export const metadata: Metadata = {
@@ -36,11 +37,13 @@ export default async function OnboardingPage({
   );
 
   return (
-    <OnboardingFlow
-      initialMode={initialMode}
-      initialPlan={initialPlan}
-      initialEmail={rawEmail}
-      initialCurrency={initialCurrency}
-    />
+    <ScreenTransition>
+      <OnboardingFlow
+        initialMode={initialMode}
+        initialPlan={initialPlan}
+        initialEmail={rawEmail}
+        initialCurrency={initialCurrency}
+      />
+    </ScreenTransition>
   );
 }

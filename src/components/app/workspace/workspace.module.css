@@ -20,6 +20,14 @@
   gap: clamp(1.35rem, 2.6vw, 1.85rem);
 }
 
+/* Inside the Brand Hub or Creator Studio shell. */
+.embedded {
+  display: grid;
+  gap: clamp(1.1rem, 2.2vw, 1.5rem);
+  font-family: var(--font-landing);
+  color: var(--color-ink);
+}
+
 .topBar {
   display: flex;
   flex-wrap: wrap;

@@ -45,6 +45,8 @@ export interface WorkspaceProfile {
   experience: string;
   metric: OnboardingMetric;
   monthlyTarget: number;
+  targetAgeRanges: string[];
+  targetAudienceNote: string;
   plannedPostsPerMonth: number;
   plannedCreators: number;
   plannedSpendUsd: number;
@@ -77,6 +79,8 @@ export const DEFAULT_WORKSPACE_PROFILE: WorkspaceProfile = {
   experience: "just_started",
   metric: "installs",
   monthlyTarget: 100000,
+  targetAgeRanges: ["18-24", "25-34"],
+  targetAudienceNote: "",
   plannedPostsPerMonth: 90,
   plannedCreators: 3,
   plannedSpendUsd: 2400,
@@ -140,6 +144,14 @@ export function readWorkspaceProfile(): WorkspaceProfile {
         Array.isArray(parsed.brandNiches) && parsed.brandNiches.length
           ? parsed.brandNiches.slice(0, 4)
           : DEFAULT_WORKSPACE_PROFILE.brandNiches,
+      targetAgeRanges:
+        Array.isArray(parsed.targetAgeRanges)
+          ? parsed.targetAgeRanges.slice(0, 5)
+          : DEFAULT_WORKSPACE_PROFILE.targetAgeRanges,
+      targetAudienceNote:
+        typeof parsed.targetAudienceNote === "string"
+          ? parsed.targetAudienceNote.slice(0, 300)
+          : DEFAULT_WORKSPACE_PROFILE.targetAudienceNote,
       invitedCreators: Array.isArray(parsed.invitedCreators)
         ? parsed.invitedCreators
         : [],

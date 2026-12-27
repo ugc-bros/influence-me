@@ -69,7 +69,8 @@ export function CampaignBrief({
               </span>
               <div className={styles.hookContent}>
                 <span className={styles.hookAngle}>
-                  Hook {idx + 1} · {hook.angle}
+                  Hook {idx + 1}
+                  {hook.angle ? ` · ${hook.angle}` : ""}
                 </span>
                 <p className={styles.hookScript}>{hook.script}</p>
               </div>

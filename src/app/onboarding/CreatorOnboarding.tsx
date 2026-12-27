@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -53,6 +54,37 @@ import { PlatformMark } from "@/components/ui/PlatformIcons";
 import styles from "./CreatorOnboarding.module.css";
 
 type CreatorFocusId = "grow_personal" | "ugc_deals" | "multi_brand";
+
+const STEP_EASE = [0.22, 1, 0.36, 1] as const;
+
+const STEP_VARIANTS = {
+  enter: (dir: "forward" | "back") => ({
+    opacity: 0,
+    x: dir === "forward" ? 30 : -30,
+    scale: 0.992,
+    filter: "blur(3px)",
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+    filter: "blur(0px)",
+    transition: {
+      duration: 0.27,
+      ease: STEP_EASE,
+    },
+  },
+  exit: (dir: "forward" | "back") => ({
+    opacity: 0,
+    x: dir === "forward" ? -24 : 24,
+    scale: 0.992,
+    filter: "blur(3px)",
+    transition: {
+      duration: 0.16,
+      ease: STEP_EASE,
+    },
+  }),
+};
 
 const FOCUS_OPTIONS: {
   id: CreatorFocusId;
@@ -223,6 +255,7 @@ export function CreatorOnboarding({
   const [step, setStep] = useState(0);
   const [maxReached, setMaxReached] = useState(0);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
+  const stageRef = useRef<HTMLElement>(null);
   const [currency, setCurrency] = useState<DisplayCurrency>(initialCurrency);
   const [currencyManual, setCurrencyManual] = useState(false);
   const [months, setMonths] = useState<PlanMonths>(1);
@@ -439,6 +472,7 @@ export function CreatorOnboarding({
     }
     setStep(target);
     setMaxReached((prev) => Math.max(prev, target));
+    stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function pickFocus(opt: (typeof FOCUS_OPTIONS)[number]) {
@@ -703,10 +737,18 @@ export function CreatorOnboarding({
                   .filter(Boolean)
                   .join(" ")}
               >
+                {active && (
+                  <motion.span
+                    layoutId="creator-rail-active"
+                    className={styles.stepActiveBg}
+                    transition={{ type: "spring", stiffness: 460, damping: 36 }}
+                    aria-hidden="true"
+                  />
+                )}
                 <span className={styles.stepDot} aria-hidden="true">
                   {done ? <Check size={13} strokeWidth={3} /> : idx + 1}
                 </span>
-                <span>{label}</span>
+                <span className={styles.stepLabel}>{label}</span>
               </button>
             );
           })}
@@ -728,30 +770,60 @@ export function CreatorOnboarding({
       <div className={styles.canvasWrap}>
         <header className={styles.topBar}>
           <div className={styles.topBarLeft}>
-            {!isBuilding &&
-              (step > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => goToStep(step - 1)}
-                  className={styles.topBackBtn}
-                >
-                  <ArrowLeft size={15} />
-                  <span>{es ? "Atrás" : "Back"}</span>
-                </button>
-              ) : (
-                <Link href="/for-creators" className={styles.topBackBtn}>
-                  <ArrowLeft size={15} />
-                  <span>{es ? "Volver a creadores" : "Back to creators"}</span>
-                </Link>
-              ))}
+            <AnimatePresence mode="wait" initial={false}>
+              {!isBuilding &&
+                (step > 0 ? (
+                  <motion.button
+                    key="creator-back-step"
+                    type="button"
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -6 }}
+                    transition={{ duration: 0.16, ease: STEP_EASE }}
+                    onClick={() => goToStep(step - 1)}
+                    className={styles.topBackBtn}
+                  >
+                    <ArrowLeft size={15} />
+                    <span>{es ? "Atrás" : "Back"}</span>
+                  </motion.button>
+                ) : (
+                  <motion.div
+                    key="creator-back-home"
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -6 }}
+                    transition={{ duration: 0.16, ease: STEP_EASE }}
+                  >
+                    <Link
+                      href="/for-creators"
+                      transitionTypes={["nav-back"]}
+                      className={styles.topBackBtn}
+                    >
+                      <ArrowLeft size={15} />
+                      <span>
+                        {es ? "Volver a creadores" : "Back to creators"}
+                      </span>
+                    </Link>
+                  </motion.div>
+                ))}
+            </AnimatePresence>
           </div>
           <LanguageSwitcher compact />
         </header>
 
-        <main className={styles.stage}>
-          {/* STEP 5A: LIVE SIDESHIFT-STYLE DATA-FILL SIMULATION */}
-          {isBuilding ? (
-            <div key="building" className={styles.buildStage}>
+        <main ref={stageRef} className={styles.stage}>
+          <AnimatePresence mode="wait" custom={direction} initial={false}>
+            {/* STEP 5A: LIVE SIDESHIFT-STYLE DATA-FILL SIMULATION */}
+            {isBuilding ? (
+              <motion.div
+                key="creator-building"
+                custom={direction}
+                variants={STEP_VARIANTS}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className={styles.buildStage}
+              >
               <div className={styles.sparkBadge} aria-hidden="true">
                 <Sparkles size={22} />
               </div>
@@ -992,15 +1064,19 @@ export function CreatorOnboarding({
               >
                 {es ? "Ver Media Kit ahora →" : "Skip to Media Kit →"}
               </button>
-            </div>
+            </motion.div>
           ) : (
-            <div
-              key={`${step}-${direction}`}
+            <motion.div
+              key={`creator-step-${step}`}
+              custom={direction}
+              variants={STEP_VARIANTS}
+              initial="enter"
+              animate="center"
+              exit="exit"
               className={[
                 styles.stageInner,
                 step === 3 ? styles.stageInnerWide : "",
                 step === 4 ? styles.stageInnerKit : "",
-                direction === "back" ? styles.animBack : styles.animForward,
               ]
                 .filter(Boolean)
                 .join(" ")}
@@ -1720,7 +1796,7 @@ export function CreatorOnboarding({
                       <div className={styles.kitStats2x2}>
                         <div className={styles.kitMetric}>
                           <strong>184.2K</strong>
-                          <span>{es ? "Vistas (30d)" : "Views (30d)"}</span>
+                          <span>{es ? "Vistas 30d" : "30d views"}</span>
                         </div>
                         <div className={styles.kitMetric}>
                           <strong>98%</strong>
@@ -1881,8 +1957,9 @@ export function CreatorOnboarding({
                   </footer>
                 </div>
               )}
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </main>
       </div>
     </div>

@@ -26,10 +26,12 @@ import {
   type CreatorTier,
   type GeneratedBrief,
 } from "@/lib/domain";
+import { getAmplifyBrowserClient } from "@/lib/amplify-client";
+import { makeCampaign, saveCampaign } from "@/lib/campaigns";
+import { campaignWorkspace, useAccount } from "@/lib/use-account";
 import {
   DEFAULT_WORKSPACE_PROFILE,
   readWorkspaceProfile,
-  saveWorkspaceProfile,
   subscribeWorkspaceProfile,
 } from "@/lib/workspace-preview";
 import {
@@ -125,6 +127,7 @@ function SwitchRow({
 
 export function CampaignWizard() {
   const router = useRouter();
+  const account = useAccount();
   const profile = useSyncExternalStore(
     subscribeWorkspaceProfile,
     readWorkspaceProfile,
@@ -220,6 +223,11 @@ export function CampaignWizard() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSource, setAiSource] = useState<string | null>(null);
+  // The last brief from /api/ai/brief; launching saves it with the edits above.
+  const [generatedBrief, setGeneratedBrief] = useState<GeneratedBrief | null>(null);
+  const autoOverview = useRef(briefOverview);
+  const [launching, setLaunching] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
 
   // Copilot state
   const [copilotReply, setCopilotReply] = useState<string>(
@@ -245,6 +253,7 @@ export function CampaignWizard() {
   ).toFixed(2);
   const creatorNetUsd = +(creatorBaseSubtotal - creatorFeeUsd).toFixed(2);
   const weeklyBudgetUsd = +(costs.total / 4).toFixed(2);
+  const briefGoal = `${title} across ${selectedPlatforms.join(", ")}`;
 
   function payoutAtViews(views: number): number {
     if (format === "classic_ugc") return creatorBaseSubtotal;
@@ -287,31 +296,44 @@ export function CampaignWizard() {
     setTagInput("");
   }
 
+  // Signed-in brands get Amazon Bedrock; everyone else gets the local template.
+  async function requestBrief(): Promise<Response> {
+    const session =
+      account.kind === "signed-in"
+        ? await getAmplifyBrowserClient()?.auth.getSession()
+        : null;
+    const token = session?.data.session?.access_token;
+    return fetch("/api/ai/brief", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify({
+        productUrl: productUrl || "https://orbit-notes.example",
+        brandName: profile.brandName,
+        format,
+        tier,
+        goal: briefGoal,
+        videoCount: format === "canvas" ? totalPostsPerCreator : videosPerCreator,
+      }),
+    });
+  }
+
   async function handleWriteWithAI() {
     setAiLoading(true);
     setAiError(null);
     try {
-      const res = await fetch("/api/ai/brief", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          productUrl: productUrl || "https://orbit-notes.example",
-          brandName: profile.brandName,
-          format,
-          tier,
-          goal: `${title} across ${selectedPlatforms.join(", ")}`,
-          videoCount:
-            format === "canvas" ? totalPostsPerCreator : videosPerCreator,
-        }),
-      });
+      const res = await requestBrief();
       const data = await res.json();
       if (!res.ok) {
         setAiError(data.error ?? "Could not draft brief right now.");
       } else {
         const brief = data as GeneratedBrief;
-        setBriefOverview(
-          `${brief.valueProp} Target audience: ${brief.targetAudience}. Required closing CTA: "${brief.cta}" (${brief.targetDurationSec}s target clip).`,
-        );
+        setGeneratedBrief(brief);
+        const overview = `${brief.valueProp} Target audience: ${brief.targetAudience}. Required closing CTA: "${brief.cta}" (${brief.targetDurationSec}s target clip).`;
+        autoOverview.current = overview;
+        setBriefOverview(overview);
         if (brief.hooks?.length) {
           setHooks(brief.hooks.map((h) => `${h.angle}: ${h.script}`));
         }
@@ -350,26 +372,65 @@ export function CampaignWizard() {
     );
   }
 
-  function handleLaunch() {
-    const newCampaign = {
-      id: `cmp-wiz-${Date.now()}`,
-      title: title.trim() || `${profile.brandName} Campaign`,
-      format:
-        format === "canvas"
-          ? `Canvas (${totalPostsPerCreator}/mo)`
-          : `Classic UGC (${videosPerCreator} vids)`,
-      tier,
-      creators: Math.max(1, profile.plannedCreators),
-      deliverables: "Launching now",
-      weeklyUsd: weeklyBudgetUsd,
-      status: "Active",
-      platforms: selectedPlatforms,
-      digestEnabled,
-    };
-    saveWorkspaceProfile({
-      createdCampaigns: [newCampaign, ...profile.createdCampaigns],
-    });
-    router.push("/app/brand/campaigns?launched=1");
+  // Saves the campaign brief (in this browser for the demo, in Amplify once
+  // signed in) and opens it so the brand can assign creators.
+  async function handleLaunch() {
+    if (launching || account.kind === "loading") return;
+    if (account.kind === "signed-out") {
+      setLaunchError("Sign in to save and launch this campaign.");
+      return;
+    }
+    if (account.kind === "error") {
+      setLaunchError("Unable to check your session. Reload to try again.");
+      return;
+    }
+    setLaunching(true);
+    setLaunchError(null);
+    try {
+      let base = generatedBrief;
+      if (!base) {
+        const res = await requestBrief();
+        if (!res.ok) throw new Error("brief");
+        base = (await res.json()) as GeneratedBrief;
+      }
+      const briefHooks = hooks
+        .map((text) => text.trim())
+        .filter(Boolean)
+        .map(
+          (text) =>
+            base.hooks.find((h) => `${h.angle}: ${h.script}` === text) ?? {
+              angle: "",
+              script: text,
+            },
+        );
+      const overview = briefOverview.trim();
+      const campaign = makeCampaign(
+        {
+          ...base,
+          campaignTitle: title.trim() || base.campaignTitle,
+          format,
+          recommendedTier: tier,
+          valueProp:
+            overview && overview !== autoOverview.current ? overview : base.valueProp,
+          hooks: briefHooks.length ? briefHooks : base.hooks,
+          dosAndDonts: {
+            dos: dos.map((d) => d.trim()).filter(Boolean),
+            donts: donts.map((d) => d.trim()).filter(Boolean),
+          },
+        },
+        {
+          productUrl: productUrl || "https://orbit-notes.example",
+          goal: briefGoal,
+          videoCount: format === "canvas" ? 30 : videosPerCreator,
+          weeklyPayoutCents: Math.max(1, Math.round(weeklyBudgetUsd * 100)),
+        },
+      );
+      await saveCampaign(campaignWorkspace(account), campaign);
+      router.push(`/app/brand/campaigns/${campaign.id}`);
+    } catch {
+      setLaunchError("Could not save the campaign. Please try again.");
+      setLaunching(false);
+    }
   }
 
   // SVG Earnings Curve Points
@@ -877,7 +938,7 @@ export function CampaignWizard() {
                       aria-label="Increase video count"
                       className={styles.stepperBtn}
                       onClick={() =>
-                        setVideosPerCreator((c) => Math.min(20, c + 1))
+                        setVideosPerCreator((c) => Math.min(12, c + 1))
                       }
                     >
                       <Plus size={14} />
@@ -1374,6 +1435,16 @@ export function CampaignWizard() {
         )}
 
         {/* Bottom Step Actions */}
+        {launchError && (
+          <Alert tone="error">
+            {launchError}{" "}
+            {account.kind === "signed-out" && (
+              <Link href="/login" className="font-semibold underline">
+                Sign in
+              </Link>
+            )}
+          </Alert>
+        )}
         <footer className={styles.stageActions}>
           <div>
             {step > 0 ? (
@@ -1417,10 +1488,15 @@ export function CampaignWizard() {
                 variant="primary"
                 size="lg"
                 onClick={handleLaunch}
+                disabled={launching || account.kind === "loading"}
               >
-                <span>Continue to launch</span>
+                <span>{launching ? "Saving campaign..." : "Launch campaign"}</span>
                 <ButtonAccentIcon>
-                  <Rocket size={16} />
+                  {launching ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Rocket size={16} />
+                  )}
                 </ButtonAccentIcon>
               </OnsetButton>
             )}

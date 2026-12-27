@@ -61,9 +61,9 @@ test("a website works with or without https", () => {
 
 test("an error of the API goes to its field, or to the whole form", () => {
   assert.deepEqual(Object.keys(refusalOf("invalid_referral_code")), ["referral_code"]);
-  assert.match(refusalOf("already_creator").form, /another email/);
+  assert.match(refusalOf("already_creator").form[0], /another email/);
   for (const code of ["internal", "invalid_body", "invalid_charge_currency"])
-    assert.match(refusalOf(code).form, /try again/);
+    assert.match(refusalOf(code).form[0], /try again/);
 });
 
 test("every country has a name, in order", () => {

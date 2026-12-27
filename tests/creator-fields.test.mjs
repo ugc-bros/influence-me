@@ -22,5 +22,10 @@ test("a pasted address leaves only the handle", () => check("handle", [
   ["https://instagram.com/ana/reels/#top", "ana"], [" youtube.com/@ana/videos ", "ana"], ["a".repeat(40), "a".repeat(30)],
 ]));
 
+test("Facebook has longer handles, and profiles that only have a number", () => {
+  assert.equal(limits.handle("a".repeat(60), "facebook"), "a".repeat(50));
+  assert.equal(limits.handle("https://www.facebook.com/profile.php?id=100012345"), "100012345");
+});
+
 test("long names are cut without splitting a character", () =>
   check("display_name", [["😀".repeat(81), "😀".repeat(80)]]));

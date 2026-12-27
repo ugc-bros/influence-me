@@ -1,9 +1,0 @@
-.appear { animation: appear 180ms cubic-bezier(0.16, 1, 0.3, 1); }
-.pop { animation: pop 160ms cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes appear { from { opacity: 0; transform: translateY(-4px); } }
-@keyframes pop { from { opacity: 0; transform: scale(0.95); } }
-@keyframes fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .appear { animation: fade 150ms ease-out; }
-  .pop { animation: none; }
-}

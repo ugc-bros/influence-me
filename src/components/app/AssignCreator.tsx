@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, UserPlus } from "lucide-react";
-import { initialsOf } from "@/app/creator-profile/PresentationCard";
-import { nicheOptions } from "@/app/creator-profile/steps";
+import { initialsOf, nicheOptions } from "@/app/onboarding/creator-options";
 import { TierBadge } from "@/components/UiBadges";
 import { callApi } from "@/lib/api-client";
 import type { Brand } from "@/lib/brand-form";
@@ -144,7 +143,7 @@ export function AssignCreator({
         <p className={styles.note}>
           {es ? "Crea tu marca para elegir creadores." : "Create your brand to choose creators."}
         </p>
-        <OnsetButtonLink href="/brand-profile" fullWidth>
+        <OnsetButtonLink href="/onboarding?role=brand" fullWidth>
           {es ? "Crear tu marca" : "Create your brand"}
         </OnsetButtonLink>
       </section>
@@ -205,7 +204,7 @@ export function AssignCreator({
               {found.creators.map((creator) => (
                 <label key={creator.id} className={styles.creator}>
                   <span className={styles.avatar} aria-hidden="true">
-                    {initialsOf(creator)}
+                    {initialsOf(creator.display_name)}
                   </span>
                   <span className={styles.creatorText}>
                     <span className={styles.creatorName}>

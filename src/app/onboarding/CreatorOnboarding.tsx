@@ -6,139 +6,46 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
-  ChevronRight,
-  Clapperboard,
   Copy,
   ExternalLink,
-  Layers,
   MapPin,
   Rocket,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   X,
 } from "lucide-react";
-import { quoteForPeriod, type PlanMonths } from "@/lib/domain";
+import type { PlanMonths } from "@/lib/domain";
 import { useLocale } from "@/lib/i18n";
 import {
   COUNTRIES,
   findCountry,
   formatLocationLabel,
 } from "@/lib/locations";
-import {
-  currencies,
-  currencyForCountry,
-  currencyOptions,
-  detectBrowserCurrency,
-  type DisplayCurrency,
-} from "@/lib/markets";
-import rates from "@/lib/reference-rates.json";
+import type { DisplayCurrency } from "@/lib/markets";
 import {
   DEFAULT_WORKSPACE_PROFILE,
   saveWorkspaceProfile,
   type CreatorPlanId,
   type CreatorSocialId,
 } from "@/lib/workspace-preview";
-import { OnsetSelect } from "@/components/OnsetSelect";
 import {
   ButtonAccentIcon,
   ComboboxSelect,
   OnsetButton,
-  OnsetMark,
 } from "@/components/ui";
-import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { PlatformMark } from "@/components/ui/PlatformIcons";
+import {
+  FocusOptions,
+  formatPlanPrice,
+  PlanPicker,
+  Shell,
+  STEP_VARIANTS,
+  usePlanCurrency,
+  type CreatorFocusId,
+} from "./CreatorParts";
 import styles from "./CreatorOnboarding.module.css";
-
-type CreatorFocusId = "grow_personal" | "ugc_deals" | "multi_brand";
-
-const STEP_EASE = [0.22, 1, 0.36, 1] as const;
-
-const STEP_VARIANTS = {
-  enter: (dir: "forward" | "back") => ({
-    opacity: 0,
-    x: dir === "forward" ? 30 : -30,
-    scale: 0.992,
-    filter: "blur(3px)",
-  }),
-  center: {
-    opacity: 1,
-    x: 0,
-    scale: 1,
-    filter: "blur(0px)",
-    transition: {
-      duration: 0.27,
-      ease: STEP_EASE,
-    },
-  },
-  exit: (dir: "forward" | "back") => ({
-    opacity: 0,
-    x: dir === "forward" ? -24 : 24,
-    scale: 0.992,
-    filter: "blur(3px)",
-    transition: {
-      duration: 0.16,
-      ease: STEP_EASE,
-    },
-  }),
-};
-
-const FOCUS_OPTIONS: {
-  id: CreatorFocusId;
-  icon: typeof TrendingUp;
-  tagEn: string;
-  tagEs: string;
-  titleEn: string;
-  titleEs: string;
-  subEn: string;
-  subEs: string;
-  iconBg: string;
-  iconColor: string;
-  recommendedPlan: CreatorPlanId;
-}[] = [
-  {
-    id: "grow_personal",
-    icon: TrendingUp,
-    tagEn: "Creator",
-    tagEs: "Creador",
-    titleEn: "Grow my personal creator brand",
-    titleEs: "Crecer mi marca personal",
-    subEn: "Plan 4 networks, use AI best hours, and share a live Media Kit.",
-    subEs: "Programa en 4 redes, usa horarios IA y comparte tu Media Kit.",
-    iconBg: "linear-gradient(135deg, #eef3ff 0%, #dfe9ff 100%)",
-    iconColor: "#2948e8",
-    recommendedPlan: "pro",
-  },
-  {
-    id: "ugc_deals",
-    icon: Clapperboard,
-    tagEn: "UGC Deals",
-    tagEs: "Campañas UGC",
-    titleEn: "Win paid UGC brand deals",
-    titleEs: "Cerrar campañas pagadas de UGC",
-    subEn: "Apply to open briefs, run AI checks, and get paid on Day 9.",
-    subEs: "Postúlate a briefs, revisa con IA y cobra seguro el Día 9.",
-    iconBg: "linear-gradient(135deg, #ecfdf5 0%, #d8fae8 100%)",
-    iconColor: "#0f766e",
-    recommendedPlan: "starter",
-  },
-  {
-    id: "multi_brand",
-    icon: Layers,
-    tagEn: "Studio Team",
-    tagEs: "Equipo Studio",
-    titleEn: "Manage multiple brand profiles",
-    titleEs: "Administrar varios perfiles y equipo",
-    subEn: "Run up to 10 profiles with editors, approvals, and Auto-Flows.",
-    subEs: "Opera hasta 10 perfiles con editores, aprobaciones y Flows.",
-    iconBg: "linear-gradient(135deg, #f3efff 0%, #e7dfff 100%)",
-    iconColor: "#5b3df5",
-    recommendedPlan: "studio",
-  },
-];
 
 const NICHES: readonly { id: string; en: string; es: string }[] = [
   { id: "Apps", en: "Apps", es: "Apps" },
@@ -188,65 +95,18 @@ const CHANNELS: {
   },
 ];
 
-const PLAN_CATALOG: Record<
-  CreatorPlanId,
-  {
-    USD: Record<PlanMonths, number>;
-    MXN: Record<PlanMonths, number>;
-  }
-> = {
-  starter: {
-    USD: { 1: 9, 6: 46, 12: 86 },
-    MXN: { 1: 149, 6: 749, 12: 1390 },
-  },
-  pro: {
-    USD: { 1: 19, 6: 99, 12: 182 },
-    MXN: { 1: 299, 6: 1549, 12: 2890 },
-  },
-  studio: {
-    USD: { 1: 39, 6: 199, 12: 374 },
-    MXN: { 1: 649, 6: 3290, 12: 6190 },
-  },
-};
-
-function computePlanQuote(
-  planId: CreatorPlanId,
-  currency: DisplayCurrency,
-  months: PlanMonths,
-) {
-  const entry = PLAN_CATALOG[planId];
-  if (currency === "USD" || currency === "MXN") {
-    const table = entry[currency];
-    return quoteForPeriod(table[1], table[months], months);
-  }
-  const rate = rates[currency].rate;
-  return quoteForPeriod(
-    Math.round(entry.USD[1] * rate),
-    Math.round(entry.USD[months] * rate),
-    months,
-  );
-}
-
-function formatMoney(currency: DisplayCurrency, value: number): string {
-  return (
-    currencies[currency].symbol +
-    value.toLocaleString("en-US", {
-      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-      maximumFractionDigits: 2,
-    })
-  );
-}
-
 export function CreatorOnboarding({
   initialPlan = "pro",
   initialEmail,
   initialCurrency = "USD",
   onSwitchToBrand,
+  signInHref,
 }: {
   initialPlan?: CreatorPlanId;
   initialEmail?: string;
   initialCurrency?: DisplayCurrency;
   onSwitchToBrand: () => void;
+  signInHref?: string;
 }) {
   const router = useRouter();
   const [locale] = useLocale();
@@ -256,8 +116,7 @@ export function CreatorOnboarding({
   const [maxReached, setMaxReached] = useState(0);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const stageRef = useRef<HTMLElement>(null);
-  const [currency, setCurrency] = useState<DisplayCurrency>(initialCurrency);
-  const [currencyManual, setCurrencyManual] = useState(false);
+  const { currency, chooseCurrency, followCountry } = usePlanCurrency(initialCurrency);
   const [months, setMonths] = useState<PlanMonths>(1);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
@@ -299,27 +158,10 @@ export function CreatorOnboarding({
   const [kitPhase, setKitPhase] = useState<"building" | "ready">("ready");
   const [buildProgress, setBuildProgress] = useState(0);
 
-  // Auto-detect browser currency when server defaulted to USD
-  useEffect(() => {
-    if (initialCurrency !== "USD" || currencyManual) return;
-    const detected = detectBrowserCurrency();
-    if (!detected || detected === "USD") return;
-    const timer = window.setTimeout(() => setCurrency(detected), 0);
-    return () => window.clearTimeout(timer);
-  }, [initialCurrency, currencyManual]);
-
-  function handleCurrencyChange(next: DisplayCurrency) {
-    setCurrency(next);
-    setCurrencyManual(true);
-    document.cookie = `onset-currency=${next}; Path=/; Max-Age=15552000; SameSite=Lax`;
-  }
-
   function handleCountryChange(nextCode: string) {
     setCountryCode(nextCode);
     setCity("");
-    if (!currencyManual && nextCode) {
-      setCurrency(currencyForCountry(nextCode));
-    }
+    followCountry(nextCode);
   }
 
   const steps = es
@@ -462,8 +304,6 @@ export function CreatorOnboarding({
   const bioPhase = Math.max(0, Math.min(1, (buildProgress - 0.52) / 0.32));
   const typedBioChars = Math.round(bioPhase * generatedBio.length);
 
-  const progressPct = Math.round(((step + 1) / steps.length) * 100);
-
   function goToStep(target: number, animateBuild = false) {
     setDirection(target >= step ? "forward" : "back");
     if (target === 4 && animateBuild) {
@@ -475,9 +315,9 @@ export function CreatorOnboarding({
     stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function pickFocus(opt: (typeof FOCUS_OPTIONS)[number]) {
-    setFocus(opt.id);
-    if (opt.id === "multi_brand") {
+  function pickFocus(id: CreatorFocusId) {
+    setFocus(id);
+    if (id === "multi_brand") {
       setAddSecondProfile(true);
     }
     window.setTimeout(() => {
@@ -490,7 +330,7 @@ export function CreatorOnboarding({
     setHandle("daniela-studio");
     setCountryCode("MX");
     setCity("Ciudad de México");
-    if (!currencyManual) setCurrency("MXN");
+    followCountry("MX");
     setNiches(["Apps", "Beauty & Skincare"]);
   }
 
@@ -499,25 +339,6 @@ export function CreatorOnboarding({
     if (isHandleUnavailable) return;
     goToStep(2);
   }
-
-  function formatPlanPrice(id: CreatorPlanId): {
-    amount: string;
-    unit: string;
-    saving: string | null;
-  } {
-    const quote = computePlanQuote(id, currency, months);
-    const saving =
-      months > 1 && quote.savings > 0
-        ? `${es ? "Ahorra" : "Save"} ${formatMoney(currency, quote.savings)}`
-        : null;
-    return {
-      amount: formatMoney(currency, quote.monthly),
-      unit: `${currency} / ${es ? "mes" : "mo"}`,
-      saving,
-    };
-  }
-
-  const isWideCurrency = ["ARS", "CLP", "COP"].includes(currency);
 
   function toggleNiche(niche: string) {
     setNiches((prev) =>
@@ -596,222 +417,31 @@ export function CreatorOnboarding({
     router.push("/app/creator");
   }
 
-  const plans: {
-    id: CreatorPlanId;
-    name: string;
-    subtitle: string;
-    tag?: string;
-    featured?: boolean;
-    bullets: string[];
-  }[] = [
-    {
-      id: "starter",
-      name: "Starter",
-      subtitle: es
-        ? "Hasta 2 perfiles completos con constancia."
-        : "Up to 2 complete profiles consistently.",
-      bullets: es
-        ? [
-            "Hasta 2 perfiles (4 redes c/u)",
-            "10 publicaciones programadas / mes",
-            "Métricas de los últimos 30 días",
-            "Media Kit público en vivo",
-            "Briefs abiertos y pagos Día 9",
-          ]
-        : [
-            "Up to 2 profiles (4 networks each)",
-            "10 scheduled posts / month",
-            "30-day channel analytics",
-            "Live public Media Kit",
-            "Open briefs & Day-9 payouts",
-          ],
-    },
-    {
-      id: "pro",
-      name: "Pro",
-      subtitle: es
-        ? "Automatiza respuestas y crece con IA."
-        : "Automate replies and grow with AI.",
-      tag: es ? "Más popular" : "Most popular",
-      featured: true,
-      bullets: es
-        ? [
-            "Hasta 4 perfiles (4 redes c/u)",
-            "Publicaciones ilimitadas y colas",
-            "Mejores días y horas con IA",
-            "Auto-respuestas + Inbox unificado",
-            "Hooks, captions y revisión IA",
-          ]
-        : [
-            "Up to 4 profiles (4 networks each)",
-            "Unlimited posts & smart queues",
-            "AI best posting days & hours",
-            "Auto-replies + unified Inbox",
-            "Unlimited AI hooks & brief checks",
-          ],
-    },
-    {
-      id: "studio",
-      name: "Studio",
-      subtitle: es
-        ? "Escala campañas con editores y equipo."
-        : "Scale campaigns with editors & team.",
-      bullets: es
-        ? [
-            "Hasta 10 perfiles (40 redes)",
-            "Hasta 3 colaboradores con aprobación",
-            "IA ilimitada y Flows sin límite",
-            "Competidores y reportes",
-            "Media Kits con marca y PDF",
-          ]
-        : [
-            "Up to 10 profiles (40 channels)",
-            "Up to 3 collaborators with approvals",
-            "Unlimited AI & Flows",
-            "Competitor tracking & reports",
-            "Branded Media Kits & PDF export",
-          ],
-    },
-  ];
-
   const planLabel =
     plan === "starter" ? "Starter" : plan === "studio" ? "Studio" : "Pro";
 
-  const selectedPlanPrice = formatPlanPrice(plan);
-
-  const recommendedPlanId: CreatorPlanId =
-    focus === "multi_brand"
-      ? "studio"
-      : focus === "ugc_deals"
-        ? "starter"
-        : "pro";
+  const selectedPlanPrice = formatPlanPrice(plan, currency, months, es);
 
   const isBuilding = step === 4 && kitPhase === "building";
 
   return (
-    <div className={styles.shell}>
-      {/* Slim, Clean Obsidian-Cobalt Sidebar */}
-      <aside className={styles.rail} aria-label="Creator onboarding steps">
-        <div className={styles.railHeader}>
-          <div className={styles.railTop}>
-            <Link href="/for-creators" className={styles.railBrand}>
-              <OnsetMark size={28} tone="dark" />
-              <span>Onset</span>
-            </Link>
-          </div>
-
-          <div className={styles.progressBlock}>
-            <div className={styles.progressMeta}>
-              <span>{es ? "Configuración" : "Setup"}</span>
-              <strong>
-                {step + 1} / {steps.length}
-              </strong>
-            </div>
-            <div className={styles.progressTrack} aria-hidden="true">
-              <div
-                className={styles.progressFill}
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        <nav className={styles.stepList} aria-label="Progress">
-          {steps.map((label, idx) => {
-            const active = step === idx;
-            const done = step > idx;
-            const canJump = idx <= maxReached || idx <= step + 1;
-            return (
-              <button
-                key={label}
-                type="button"
-                disabled={!canJump}
-                onClick={() => {
-                  if (canJump) goToStep(idx, idx === 4 && step !== 4);
-                }}
-                className={[
-                  styles.stepBtn,
-                  active ? styles.stepBtnActive : "",
-                  done ? styles.stepBtnDone : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="creator-rail-active"
-                    className={styles.stepActiveBg}
-                    transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className={styles.stepDot} aria-hidden="true">
-                  {done ? <Check size={13} strokeWidth={3} /> : idx + 1}
-                </span>
-                <span className={styles.stepLabel}>{label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className={styles.railFooter}>
-          <button
-            type="button"
-            onClick={onSwitchToBrand}
-            className={styles.switchBrandBtn}
-          >
-            <span>{es ? "¿Eres una marca?" : "Joining as a brand?"}</span>
-            <ChevronRight size={15} />
-          </button>
-        </div>
-      </aside>
-
-      {/* Open, Calm SideShift-Inspired White Canvas */}
-      <div className={styles.canvasWrap}>
-        <header className={styles.topBar}>
-          <div className={styles.topBarLeft}>
-            <AnimatePresence mode="wait" initial={false}>
-              {!isBuilding &&
-                (step > 0 ? (
-                  <motion.button
-                    key="creator-back-step"
-                    type="button"
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -6 }}
-                    transition={{ duration: 0.16, ease: STEP_EASE }}
-                    onClick={() => goToStep(step - 1)}
-                    className={styles.topBackBtn}
-                  >
-                    <ArrowLeft size={15} />
-                    <span>{es ? "Atrás" : "Back"}</span>
-                  </motion.button>
-                ) : (
-                  <motion.div
-                    key="creator-back-home"
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -6 }}
-                    transition={{ duration: 0.16, ease: STEP_EASE }}
-                  >
-                    <Link
-                      href="/for-creators"
-                      transitionTypes={["nav-back"]}
-                      className={styles.topBackBtn}
-                    >
-                      <ArrowLeft size={15} />
-                      <span>
-                        {es ? "Volver a creadores" : "Back to creators"}
-                      </span>
-                    </Link>
-                  </motion.div>
-                ))}
-            </AnimatePresence>
-          </div>
-          <LanguageSwitcher compact />
-        </header>
-
-        <main ref={stageRef} className={styles.stage}>
+    <Shell
+      steps={steps}
+      step={step}
+      isDone={(idx) => step > idx}
+      canOpen={(idx) => idx <= maxReached || idx <= step + 1}
+      onOpen={(idx) => goToStep(idx, idx === 4 && step !== 4)}
+      onBack={isBuilding ? undefined : () => goToStep(step - 1)}
+      exit={
+        !isBuilding && {
+          href: "/for-creators",
+          label: es ? "Volver a creadores" : "Back to creators",
+        }
+      }
+      onSwitchRole={onSwitchToBrand}
+      signInHref={signInHref}
+      stageRef={stageRef}
+    >
           <AnimatePresence mode="wait" custom={direction} initial={false}>
             {/* STEP 5A: LIVE SIDESHIFT-STYLE DATA-FILL SIMULATION */}
             {isBuilding ? (
@@ -1138,68 +768,7 @@ export function CreatorOnboarding({
 
               {/* STEP 1: SIDESHIFT 1-CLICK FOCUS CARDS */}
               {step === 0 && (
-                <div className={styles.focusSection}>
-                  <div className={styles.sectionPrompt}>
-                    <strong>
-                      {es ? "Tu enfoque principal" : "Your primary goal"}{" "}
-                      <span>*</span>
-                    </strong>
-                    <small>
-                      {es
-                        ? "Elige una opción para avanzar al instante."
-                        : "Pick one option to continue right away."}
-                    </small>
-                  </div>
-
-                  <div className={styles.optionStack}>
-                    {FOCUS_OPTIONS.map((opt) => {
-                      const Icon = opt.icon;
-                      const selected = focus === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => pickFocus(opt)}
-                          className={[
-                            styles.optionCard,
-                            selected ? styles.optionCardSelected : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          <span
-                            className={styles.optionIcon}
-                            style={{
-                              background: selected ? undefined : opt.iconBg,
-                              color: selected ? undefined : opt.iconColor,
-                            }}
-                            aria-hidden="true"
-                          >
-                            <Icon size={21} strokeWidth={2.1} />
-                          </span>
-                          <span className={styles.optionCopy}>
-                            <span className={styles.optionTitleRow}>
-                              <strong>{es ? opt.titleEs : opt.titleEn}</strong>
-                              <span className={styles.optionTag}>
-                                {es ? opt.tagEs : opt.tagEn}
-                              </span>
-                            </span>
-                            <span className={styles.optionSub}>
-                              {es ? opt.subEs : opt.subEn}
-                            </span>
-                          </span>
-                          <span className={styles.optionChevronWrap} aria-hidden="true">
-                            {selected ? (
-                              <Check size={16} strokeWidth={3} />
-                            ) : (
-                              <ChevronRight size={17} />
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <FocusOptions focus={focus} onPick={pickFocus} />
               )}
 
               {/* STEP 2: OPEN SIDESHIFT-STYLE PROFILE FORM (GENUINE PLACEHOLDERS!) */}
@@ -1557,176 +1126,15 @@ export function CreatorOnboarding({
               {/* STEP 4: PACKAGE (Zero layout shift + 11 currencies + 14 days free) */}
               {step === 3 && (
                 <div className={styles.packageStage}>
-                  <div className={styles.packageToolbar}>
-                    <div
-                      className={styles.cycleTabs}
-                      role="tablist"
-                      aria-label={es ? "Periodo de pago" : "Billing period"}
-                    >
-                      {(
-                        [
-                          { id: 1 as PlanMonths, en: "Monthly", es: "Mensual" },
-                          { id: 6 as PlanMonths, en: "6 months", es: "6 meses" },
-                          {
-                            id: 12 as PlanMonths,
-                            en: "Annual",
-                            es: "Anual",
-                            badge: "-20%",
-                          },
-                        ] as const
-                      ).map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={months === item.id}
-                          onClick={() => setMonths(item.id)}
-                          className={[
-                            styles.cycleTab,
-                            months === item.id ? styles.cycleTabActive : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          <span>{es ? item.es : item.en}</span>
-                          {"badge" in item && (
-                            <span className={styles.cycleBadge}>
-                              {item.badge}
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-
-                    <OnsetSelect<DisplayCurrency>
-                      id="onboarding-plan-currency"
-                      label={es ? "Moneda del plan" : "Plan currency"}
-                      variant="pill"
-                      value={currency}
-                      onChange={handleCurrencyChange}
-                      options={currencyOptions}
-                    />
-                  </div>
-
-                  <div className={styles.planGrid}>
-                    {plans.map((item) => {
-                      const active = plan === item.id;
-                      const isGoalMatch =
-                        focus !== null && recommendedPlanId === item.id;
-                      const badgeText = isGoalMatch
-                        ? es
-                          ? "Ideal para tu meta"
-                          : "Best for your goal"
-                        : item.tag;
-                      const price = formatPlanPrice(item.id);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => setPlan(item.id)}
-                          className={[
-                            styles.planCard,
-                            item.featured ? styles.planCardFeatured : "",
-                            active ? styles.planCardSelected : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          <div className={styles.planCardHead}>
-                            <div className={styles.planTitleRow}>
-                              <strong className={styles.planName}>
-                                {item.name}
-                              </strong>
-                              {badgeText && (
-                                <span
-                                  className={
-                                    item.featured
-                                      ? styles.popularBadgeDark
-                                      : styles.matchBadgeLight
-                                  }
-                                >
-                                  {badgeText}
-                                </span>
-                              )}
-                            </div>
-                            <p className={styles.planSub}>{item.subtitle}</p>
-                          </div>
-
-                          <div className={styles.planPriceBlock}>
-                            <div className={styles.planPriceRow}>
-                              <span
-                                className={[
-                                  styles.planPrice,
-                                  isWideCurrency ? styles.planPriceCompact : "",
-                                ]
-                                  .filter(Boolean)
-                                  .join(" ")}
-                              >
-                                {price.amount}
-                              </span>
-                              <span className={styles.planUnit}>
-                                {price.unit}
-                              </span>
-                            </div>
-
-                            {/* Fixed-height sub-row so switching periods NEVER moves the layout */}
-                            <div className={styles.planSubMetaRow}>
-                              {price.saving ? (
-                                <>
-                                  <span className={styles.savingPill}>
-                                    {price.saving}
-                                  </span>
-                                  <span className={styles.trialSubText}>
-                                    · {es ? "14 días gratis" : "14 days free"}
-                                  </span>
-                                </>
-                              ) : (
-                                <span className={styles.trialPill}>
-                                  {es ? "14 días gratis incluidos" : "14-day free trial"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <ul className={styles.planList}>
-                            {item.bullets.map((bullet) => (
-                              <li key={bullet}>
-                                <Check
-                                  size={16}
-                                  className={styles.planBulletIcon}
-                                />
-                                <span>{bullet}</span>
-                              </li>
-                            ))}
-                          </ul>
-
-                          <span
-                            className={[
-                              styles.planSelectBar,
-                              active ? styles.planSelectBarOn : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" ")}
-                          >
-                            {active ? (
-                              <>
-                                <Check size={15} strokeWidth={2.8} />
-                                <span>
-                                  {es
-                                    ? `14 días gratis · ${item.name}`
-                                    : `14 days free · ${item.name}`}
-                                </span>
-                              </>
-                            ) : es ? (
-                              `14 días gratis · ${item.name}`
-                            ) : (
-                              `14 days free · ${item.name}`
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <PlanPicker
+                    plan={plan}
+                    onPlan={setPlan}
+                    months={months}
+                    onMonths={setMonths}
+                    currency={currency}
+                    onCurrency={chooseCurrency}
+                    focus={focus}
+                  />
 
                   <footer className={styles.actions}>
                     <div className={styles.selectedSummaryPill}>
@@ -1960,8 +1368,6 @@ export function CreatorOnboarding({
             </motion.div>
           )}
           </AnimatePresence>
-        </main>
-      </div>
-    </div>
+    </Shell>
   );
 }

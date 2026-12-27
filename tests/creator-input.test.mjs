@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError, changedColumns, parseInput, readBody, wholeBody } from "../src/lib/api.ts";
 import {
-  nichesRules, nichesShape, privateDetailsRules, privateDetailsShape, profileRules, profileShape,
-  socialAccountRules, socialAccountsShape, taxProfileRules, taxProfileShape,
+  nichesRules, nichesShape, onboardingRules, onboardingShape, privateDetailsRules, privateDetailsShape, profileRules, profileShape,
+  socialAccountRules, socialAccountsShape, taxProfileRules, taxProfileShape, usernameIdeas,
 } from "../src/lib/creator-input.ts";
 
 /** Checks, for each field, the values it stores and the ones it refuses. */
@@ -24,6 +24,7 @@ test("a field of the wrong type makes the whole body invalid", async () => {
     [profileShape, null], [nichesShape, { niche_ids: "x" }], [nichesShape, { niche_ids: [1] }],
     [socialAccountsShape, { social_accounts: {} }], [socialAccountsShape, { social_accounts: ["x"] }],
     [socialAccountsShape, { social_accounts: [{ handle: 1 }] }], [privateDetailsShape, { birth_date: 19980501 }],
+    [onboardingShape, { goal: 1 }], [onboardingShape, { plan_months: "6" }],
     [taxProfileShape, { consent: "true" }], [taxProfileShape, { zip_code: 44100 }],
   ]) await assert.rejects(send(shape, body), (error) => error.status === 400 && error.code === "invalid_body", JSON.stringify(body));
   assert.deepEqual(await send(profileShape, { bio: null }), { bio: null });
@@ -43,9 +44,23 @@ test("profile fields follow their rules", () => {
   rule("display_name", { stored: [["  Jose\u0301 G. ", "José G."], ["😀".repeat(80), "😀".repeat(80)]],
     refused: ["", "  ", "a".repeat(81), "a\0b"] });
   rule("state", { stored: [["JAL", "JAL"], [" CMX ", "CMX"]], refused: ["jal", "XXX", "Jalisco"] });
+  rule("country", { stored: [["MX", "MX"], ["CO", "CO"]], refused: ["", "mx", "XX", "México"] });
   rule("languages", { stored: [[["es", "en", "es"], ["es", "en"]]], refused: [["ES"], ["ru"], [null], [""]] });
   rule("tagline", { stored: [["a".repeat(90), "a".repeat(90)]], refused: ["a".repeat(91), "\0"] });
   rule("bio", { stored: [["a".repeat(300), "a".repeat(300)], ["\ud800", "\ufffd"]], refused: ["a".repeat(301)] });
+});
+
+test("onboarding answers follow their rules and cannot be erased", () => {
+  assert.deepEqual(changedColumns(parseInput(onboardingRules, { goal: null })), {});
+  const rule = (field, cases) => check(onboardingRules, {}, field, cases);
+  rule("goal", { stored: [["ugc_deals", "ugc_deals"]], refused: ["", "other"] });
+  rule("plan", { stored: [["pro", "pro"]], refused: ["", "scale"] });
+  rule("plan_months", { stored: [[6, 6]], refused: [0, 3] });
+});
+
+test("ideas for a taken username are valid usernames", () => {
+  assert.deepEqual(usernameIdeas("ana"), ["ana_ugc", "ana_mx", "ana_studio"]);
+  for (const idea of usernameIdeas("a".repeat(30))) assert.equal(parseInput(profileRules, { username: idea }).username, idea);
 });
 
 test("niches are a list of identifiers", () => {
@@ -55,9 +70,12 @@ test("niches are a list of identifiers", () => {
 
 test("social accounts follow their rules", () => {
   const rule = (field, cases) => check(socialAccountRules, { platform: "tiktok", handle: "ana", url: "https://tiktok.com/@ana" }, field, cases);
-  rule("platform", { stored: [["youtube", "youtube"]], refused: ["TikTok", "facebook", "", null, undefined] });
+  rule("platform", { stored: [["youtube", "youtube"], ["facebook", "facebook"]], refused: ["TikTok", "threads", "", null, undefined] });
   rule("handle", { stored: [[" @Ana.UGC_1 ", "ana.ugc_1"], ["Ñandu\u0301", "ñandú"], ["a·b-c", "a·b-c"], ["日本", "日本"]],
     refused: ["", "@", "@@ana", "ana ugc", "a".repeat(31), "ana/1", "😀", null] });
+  const facebook = { platform: "facebook", handle: "a".repeat(50), url: "https://facebook.com/a" };
+  assert.equal(parseInput(socialAccountRules, facebook).handle, facebook.handle);
+  assert.throws(() => parseInput(socialAccountRules, { ...facebook, handle: "a".repeat(51) }), { code: "invalid_handle" });
   const long = "https://a.mx/" + "a".repeat(287);
   rule("url", {
     stored: [["https://tiktok.com", "https://tiktok.com"], [" HTTPS://TikTok.com/@Ana?a=b#c ", "https://TikTok.com/@Ana?a=b#c"],

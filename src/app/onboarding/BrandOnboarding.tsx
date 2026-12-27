@@ -61,6 +61,7 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { PlatformMark } from "@/components/ui/PlatformIcons";
 import { ClipViewer, CreatorAvatar } from "@/components/app/ClipViewer";
 import { CREATOR_BENCH as MATCH_BENCH } from "@/lib/creator-bench";
+import { SignInLink } from "./CreatorParts";
 import styles from "./BrandOnboarding.module.css";
 
 const STEP_EASE = [0.22, 1, 0.36, 1] as const;
@@ -462,10 +463,12 @@ export function BrandOnboarding({
   initialEmail,
   initialCurrency = "USD",
   onSwitchToCreator,
+  signInHref,
 }: {
   initialEmail?: string;
   initialCurrency?: DisplayCurrency;
   onSwitchToCreator: () => void;
+  signInHref?: string;
 }) {
   const router = useRouter();
   const [locale] = useLocale();
@@ -1026,6 +1029,7 @@ export function BrandOnboarding({
             <span>{es ? "¿Eres creador?" : "Joining as a creator?"}</span>
             <ChevronRight size={15} />
           </button>
+          {signInHref && <SignInLink href={signInHref} />}
         </div>
       </aside>
 

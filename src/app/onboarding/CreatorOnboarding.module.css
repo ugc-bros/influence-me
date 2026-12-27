@@ -781,7 +781,8 @@
   background: #f2f6ff;
 }
 
-.chipActive {
+.chipActive,
+.chipActive:hover {
   border-color: var(--color-action);
   background: var(--color-action);
   color: #ffffff;
@@ -1978,6 +1979,12 @@
   }
 }
 
+@media (max-width: 640px) {
+  .stepList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Short desktop windows (a 13" laptop browser shows about 670px): tighter
    spacing so every step fits without scrolling. */
 @media (min-width: 1060px) and (max-height: 820px) {
@@ -2081,4 +2088,68 @@
   .reelThumb {
     min-height: 0;
   }
+}
+
+/* The onboarding of a real account */
+.area {
+  height: auto;
+  min-height: 116px;
+  padding: 0.85rem 1.05rem;
+  line-height: 1.5;
+}
+
+.input[aria-invalid="true"] {
+  border-color: #f43f5e;
+}
+
+.fieldError {
+  font-size: 0.84rem;
+  color: var(--color-error);
+}
+
+.channelEdit {
+  display: grid;
+  justify-content: stretch;
+  align-content: start;
+  gap: 0.75rem;
+  cursor: default;
+}
+
+.switchBtn {
+  border: 0;
+  background: transparent;
+  padding: 0.4rem 0;
+  cursor: pointer;
+}
+
+.kitInitials {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--color-lime);
+  font-size: 1.3rem;
+  font-weight: 740;
+}
+
+.reelEmpty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.4rem;
+  min-height: 220px;
+  padding: 1rem;
+  border-radius: 18px;
+  border: 1.5px dashed #d5def3;
+  background: #f8faff;
+  color: #6b738f;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.kitMetric .kitPending {
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: #6b738f;
 }

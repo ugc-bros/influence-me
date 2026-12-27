@@ -190,7 +190,7 @@ export function WorkspaceData({
               ) : (
                 <>
                   Brands can choose you once your{" "}
-                  <Link href="/creator-profile" className={styles.textLink}>
+                  <Link href="/onboarding?role=creator" className={styles.textLink}>
                     profile
                   </Link>{" "}
                   is complete.

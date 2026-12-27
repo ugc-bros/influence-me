@@ -30,14 +30,22 @@ test("plan proposes a campaign, recalculates it and saves nothing", async () => 
   const brand = await brandWith(answers);
   const first = await brand.plan();
   assert.equal(first.status, 200);
+  const { available_add_ons, ...proposal } = first.body;
   // Each creator: 60000 + 18000 (30%) + 4900 + 7800 (10%), and 4.5% of that (4081.5) + 300.
-  assert.deepEqual(first.body, {
+  assert.deepEqual(proposal, {
     kind: "classic", slots: 3, min_level: "bronze", add_on_keys: ["paid_ads_3m"], offered_amount_cents: 60000,
     budget: {
       base_pay_cents: 180000, add_ons_cents: 54000, fixed_fee_cents: 14700, brand_fee_cents: 23400,
       processing_fee_cents: 13146, total_cents: 285246,
     },
   });
+
+  // The whole list, also the ones it does not propose, and only the ones with a price.
+  const priced = await sql(`select add_on_key as key, rate::float8 from rate_card_add_ons
+     where rate_card_id = (select id from current_rate_card()) order by add_on_key`);
+  assert.deepEqual(available_add_ons, priced.map(({ key, rate }) => ({ key, rate: Number(rate) })));
+  assert.ok(available_add_ons.some(({ key }) => key === "raw_footage"));
+  assert.ok(!available_add_ons.some(({ key }) => key === "scarce_niche"));
 
   const none = await brand.plan("?slots=1&add_on_keys=");
   assert.deepEqual([none.body.slots, none.body.add_on_keys, none.body.budget.total_cents], [1, [], 74391]);

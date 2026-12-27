@@ -29,7 +29,7 @@ export type RateCard = {
   add_ons: { key: string; rate: number }[];
 };
 
-type Choices = { kind: Kind; slots: number; min_level: CreatorTier; add_on_keys: string[] };
+export type Choices = { kind: Kind; slots: number; min_level: CreatorTier; add_on_keys: string[] };
 
 const slotsByExperience: Record<string, number> = { none: 1, some: 3, regular: 5 };
 const processingFixedCents = 300;

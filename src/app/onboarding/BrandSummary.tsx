@@ -1,7 +1,5 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
-import { ButtonAccentIcon, OnsetButtonLink } from "@/components/ui";
 import { options, steps, type Draft } from "@/lib/brand-onboarding";
 import { useLocale } from "@/lib/i18n";
 import { initialsOf } from "./creator-options";
@@ -9,7 +7,7 @@ import styles from "./CreatorOnboarding.module.css";
 
 type Props = { saved: Draft; unsaved: typeof steps; onEdit: (index: number) => void };
 
-/** The `plan` step until the campaign proposal exists: the answers, to check or change them. */
+/** The answers behind the proposal, to check or change them. */
 export function BrandSummary({ saved, unsaved, onEdit }: Props) {
   const es = useLocale()[0] === "es";
   const lang = es ? 1 : 0;
@@ -33,8 +31,9 @@ export function BrandSummary({ saved, unsaved, onEdit }: Props) {
           ))}
         </div>
       )}
-      <article aria-label={es ? "Tu marca" : "Your brand"} className="rounded-[26px] border-[1.5px] border-[#e5eaf6] bg-white p-5 shadow-[0_24px_56px_-30px_rgba(23,28,55,0.16)] sm:p-6">
-        <div className={styles.kitIdentity}>
+      <details className="rounded-[26px] border-[1.5px] border-[#e5eaf6] bg-white p-5 sm:p-6">
+        <summary className="cursor-pointer font-semibold">{es ? "Tus respuestas" : "Your answers"}</summary>
+        <div className={`${styles.kitIdentity} mt-4`}>
           <span className={styles.kitInitials} aria-hidden="true">{initialsOf(saved.name)}</span>
           <div className={styles.kitIdentityText}><strong className="break-words">{saved.name}</strong></div>
         </div>
@@ -56,14 +55,7 @@ export function BrandSummary({ saved, unsaved, onEdit }: Props) {
             );
           })}
         </ul>
-      </article>
-      <footer className={styles.actions}>
-        <OnsetButtonLink href="/app/brand" variant="secondary" size="lg">{es ? "Ir a Brand Hub" : "Go to Brand Hub"}</OnsetButtonLink>
-        <OnsetButtonLink href="/app/brand/campaigns/new" variant="primary" size="lg">
-          <span>{es ? "Crear una campaña" : "Create a campaign"}</span>
-          <ButtonAccentIcon><ArrowRight size={17} /></ButtonAccentIcon>
-        </OnsetButtonLink>
-      </footer>
+      </details>
     </div>
   );
 }

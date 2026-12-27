@@ -14,12 +14,13 @@ import {
 } from "@/lib/brand-form";
 import { onboardingSteps } from "@/lib/brand-input";
 import {
-  bodyOf, draftOf, errorsOf, isAnswer, isChanged, planIndex, reachedIndex, refusalOf, resumeIndex, steps, type Draft, type Errors,
+  bodyOf, draftOf, errorsOf, isAnswer, isChanged, planIndex, reachedIndex, refusalOf, resumeIndex, steps,
+  type Changes, type Draft, type Errors, type FirstCampaign,
 } from "@/lib/brand-onboarding";
 import { useLocale } from "@/lib/i18n";
 import { rememberedReferral, rememberReferral } from "@/lib/referral";
 import { BrandFields, NewBrandFields } from "./BrandFields";
-import { BrandSummary } from "./BrandSummary";
+import { BrandPlan, DraftCampaign, FormError } from "./BrandPlan";
 import { Loading, SetupFrame, SetupPhase, Shell, STEP_VARIANTS, Title } from "./CreatorParts";
 import styles from "./CreatorOnboarding.module.css";
 
@@ -69,6 +70,8 @@ function LoadedSetup({ setup, ...props }: Props & { setup: Setup }) {
   const es = useLocale()[0] === "es";
   const [created, setCreated] = useState<Open | null>(null);
   const [finished, setFinished] = useState(false);
+  const [built, setBuilt] = useState<FirstCampaign | null>(null);
+  const stepNames = useStepNames(es ? 1 : 0);
 
   if (setup.kind === "creator") {
     return (
@@ -83,9 +86,18 @@ function LoadedSetup({ setup, ...props }: Props & { setup: Setup }) {
       </Notice>
     );
   }
+  if (built) {
+    return (
+      <Shell brand steps={stepNames} step={stepNames.length - 1} isDone={() => true} canOpen={() => false} onOpen={() => {}} exit={false}>
+        <DraftCampaign campaign={built} />
+      </Shell>
+    );
+  }
   if (setup.kind === "finished" || finished) {
     return (
       <Notice title={es ? "Tu marca ya está configurada" : "Your brand is already set up"}>
+        {/* It finished in another tab, or in a call whose answer never arrived. */}
+        {finished && <p>{es ? "Tu primera campaña quedó guardada como borrador." : "Your first campaign is saved as a draft."}</p>}
         <p className="text-ink-muted">{es ? "Puedes cambiar sus datos en el perfil de tu marca." : "You can change its details in your brand profile."}</p>
         <div className="flex flex-wrap gap-3">
           <Link href="/app/brand" className="btn btn-primary">{es ? "Ir a Brand Hub" : "Go to Brand Hub"}</Link>
@@ -95,12 +107,12 @@ function LoadedSetup({ setup, ...props }: Props & { setup: Setup }) {
     );
   }
   const open = created ?? (setup.kind === "open" ? setup : null);
-  if (open) return <BrandSteps key="steps" {...open} isNew={Boolean(created)} onFinished={() => setFinished(true)} />;
+  if (open) return <BrandSteps key="steps" {...open} isNew={Boolean(created)} onFinished={() => setFinished(true)} onBuilt={setBuilt} />;
   return <NewBrand {...props} memberOf={setup.kind === "new" ? setup.memberOf : []} onCreated={setCreated} />;
 }
 
 function useStepNames(lang: 0 | 1) {
-  return [["Your brand", "Tu marca"][lang], ...steps.map(({ name }) => name[lang]), ["Summary", "Resumen"][lang]];
+  return [["Your brand", "Tu marca"][lang], ...steps.map(({ name }) => name[lang]), ["Campaign", "Campaña"][lang]];
 }
 
 function Heading({ index, focus, title, text }: { index: number; focus: boolean; title: string; text: string }) {
@@ -113,11 +125,6 @@ function Heading({ index, focus, title, text }: { index: number; focus: boolean;
     </header>
   );
 }
-
-const FormError = ({ of }: { of?: [string, string] }) => {
-  const es = useLocale()[0] === "es";
-  return of ? <p role="alert" className="rounded-md bg-error-bg px-3 py-2 text-sm text-error">{of[es ? 1 : 0]}</p> : null;
-};
 
 function Submit({ busy, label }: { busy: boolean; label: string }) {
   const es = useLocale()[0] === "es";
@@ -186,7 +193,9 @@ function NewBrand({ userId, onSwitchToCreator, memberOf, onCreated }: Props & { 
 }
 
 /** One question at a time. Each step is saved on its own, with how far the brand has got. */
-function BrandSteps({ brandId, step: savedStep, saved: initial, isNew, onFinished }: Open & { isNew: boolean; onFinished: () => void }) {
+function BrandSteps({ brandId, step: savedStep, saved: initial, isNew, onFinished, onBuilt }: Open & {
+  isNew: boolean; onFinished: () => void; onBuilt: (campaign: FirstCampaign) => void;
+}) {
   const es = useLocale()[0] === "es";
   const lang = es ? 1 : 0;
   const [saved, setSaved] = useState(initial);
@@ -195,6 +204,7 @@ function BrandSteps({ brandId, step: savedStep, saved: initial, isNew, onFinishe
   const [{ index, back, moved }, setPlace] = useState(() => ({ index: resumeIndex(savedStep, initial), back: false, moved: isNew }));
   const [attempts, setAttempts] = useState(0); // in this step
   const [refused, setRefused] = useState<Errors>({}); // by the API, until something changes
+  const [changes, setChanges] = useState<Changes>({}); // to the proposal
   const [busy, setBusy] = useState(false);
   const stage = useRef<HTMLElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -202,7 +212,7 @@ function BrandSteps({ brandId, step: savedStep, saved: initial, isNew, onFinishe
   const step = steps[index];
   const unsaved = steps.filter(({ key }) => isChanged(key, draft, saved));
   const furthest = resumeIndex(onboardingSteps[reached], saved);
-  // From the summary, a step opens to change it and then goes back there.
+  // From the proposal, a step opens to change it and then goes back there.
   const editing = furthest === planIndex;
   const errors: Errors = attempts && step ? { ...refused, ...errorsOf(step.key, draft) } : {};
 
@@ -257,6 +267,8 @@ function BrandSteps({ brandId, step: savedStep, saved: initial, isNew, onFinishe
       setAttempts(attempts + 1);
       return;
     }
+    // The proposal comes from these two answers, so it starts again.
+    if ((key === "goal" || key === "experience") && Object.keys(body).length) setChanges({});
     setReached(Math.max(reached, next));
     go(next);
   }
@@ -267,17 +279,20 @@ function BrandSteps({ brandId, step: savedStep, saved: initial, isNew, onFinishe
       canOpen={(i) => !busy && i > 0 && i - 1 <= furthest}
       onOpen={(i) => go(i - 1)}
       onBack={busy || index === 0 ? undefined : () => go(index - 1)}
-      exit={{
+      exit={!(busy && !step) && {
         href: "/login", label: es ? "Mi cuenta" : "My account",
         confirm: unsaved.length ? (es ? "¿Salir sin guardar tus cambios?" : "Leave without saving your changes?") : undefined,
       }}>
       <AnimatePresence mode="wait" custom={back ? "back" : "forward"} initial={false}>
         <motion.div key={index} custom={back ? "back" : "forward"} variants={STEP_VARIANTS} initial="enter" animate="center" exit="exit" className={styles.stageInner}>
           <Heading index={index + 1} focus={moved}
-            title={step ? step.title[lang] : es ? "Tus respuestas están guardadas." : "Your answers are saved."}
+            title={step ? step.title[lang] : es ? "Tu primera campaña" : "Your first campaign"}
             text={step ? step.text[lang]
-              : es ? "Todavía no hacemos propuestas de campaña. Mientras tanto, puedes crear una tú." : "Campaign proposals are not available yet. Meanwhile, you can create a campaign yourself."} />
-          {!step && <BrandSummary saved={saved} unsaved={unsaved} onEdit={go} />}
+              : es ? "Te la proponemos con tus respuestas. Cambia lo que quieras y verás el nuevo presupuesto." : "We propose it from your answers. Change what you like and you will see the new budget."} />
+          {!step && (
+            <BrandPlan brandId={brandId} saved={saved} unsaved={unsaved} changes={changes} setChanges={setChanges} busy={busy} setBusy={setBusy}
+              onEdit={go} onFinished={onFinished} onBuilt={(campaign) => { window.scrollTo({ top: 0, behavior: "instant" }); onBuilt(campaign); }} />
+          )}
           {step && (
             <form ref={form} onSubmit={(event) => { event.preventDefault(); advance(draft); }} noValidate>
               <fieldset disabled={busy} className="grid min-w-0 gap-5">

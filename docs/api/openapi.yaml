@@ -1216,8 +1216,17 @@ components:
       allOf:
         - $ref: "#/components/schemas/CampaignChoices"
         - type: object
-          required: [offered_amount_cents, budget]
+          required: [offered_amount_cents, budget, available_add_ons]
           properties:
+            available_add_ons:
+              type: array
+              description: The Add-ons that the Brand can ask for, whether or not the proposal has them.
+              items:
+                type: object
+                required: [key, rate]
+                properties:
+                  key: { type: string, example: raw_footage }
+                  rate: { type: number, description: "What it adds to the Creator's Base pay: 0.2 is 20%.", example: 0.2 }
             offered_amount_cents: { type: integer, description: "In MXN, per Creator: for a video, or for a month in Canvas." }
             budget:
               type: object

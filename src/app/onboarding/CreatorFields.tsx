@@ -155,7 +155,8 @@ export function CountryField({ value, onValue, ...field }: { hint?: string; erro
   );
 }
 
-function ProfileFields({ niches, onCountry, ...props }: Props & { niches: [string, string][]; onCountry: (code: string) => void }) {
+/** Name, username, country and state. */
+export function IdentityFields({ onCountry, ...props }: Props & { onCountry?: (code: string) => void }) {
   const { draft, update, errors } = props;
   const es = useSpanish();
   return (
@@ -168,7 +169,7 @@ function ProfileFields({ niches, onCountry, ...props }: Props & { niches: [strin
       </div>
       <div className={styles.fieldGrid}>
         <CountryField hint={es ? "Para envíos y campañas locales." : "Matches local shipping & campaigns."} error={errors.country}
-          value={draft.country} onValue={(country) => { update({ country, state: "" }); onCountry(country); }} />
+          value={draft.country} onValue={(country) => { update({ country, state: "" }); onCountry?.(country); }} />
         {draft.country === "MX" && (
           <Field required label={es ? "Estado" : "State"} hint={es ? "Sale en tu perfil. Tu ciudad no." : "It shows on your profile. Your city does not."} error={errors.state}>
             {({ id }) => (
@@ -179,6 +180,16 @@ function ProfileFields({ niches, onCountry, ...props }: Props & { niches: [strin
           </Field>
         )}
       </div>
+    </>
+  );
+}
+
+function ProfileFields({ niches, onCountry, ...props }: Props & { niches: [string, string][]; onCountry: (code: string) => void }) {
+  const { draft, update, errors } = props;
+  const es = useSpanish();
+  return (
+    <>
+      <IdentityFields {...props} onCountry={onCountry} />
       <div className={styles.field}>
         <div className={styles.fieldHeadRow}>
           <div className={styles.fieldHead}>
@@ -194,7 +205,7 @@ function ProfileFields({ niches, onCountry, ...props }: Props & { niches: [strin
   );
 }
 
-function AboutFields({ draft, update, errors }: Props) {
+export function AboutFields({ draft, update, errors }: Props) {
   const es = useSpanish();
   const count = (value: string, max: number) => `${[...value].length} ${es ? "de" : "of"} ${max}`;
   return (

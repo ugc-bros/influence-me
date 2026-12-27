@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale } from "@/lib/i18n";
+import { useAccount } from "@/lib/use-account";
 import {
   DEFAULT_WORKSPACE_PROFILE,
   readWorkspaceProfile,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/workspace-preview";
 import { CloseButton, SegmentedControl } from "@/components/ui";
 import { PlatformMark } from "@/components/ui/PlatformIcons";
+import { CreatorProfileCard } from "./CreatorProfileCard";
 import styles from "./CreatorSettings.module.css";
 
 type SettingsTab = "profiles" | "team" | "plan";
@@ -139,6 +141,10 @@ export function CreatorSettings() {
   const profile = useWorkspaceProfile();
   const [locale] = useLocale();
   const es = locale === "es";
+
+  const account = useAccount();
+  // The API keeps one profile per creator. Only the demo has several.
+  const single = account.kind !== "demo" && account.kind !== "signed-out";
 
   const [tab, setTab] = useState<SettingsTab>("profiles");
   const [requireApproval, setRequireApproval] = useState(true);
@@ -380,7 +386,7 @@ export function CreatorSettings() {
               <UserPlus size={15} className={styles.limeAccent} />
               <span>{es ? "Invitar colaborador" : "Invite collaborator"}</span>
             </button>
-          ) : (
+          ) : single ? null : (
             <button
               type="button"
               disabled={!canAddProfile}
@@ -416,9 +422,9 @@ export function CreatorSettings() {
           options={[
             {
               value: "profiles" as const,
-              label: es ? "Perfiles" : "Profiles",
+              label: single ? (es ? "Perfil" : "Profile") : es ? "Perfiles" : "Profiles",
               icon: <Layers size={14} />,
-              count: profile.creatorProfiles.length,
+              count: single ? undefined : profile.creatorProfiles.length,
             },
             {
               value: "team" as const,
@@ -434,6 +440,7 @@ export function CreatorSettings() {
           ]}
         />
 
+        {!single && (
         <div className={styles.usageMeter}>
           <span>
             <strong>
@@ -448,12 +455,19 @@ export function CreatorSettings() {
             />
           </div>
         </div>
+        )}
       </div>
 
       {/* ============================================================
           TAB 1: CONNECTED CREATOR PROFILES
          ============================================================ */}
-      {tab === "profiles" && (
+      {single && (
+        // Hidden instead of removed, so another tab does not discard what was written.
+        <div hidden={tab !== "profiles"} className="max-w-3xl">
+          <CreatorProfileCard key={account.kind === "signed-in" ? account.id : account.kind} account={account} />
+        </div>
+      )}
+      {!single && tab === "profiles" && (
         <section className={styles.profilesGrid} aria-label="Connected profiles">
           {profile.creatorProfiles.map((item) => {
             const isActive = item.id === profile.activeCreatorProfileId;

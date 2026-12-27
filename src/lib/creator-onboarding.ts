@@ -113,6 +113,13 @@ export function errorsOf(key: Key, draft: Draft): Errors {
   return key === "details" ? checkDetails(draft) : check(taxProfileRules, draft.taxes);
 }
 
+/** What keeps the profile of the settings from being saved. It does not have the niches. */
+export function profileErrorsOf(draft: Draft): Errors {
+  const errors = { ...errorsOf("profile", draft), ...errorsOf("about", draft) };
+  delete errors.niches;
+  return errors;
+}
+
 /** Which steps are complete, from what is already saved. */
 export const progress = (saved: Draft): Record<Key, boolean> => ({
   focus: saved.goal !== "",
@@ -159,7 +166,7 @@ export function refusalOf(key: Key, code: string): Errors {
   if (form) return { form };
   const field = code.replace("invalid_", "");
   if (code !== field && english[field] && key !== "accounts") return { [field]: [english[field], "Revisa este dato."] };
-  return { form: ["We could not save this step. Please try again.", "No pudimos guardar este paso. Inténtalo de nuevo."] };
+  return { form: ["We could not save your changes. Please try again.", "No pudimos guardar tus cambios. Inténtalo de nuevo."] };
 }
 
 const refusals: Errors = {

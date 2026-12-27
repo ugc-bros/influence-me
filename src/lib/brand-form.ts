@@ -74,6 +74,10 @@ export function bodyOf(form: BrandForm, isNew: boolean) {
       };
 }
 
+/** What the settings show of a brand. The API keeps the fields that are not sent. */
+export const settingsBodyOf = ({ name, website_url, description }: BrandForm) =>
+  ({ name, website_url: webAddress(website_url), description });
+
 // The API's own rules decide, and its messages are only in Spanish, so each field has one here.
 export const messages: FormErrors = {
   name: ["Write the name of your brand, up to 80 characters.", "Escribe el nombre de tu marca, de hasta 80 caracteres."],
@@ -85,8 +89,11 @@ export const messages: FormErrors = {
 };
 
 /** What keeps the form from being sent. */
-export function errorsOf(form: BrandForm, isNew: boolean): FormErrors {
-  const result = (isNew ? newBrandRules : brandRules).safeParse(bodyOf(form, isNew));
+export const errorsOf = (form: BrandForm, isNew: boolean) => errorsIn(bodyOf(form, isNew), isNew);
+export const settingsErrorsOf = (form: BrandForm) => errorsIn(settingsBodyOf(form), false);
+
+function errorsIn(body: object, isNew: boolean): FormErrors {
+  const result = (isNew ? newBrandRules : brandRules).safeParse(body);
   const fields = result.error?.issues.map(({ path }) => path[0] as keyof BrandForm) ?? [];
   return Object.fromEntries(fields.map((field) => [field, messages[field]]));
 }

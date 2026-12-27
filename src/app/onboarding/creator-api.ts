@@ -59,12 +59,25 @@ export async function loadProfile(): Promise<Loaded> {
   };
 }
 
+/** Only the profile, for the settings. */
+export async function loadPublicProfile(): Promise<Sent> {
+  const { data, code } = await callApi<Profile>("/api/v1/me/creator");
+  return code === undefined ? { data: fromProfile(data as Profile) } : { code };
+}
+
 type Sent = { data: Partial<Draft>; code?: undefined } | { data?: undefined; code: string };
 
 async function call<T>(path: string, body: object, method: string, read: (data: T) => Partial<Draft>): Promise<Sent> {
   const { data, code } = await callApi<T>(path, body, method).catch(() => ({ data: undefined, code: "internal" }));
   return code === undefined ? { data: read(data as T) } : { code };
 }
+
+const identityOf = ({ username, display_name, country, state }: Draft) =>
+  ({ username, display_name, country, state: country === "MX" ? state : "" });
+
+/** Saves what the settings show of a profile that already exists. */
+export const savePublicProfile = (draft: Draft) =>
+  call("/api/v1/me/creator", { ...identityOf(draft), ...pick("about", draft) }, "PATCH", fromProfile);
 
 /** What a step sends, in order. Each request answers its fields as they were stored. */
 function requestsOf(key: Key, draft: Draft, before: Draft): (() => Promise<Sent>)[] {
@@ -75,9 +88,9 @@ function requestsOf(key: Key, draft: Draft, before: Draft): (() => Promise<Sent>
   if (key === "package") return [answers({ plan: draft.plan, plan_months: draft.plan_months })];
   if (key === "about") return [profile(pick(key, draft))];
   if (key === "profile") {
-    const { username, display_name, country, niches } = draft;
+    const { niches } = draft;
     const requests = [
-      profile({ username, display_name, country, state: country === "MX" ? draft.state : "" }),
+      profile(identityOf(draft)),
       () => call("/api/v1/me/creator/niches", { niche_ids: niches }, "PUT", () => ({ niches })),
     ];
     // The goal is asked before there is a profile to keep it. A retry sends it if it is still missing.

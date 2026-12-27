@@ -127,6 +127,10 @@ export function LoginFlow({
   const [interacted, setInteracted] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  // The local preview has no backend to ask, so it offers Google.
+  const [providers, setProviders] = useState<string[]>(() =>
+    isAmplifyBackendConfigured() ? [] : ["google"],
+  );
 
   const redirectErrorRaw = useSyncExternalStore(
     noopSubscribe,
@@ -149,6 +153,22 @@ export function LoginFlow({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [resendIn]);
+
+  useEffect(() => {
+    let current = true;
+    // Only enable the providers this backend has credentials for.
+    getAmplifyBrowserClient()
+      ?.auth.getMethods()
+      .then(
+        ({ data }) => {
+          if (current) setProviders(data?.social.map(({ id }) => id) ?? []);
+        },
+        () => {},
+      );
+    return () => {
+      current = false;
+    };
+  }, []);
 
   const signedInEmail =
     account.kind === "signed-in" ? (account.email ?? "member") : null;
@@ -182,6 +202,16 @@ export function LoginFlow({
     try {
       const callbackURL = `${window.location.origin}${returnTo ?? "/login"}`;
       const res = await client.auth.signIn.social({ provider, callbackURL });
+      // The backend translates the message, so only the code is stable.
+      if (res.error?.code === "PROVIDER_NOT_FOUND") {
+        const label = provider === "google" ? "Google" : "Apple";
+        setError(
+          es
+            ? `El acceso con ${label} no está disponible. Usa tu correo electrónico.`
+            : `${label} sign-in is not available. Use your email instead.`,
+        );
+        return;
+      }
       if (res.error) {
         setError(
           readableAuthError(
@@ -493,7 +523,7 @@ export function LoginFlow({
                     <div className={styles.socialStack}>
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={busy || !providers.includes("apple")}
                         onClick={() => handleSocial("apple")}
                         className={styles.socialButton}
                       >
@@ -508,23 +538,25 @@ export function LoginFlow({
                               : "Continue with Apple"}
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleSocial("google")}
-                        className={styles.socialButton}
-                      >
-                        <GoogleIcon />
-                        <span>
-                          {activeProvider === "google"
-                            ? es
-                              ? "Conectando..."
-                              : "Connecting..."
-                            : es
-                              ? "Continuar con Google"
-                              : "Continue with Google"}
-                        </span>
-                      </button>
+                      {providers.includes("google") && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleSocial("google")}
+                          className={styles.socialButton}
+                        >
+                          <GoogleIcon />
+                          <span>
+                            {activeProvider === "google"
+                              ? es
+                                ? "Conectando..."
+                                : "Connecting..."
+                              : es
+                                ? "Continuar con Google"
+                                : "Continue with Google"}
+                          </span>
+                        </button>
+                      )}
                     </div>
 
                     <p className={styles.orDivider} aria-hidden="true">

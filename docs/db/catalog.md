@@ -101,11 +101,11 @@ erDiagram
 | Column | Type | Note |
 | --- | --- | --- |
 | `version` | `int` | Unique, consecutive. |
-| `valid_from` | `date` | The current one has the most recent date that is not in the future. |
+| `valid_from` | `date` | The current one has the most recent date that is not in the future; with the same date, the highest version. |
 | `ambassador_discount_cap_cents` | `bigint` | Monthly cap of the Ambassador discount, in MXN. |
 | `referral_bonus_cents` | `bigint` | Referral bonus, in MXN. Paid only once per Brand. Copied to `referral_bonuses.amount_cents`. |
 | `canvas_campaign_min_cents` | `bigint` | Canvas minimum, in MXN. It is not a floor: the "floor" is the Classic UGC one per Level (`floor_cents`). It applies to the Brand's whole Campaign: the least it pays to start a Canvas Campaign, adding up the base of all its Creators. It is not a minimum per Creator. It is checked only when the Campaign is published: see below. |
-| `published_by` | `text` | → `users` |
+| `published_by` | `text?` | → `users`. Null only in version 1, which a migration published. |
 | `notes` | `text?` | Reason for the revision. |
 
 How the Canvas minimum is checked. When the Campaign is published, its monthly rate per Creator (`campaigns.offered_amount_cents`) is multiplied by how many Creators it is looking for (`campaigns.slots`). If the result is below the minimum, the Campaign is not published. The View bonus and the Brand bonus do not count. With a minimum of 5,000:
@@ -148,4 +148,4 @@ One row per Level and contract type. Amounts in MXN without VAT.
 | Table | Columns | Note |
 | --- | --- | --- |
 | `add_on_types` | `key` (primary key), `name`, `has_expiry` | `paid_ads_3m`, `paid_ads_perpetual`, `raw_footage`, `rush_72h`, `exclusivity_30d`, `scarce_niche`. |
-| `rate_card_add_ons` | `rate_card_id`, `add_on_key`, `rate` | The percentage of each Add-on in that version of the Rate card. What it adds is pay for the Creator. |
+| `rate_card_add_ons` | `rate_card_id`, `add_on_key`, `rate` | The percentage of each Add-on in that version of the Rate card. What it adds is pay for the Creator. An Add-on without a row has no price in that version: `scarce_niche` in version 1. |

@@ -98,7 +98,7 @@ function errorsIn(body: object, isNew: boolean): FormErrors {
   return Object.fromEntries(fields.map((field) => [field, messages[field]]));
 }
 
-const refusals: Record<string, Text> = {
+export const refusals: Record<string, Text> = {
   already_brand_owner: ["This account already has a brand. Reload the page to see it.", "Esta cuenta ya tiene una marca. Recarga la página para verla."],
   already_creator: ["This account is a creator's. Sign in with another email to create a brand.", "Esta cuenta es de creador. Entra con otro correo para crear una marca."],
   permission_required: ["Your role in this brand does not let you change it.", "Tu rol en esta marca no te permite cambiarla."],

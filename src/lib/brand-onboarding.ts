@@ -1,10 +1,11 @@
-import { messages as brandMessages, refusalOf as brandRefusal, webAddress } from "./brand-form.ts";
-import { brandRules, onboardingRules, onboardingSteps } from "./brand-input.ts";
+import { messages as brandMessages, refusalOf as brandRefusal, refusals, webAddress } from "./brand-form.ts";
+import { brandRules, onboardingRules, onboardingSteps, planRules } from "./brand-input.ts";
 import type { Text } from "./creator-onboarding.ts";
+import type { Choices, proposeCampaign, RateCard } from "./first-campaign.ts";
 
 // The questions of the brand's onboarding: what they ask, what they send and where they resume.
 
-/** What the brand answers. `plan` and `build` do not ask anything yet. */
+/** What the brand answers before the proposal. */
 export type Draft = {
   goal: string;
   experience: string;
@@ -82,7 +83,7 @@ export const steps: (Step & { optional?: boolean })[] = [
   },
 ];
 
-/** Where the questions end and the summary shows. */
+/** Where the questions end and the proposal shows. */
 export const planIndex = steps.length;
 
 export const draftOf = (saved: Nullable<Draft>): Draft => ({
@@ -157,3 +158,64 @@ export function refusalOf(key: Key, code: string): Errors {
   return field ? { [field]: messages[field] } : { form: brandRefusal(code).form ?? fallback };
 }
 const fallback: Text = ["We could not save this step. Please try again.", "No pudimos guardar este paso. Inténtalo de nuevo."];
+
+// The proposal of the first campaign, which `plan` calculates and `build` creates.
+
+export type Proposal = ReturnType<typeof proposeCampaign> & { available_add_ons: RateCard["add_ons"] };
+export type FirstCampaign = Choices & { title: string; brief: string; offered_amount_cents: number };
+/** Only what the brand changed: the API keeps proposing the rest. */
+export type Changes = Partial<Choices>;
+
+export const kinds: Record<Choices["kind"], { name: Text; text: Text }> = {
+  classic: {
+    name: ["Classic UGC", "UGC clásico"],
+    text: ["Each creator records videos for your brand to use.", "Cada creador graba videos para que los use tu marca."],
+  },
+  canvas: {
+    name: ["Canvas", "Canvas"],
+    text: ["Each creator publishes videos on their own accounts for a month.", "Cada creador publica videos en sus propias cuentas durante un mes."],
+  },
+};
+export const levels: Record<Choices["min_level"], string> = { bronze: "Bronze", silver: "Silver", gold: "Gold" };
+
+const addOnNames: Record<string, Text> = {
+  paid_ads_3m: ["Paid ads for 3 months", "Anuncios pagados por 3 meses"],
+  paid_ads_perpetual: ["Paid ads with no end date", "Anuncios pagados sin fecha de fin"],
+  raw_footage: ["Raw footage", "Material en bruto"],
+  rush_72h: ["Delivery in 72 hours", "Entrega en 72 horas"],
+  exclusivity_30d: ["30-day exclusivity", "Exclusividad de 30 días"],
+  scarce_niche: ["Scarce niche", "Nicho escaso"],
+};
+export const addOnName = (key: string, lang: 0 | 1) => addOnNames[key]?.[lang] ?? key;
+
+/** The query of `plan`. An empty list of add-ons asks for none. */
+export const planQuery = (changes: Changes) =>
+  new URLSearchParams(Object.entries(changes).map(([field, value]) => [field, String(value)])).toString();
+
+/** How many creators the person wrote, or undefined if the API would refuse it. */
+export const slotsOf = (text: string) => planRules.shape.slots.safeParse(Number(text)).data;
+
+export const pesos = (cents: number, lang: 0 | 1) =>
+  new Intl.NumberFormat(["en-US", "es-MX"][lang], { style: "currency", currency: "MXN", currencyDisplay: "code" }).format(cents / 100);
+
+const planRefusals: Record<string, Text> = {
+  ...refusals,
+  rate_card_not_published: [
+    "We cannot propose a campaign yet, because our prices are not published. Your answers are saved: come back later.",
+    "Todavía no podemos proponerte una campaña, porque nuestros precios no están publicados. Tus respuestas están guardadas: vuelve más tarde.",
+  ],
+  onboarding_incomplete: [
+    "An answer is missing. Check your goal, your experience and your target.",
+    "Falta una respuesta. Revisa tu objetivo, tu experiencia y tu público.",
+  ],
+  invalid_add_on_keys: [
+    "One of the add-ons is no longer available, so we made the proposal again. Check it before you create the campaign.",
+    "Uno de los servicios adicionales ya no está disponible, así que hicimos la propuesta de nuevo. Revísala antes de crear la campaña.",
+  ],
+};
+// `build` can finish even if its answer never arrives, and it never creates two.
+export const planRefusalOf = (code: string): Text =>
+  planRefusals[code] ?? [
+    "We could not confirm that your campaign was created. Please try again: it will not be created twice.",
+    "No pudimos confirmar que se creó tu campaña. Inténtalo de nuevo: no se creará dos veces.",
+  ];

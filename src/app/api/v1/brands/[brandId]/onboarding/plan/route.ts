@@ -13,6 +13,6 @@ export const GET = route(async (request, context: BrandContext) => {
     // Separated by commas. An empty one asks for none.
     add_on_keys: query.get("add_on_keys")?.split(",").filter(Boolean),
   });
-  const { proposal } = await onboardingProposal(db, brandId, changes);
-  return Response.json(proposal);
+  const { card, proposal } = await onboardingProposal(db, brandId, changes);
+  return Response.json({ ...proposal, available_add_ons: card.add_ons });
 });

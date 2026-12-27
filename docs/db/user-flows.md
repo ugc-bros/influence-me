@@ -106,7 +106,7 @@ The API already saves the step, the Brand's data and the answers, which go in [`
 
 The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Subscription, which is chosen in step 3 of the journey.
 
-**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. It does not use `plan` and `build` yet: it ends in a summary of the answers. Without a session, the same address is a demo that saves nothing.
+**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. `plan` and `build` are one place: the Brand changes the proposal, the API recalculates the budget, and one button creates the draft. The answers stay there, folded, to go back and change them. A new `goal` or `experience` discards what the Brand had changed in the proposal; the other answers do not. Then it shows the draft, with a notice that a card is still needed to publish it. No route reads that Campaign yet, so after a reload the page only says that the Brand is already set up. Without a session, the same address is a demo that saves nothing.
 
 **Reading the link.** The AI proposes a category from the `sectors` catalog; the Brand can write another. Nothing is saved until the Brand confirms it. The API only opens public addresses, also after a redirect, and limits the size and the time of the reading. The logo waits until files can be uploaded.
 

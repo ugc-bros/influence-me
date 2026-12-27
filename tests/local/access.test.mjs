@@ -153,7 +153,11 @@ test("only the server runs its functions", async () => {
   const { client, id } = await register();
   for (const [name, args] of [
     ["open_session", { account_id: id }], ["use_admin_session", { account_id: id, auth_session_id: "x" }],
-    ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}], ["current_plans", {}],
+    ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}], ["current_plans", {}], ["current_rate_card", {}],
+    ["build_first_campaign", {
+      built_brand_id: randomUUID(), account_id: id, new_kind: "classic", new_slots: 1, new_min_level: "bronze", new_add_on_keys: [],
+      used_rate_card_id: randomUUID(), new_offered_amount_cents: 1, new_title: "A", new_brief: "B",
+    }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

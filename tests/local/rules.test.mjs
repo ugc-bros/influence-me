@@ -143,6 +143,13 @@ test("the database refuses what would break money, contracts and records", async
     truncate_audit: ["truncate admin_audit_log;", audit],
     rate_card_without_publisher: [`insert into rate_cards (version, valid_from, ambassador_discount_cap_cents,
       referral_bonus_cents, canvas_campaign_min_cents) values (2, '2026-12-25', 0, 0, 0);`, "23514 rate_cards_published_by_after_first"],
+    // The latest date that is not in the future and, with the same date, the highest version.
+    current_rate_card: [`insert into rate_cards (version, valid_from, ambassador_discount_cap_cents, referral_bonus_cents,
+        canvas_campaign_min_cents, published_by)
+      select v, business_date(now()) + days, 0, 0, 0, (select id from users limit 1)
+        from (values (-1, 0), (-3, 0), (-2, 1)) as card (v, days);
+      if (select r.version from current_rate_card() c join rate_cards r on r.id = c.id) <> -1 then
+        raise exception 'wrong rate card'; end if;`, "ok"],
     mexico_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'MX', 'USD');", "23514 brands_currency_matches_country"],
     abroad_in_pesos: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'MXN');", "23514 brands_currency_matches_country"],
     abroad_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'USD');", "ok"],

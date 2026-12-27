@@ -261,6 +261,39 @@
   overflow: clip;
 }
 
+/* Between the card of /login and the panel of the onboarding. The old screen stays under the
+   new one until it is covered, so what is behind the page never shows. */
+::view-transition-old(.screen-open) {
+  animation: 260ms linear both vt-hold;
+}
+::view-transition-new(.screen-open) {
+  animation: 260ms ease-out both vt-reveal;
+}
+::view-transition-group(.card-open) {
+  /* Over the new screen, which would hide it until the end. */
+  z-index: 1;
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-image-pair(.card-open) {
+  border-radius: 24px;
+  overflow: clip;
+  background: #fff;
+}
+/* Both at their own size: the panel grows, the text does not stretch. */
+::view-transition-old(.card-open),
+::view-transition-new(.card-open) {
+  height: 100%;
+  object-fit: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.card-open) {
+  animation: 120ms ease-out both vt-vanish;
+}
+::view-transition-new(.card-open) {
+  animation: 220ms ease-out 80ms both vt-reveal;
+}
+
 ::view-transition-old(.screen-fade) {
   animation: 140ms ease-out both vt-fade-out;
 }
@@ -327,6 +360,24 @@
   animation: 190ms ease-out 40ms both vt-fade-in;
 }
 
+@keyframes vt-hold {
+  from, to {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-vanish {
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes vt-fade-out {
   from {
     opacity: 1;
@@ -384,6 +435,12 @@
   ::view-transition-group(*) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
+  }
+  /* From a light screen to a dark one, a fade is gentler than a cut. */
+  ::view-transition-old(.screen-open),
+  ::view-transition-new(.screen-open),
+  ::view-transition-new(.card-open) {
+    animation-duration: 200ms !important;
   }
 }
 

@@ -9,6 +9,7 @@ import type { CreatorPlanId } from "@/lib/workspace-preview";
 import { BrandOnboarding } from "./BrandOnboarding";
 import { BrandSetup } from "./BrandSetup";
 import { CreatorOnboarding } from "./CreatorOnboarding";
+import { SetupFrame } from "./CreatorParts";
 import { CreatorSetup } from "./CreatorSetup";
 
 const ROLE_EASE = [0.22, 1, 0.36, 1] as const;
@@ -39,11 +40,13 @@ export function OnboardingFlow({
   if (account.kind === "loading" || account.kind === "error") {
     const failed = account.kind === "error";
     return (
-      <p role={failed ? "alert" : "status"} className={`px-4 py-14 text-center text-sm ${failed ? "text-error" : "text-ink-muted"}`}>
-        {failed
-          ? es ? "No pudimos comprobar tu sesión. Recarga la página para intentarlo de nuevo." : "Unable to check your session. Reload to try again."
-          : es ? "Abriendo tu registro..." : "Opening your setup..."}
-      </p>
+      <SetupFrame>
+        <p role={failed ? "alert" : "status"} className={`px-4 py-14 text-center text-sm ${failed ? "text-error" : "text-ink-muted"}`}>
+          {failed
+            ? es ? "No pudimos comprobar tu sesión. Recarga la página para intentarlo de nuevo." : "Unable to check your session. Reload to try again."
+            : es ? "Abriendo tu registro..." : "Opening your setup..."}
+        </p>
+      </SetupFrame>
     );
   }
   const signInHref = account.kind === "signed-out" ? `/login?next=${encodeURIComponent(`/onboarding?role=${mode}`)}` : undefined;

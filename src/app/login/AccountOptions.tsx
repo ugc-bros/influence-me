@@ -153,7 +153,7 @@ function TypeChoice({ onChoose }: { onChoose: (type: AccountType) => void }) {
         chosen={null}
         onPick={(type) => {
           onChoose(type);
-          router.push(`/onboarding?role=${type}`);
+          router.push(`/onboarding?role=${type}`, { transitionTypes: ["setup-open"] });
         }}
         options={[
           {

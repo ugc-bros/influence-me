@@ -2,7 +2,7 @@
 
 // The pieces of the onboarding that the creator demo and the real accounts share.
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, ViewTransition, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -332,6 +332,32 @@ export function Loading({ code, what, onRetry }: { code?: string; what: Text; on
   );
 }
 
+/** The white panel. It shares its name with the card of /login, so one grows into the other. */
+const Canvas = ({ children }: { children: ReactNode }) => (
+  <ViewTransition name="auth-card" share="card-open" default="none">
+    <div className={styles.canvasWrap}>{children}</div>
+  </ViewTransition>
+);
+
+/** The onboarding before its steps are known: what loads appears in it, instead of on a blank page. */
+export function SetupFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.shell}>
+      <aside className={styles.rail}>
+        <div className={styles.railTop}>
+          <span className={styles.railBrand}><OnsetMark size={28} tone="dark" /><span>Onset</span></span>
+        </div>
+      </aside>
+      <Canvas><div className={`${styles.stage} ${styles.stageWaiting}`}>{children}</div></Canvas>
+    </div>
+  );
+}
+
+/** Fades from loading to loaded. Give each phase its key, and change it inside startTransition. */
+export const SetupPhase = ({ children }: { children: ReactNode }) => (
+  <ViewTransition enter="screen-open" exit="screen-open" default="none"><div>{children}</div></ViewTransition>
+);
+
 export function Shell({ steps, step, isDone, canOpen, onOpen, onBack, exit, brand = false, onSwitchRole, signInHref, stageRef, children }: {
   steps: string[];
   step: number;
@@ -435,7 +461,7 @@ export function Shell({ steps, step, isDone, canOpen, onOpen, onBack, exit, bran
       </aside>
 
       {/* Open, Calm SideShift-Inspired White Canvas */}
-      <div className={styles.canvasWrap}>
+      <Canvas>
         <header className={styles.topBar}>
           <div className={styles.topBarLeft}>
             <AnimatePresence mode="wait" initial={false}>
@@ -466,7 +492,7 @@ export function Shell({ steps, step, isDone, canOpen, onOpen, onBack, exit, bran
                       onNavigate={(event) => {
                         if (exit.confirm && !window.confirm(exit.confirm)) event.preventDefault();
                       }}
-                      transitionTypes={["nav-back"]}
+                      transitionTypes={[exit.href === "/login" ? "setup-back" : "nav-back"]}
                       className={styles.topBackBtn}
                     >
                       <ArrowLeft size={15} />
@@ -484,7 +510,7 @@ export function Shell({ steps, step, isDone, canOpen, onOpen, onBack, exit, bran
         <main ref={stageRef} className={styles.stage}>
           {children}
         </main>
-      </div>
+      </Canvas>
     </div>
   );
 }

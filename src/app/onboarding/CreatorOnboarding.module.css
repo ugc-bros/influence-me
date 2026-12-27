@@ -310,6 +310,17 @@
   scrollbar-color: rgba(41, 72, 232, 0.2) transparent;
 }
 
+/* A quick load ends before its message shows, so the message does not blink. */
+.stageWaiting > * {
+  animation: stageWaitingIn 200ms ease-out 300ms both;
+}
+
+@keyframes stageWaitingIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .stageInner {
   width: min(100%, 720px);
   display: grid;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import { loadAccount } from "@/app/login/account";
@@ -15,7 +15,7 @@ import { loadProfile, saveStep, type Loaded } from "./creator-api";
 import { nicheOptions, steps } from "./creator-options";
 import { CreatorFields } from "./CreatorFields";
 import { CreatorKit, KitBuild } from "./CreatorKit";
-import { FocusOptions, Loading, PlanPicker, Shell, STEP_VARIANTS, Title, usePlanCurrency } from "./CreatorParts";
+import { FocusOptions, Loading, PlanPicker, SetupFrame, SetupPhase, Shell, STEP_VARIANTS, Title, usePlanCurrency } from "./CreatorParts";
 import styles from "./CreatorOnboarding.module.css";
 
 type Props = { userId: string; initialCurrency: DisplayCurrency; onSwitchToBrand: () => void };
@@ -27,12 +27,20 @@ export function CreatorSetup(props: Props) {
 
   useEffect(() => {
     let current = true;
-    loadProfile().catch(() => ({ code: "internal" })).then((result) => { if (current) setLoaded(result); });
+    loadProfile().catch(() => ({ code: "internal" })).then((result) => { if (current) startTransition(() => setLoaded(result)); });
     return () => { current = false; };
   }, [attempt]);
 
-  if (loaded && loaded.code === undefined) return <CreatorSteps {...props} initial={loaded.saved} catalog={loaded.niches} />;
-  return <Loading code={loaded?.code} what={["your profile", "tu perfil"]} onRetry={() => { setLoaded(null); setAttempt(attempt + 1); }} />;
+  if (loaded && loaded.code === undefined) {
+    return <SetupPhase key="loaded"><CreatorSteps {...props} initial={loaded.saved} catalog={loaded.niches} /></SetupPhase>;
+  }
+  return (
+    <SetupPhase key="loading">
+      <SetupFrame>
+        <Loading code={loaded?.code} what={["your profile", "tu perfil"]} onRetry={() => { setLoaded(null); setAttempt(attempt + 1); }} />
+      </SetupFrame>
+    </SetupPhase>
+  );
 }
 
 function CreatorSteps({ userId, initialCurrency, onSwitchToBrand, initial, catalog }: Props & { initial: Draft; catalog: CatalogItem[] }) {

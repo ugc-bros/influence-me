@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyDraft, errorsOf, isChanged, missingSteps, nextStep, refusalOf, stepKeys } from "../src/lib/creator-onboarding.ts";
+import { emptyDraft, errorsOf, isChanged, missingSteps, nextStep, profileErrorsOf, refusalOf, stepKeys } from "../src/lib/creator-onboarding.ts";
 
 const place = (key) => stepKeys.indexOf(key);
 const complete = {
@@ -24,6 +24,11 @@ test("the state is only for Mexico", () => {
   assert.deepEqual(errorsOf("profile", { ...complete, country: "CO", state: "" }), {});
   assert.deepEqual(missingSteps({ ...complete, country: "CO", state: "" }), []);
   assert.deepEqual(Object.keys(errorsOf("profile", emptyDraft)).sort(), ["country", "display_name", "niches", "username"]);
+});
+
+test("the settings check the profile without its niches", () => {
+  assert.deepEqual(profileErrorsOf({ ...complete, niches: [] }), {});
+  assert.deepEqual(Object.keys(profileErrorsOf({ ...complete, state: "", bio: "x".repeat(301) })).sort(), ["bio", "state"]);
 });
 
 test("every message is in both languages", () => {

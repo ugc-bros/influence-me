@@ -5,6 +5,7 @@ import { CreditCard, RotateCcw, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { resetBrandDemo, updateBrandDemo } from "@/lib/brand-demo";
 import { useLocale } from "@/lib/i18n";
+import { useAccount } from "@/lib/use-account";
 import { dayDate, fmtDay, useBrandDemo, useToday } from "@/lib/use-brand-demo";
 import {
   DEFAULT_WORKSPACE_PROFILE,
@@ -13,6 +14,7 @@ import {
   subscribeWorkspaceProfile,
   type WorkspaceProfile,
 } from "@/lib/workspace-preview";
+import { BrandProfileCard, useBrands } from "./BrandProfileCard";
 import { PageHeader } from "./bits";
 import hub from "./hub.module.css";
 import styles from "./settings.module.css";
@@ -28,14 +30,20 @@ export function BrandSettings() {
   const [locale] = useLocale();
   const es = locale === "es";
   const profile = useSyncExternalStore(subscribeWorkspaceProfile, readWorkspaceProfile, () => DEFAULT_WORKSPACE_PROFILE);
+  const account = useAccount();
+  const demo = account.kind === "demo" || account.kind === "signed-out";
+  const brands = useBrands(account);
+  const name = demo ? profile.brandName : brands.brand?.name;
 
   return (
     <div className={hub.page}>
-      <PageHeader title={es ? "Ajustes" : "Settings"} meta={[profile.brandName]} />
+      <PageHeader title={es ? "Ajustes" : "Settings"} meta={name ? [name] : []} />
       <div className={styles.grid}>
         <div className={styles.column}>
           {/* Keyed by the saved values so the form refills after a reset. */}
-          <ProfileCard key={`${profile.brandName}|${profile.brandWebsite}|${profile.brandSummary}`} es={es} profile={profile} />
+          {demo
+            ? <ProfileCard key={`${profile.brandName}|${profile.brandWebsite}|${profile.brandSummary}`} es={es} profile={profile} />
+            : <BrandProfileCard {...brands} />}
           <TeamCard es={es} />
         </div>
         <div className={styles.column}>

@@ -3,12 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useLocale } from "@/lib/i18n";
+import { useAccount } from "@/lib/use-account";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { PlatformMark } from "@/components/ui/PlatformIcons";
 import styles from "./SiteFooter.module.css";
 
 export function SiteFooter() {
   const [locale] = useLocale();
+  const signedIn = useAccount().kind === "signed-in";
   const es = locale === "es";
 
   return (
@@ -92,8 +94,8 @@ export function SiteFooter() {
               <Link href="/onboarding">
                 {es ? "Crear cuenta" : "Get started"}
               </Link>
-              <Link href="/login">
-                {es ? "Iniciar sesión" : "Sign in"}
+              <Link href={signedIn ? "/app" : "/login"}>
+                {signedIn ? (es ? "Mi cuenta" : "My account") : es ? "Iniciar sesión" : "Sign in"}
               </Link>
               <Link href="/terms">
                 {es ? "Términos y condiciones" : "Terms & Conditions"}

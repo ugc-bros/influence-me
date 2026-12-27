@@ -15,8 +15,8 @@ const looks = {
     icon: Video,
     band: "bg-lime text-ink",
     links: [
-      { href: "/onboarding?role=creator", label: "Creator profile" },
       { href: "/app/creator", label: "Creator Studio" },
+      { href: "/onboarding?role=creator", label: "Creator profile" },
       { href: "/app/creator/submissions", label: "Campaign Videos" },
     ],
   },
@@ -25,8 +25,8 @@ const looks = {
     icon: Building2,
     band: "bg-action text-white",
     links: [
-      { href: "/brand-profile", label: "Brand profile" },
       { href: "/app/brand", label: "Brand Hub" },
+      { href: "/brand-profile", label: "Brand profile" },
       { href: "/app/brand/campaigns", label: "Campaigns" },
       { href: "/app/brand/reviews", label: "Review" },
     ],
@@ -153,7 +153,7 @@ function TypeChoice({ onChoose }: { onChoose: (type: AccountType) => void }) {
         chosen={null}
         onPick={(type) => {
           onChoose(type);
-          router.push(`/onboarding?role=${type}`);
+          router.push(`/onboarding?role=${type}`, { transitionTypes: ["setup-open"] });
         }}
         options={[
           {

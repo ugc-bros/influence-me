@@ -266,7 +266,7 @@ export function LandingHeader({
         >
           <Link
             className={styles.signIn}
-            href="/login"
+            href={signedIn ? "/app" : "/login"}
             transitionTypes={["nav-forward"]}
             onClick={close}
           >
@@ -313,7 +313,7 @@ export function LandingHeader({
           inert={opened !== "mobile"}
         >
           <Link
-            href="/login"
+            href={signedIn ? "/app" : "/login"}
             transitionTypes={["nav-forward"]}
             onClick={close}
           >

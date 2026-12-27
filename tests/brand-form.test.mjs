@@ -8,6 +8,8 @@ import {
   errorsOf,
   formOf,
   refusalOf,
+  settingsBodyOf,
+  settingsErrorsOf,
 } from "../src/lib/brand-form.ts";
 
 const brand = {
@@ -46,6 +48,13 @@ test("a saved brand fills the form, and an emptied field is sent empty", () => {
     charge_currency: "MXN",
   });
   assert.deepEqual(errorsOf(form, false), {});
+});
+
+test("the settings send only what they show, and check only that", () => {
+  const form = { ...formOf(brand), website_url: "cafe.example", category: "x".repeat(81), country: "" };
+  assert.deepEqual(settingsBodyOf(form), { name: "Café", website_url: "https://cafe.example", description: "" });
+  assert.deepEqual(settingsErrorsOf(form), {});
+  assert.deepEqual(Object.keys(settingsErrorsOf({ ...form, name: " ", description: "x".repeat(501) })), ["name", "description"]);
 });
 
 test("a website works with or without https", () => {

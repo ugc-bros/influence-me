@@ -6,11 +6,15 @@ export function ScreenTransition({ children }: { children: ReactNode }) {
       enter={{
         "nav-forward": "screen-forward",
         "nav-back": "screen-back",
+        "setup-open": "screen-open",
+        "setup-back": "screen-open",
         default: "screen-fade",
       }}
       exit={{
         "nav-forward": "screen-forward",
         "nav-back": "screen-back",
+        "setup-open": "screen-open",
+        "setup-back": "screen-open",
         default: "screen-fade",
       }}
       default="none"

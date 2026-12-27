@@ -439,7 +439,7 @@ export function LoginFlow({
       <div className={styles.center}>
         <ViewTransition
           name="auth-card"
-          share="card-morph"
+          share={{ "setup-back": "card-open", default: "card-morph" }}
           update="card-morph"
           default="none"
         >

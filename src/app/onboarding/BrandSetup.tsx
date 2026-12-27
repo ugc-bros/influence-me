@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
@@ -20,7 +20,7 @@ import { useLocale } from "@/lib/i18n";
 import { rememberedReferral, rememberReferral } from "@/lib/referral";
 import { BrandFields, NewBrandFields } from "./BrandFields";
 import { BrandSummary } from "./BrandSummary";
-import { Loading, Shell, STEP_VARIANTS, Title } from "./CreatorParts";
+import { Loading, SetupFrame, SetupPhase, Shell, STEP_VARIANTS, Title } from "./CreatorParts";
 import styles from "./CreatorOnboarding.module.css";
 
 type Props = { userId: string; onSwitchToCreator: () => void };
@@ -44,22 +44,32 @@ async function loadSetup(): Promise<Loaded<Setup>> {
 
 /** The brand onboarding of a signed-in account. Unlike the demo, every step is saved in the API. */
 export function BrandSetup(props: Props) {
-  const es = useLocale()[0] === "es";
   const [loaded, setLoaded] = useState<Loaded<Setup> | null>(null);
-  const [created, setCreated] = useState<Open | null>(null);
-  const [finished, setFinished] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
-    loadSetup().catch(() => ({ code: "internal" })).then((result) => { if (current) setLoaded(result); });
+    loadSetup().catch(() => ({ code: "internal" })).then((result) => { if (current) startTransition(() => setLoaded(result)); });
     return () => { current = false; };
   }, [attempt]);
 
   if (!loaded || loaded.code !== undefined) {
-    return <Loading code={loaded?.code} what={["your brand", "tu marca"]} onRetry={() => { setLoaded(null); setAttempt(attempt + 1); }} />;
+    return (
+      <SetupPhase key="loading">
+        <SetupFrame>
+          <Loading code={loaded?.code} what={["your brand", "tu marca"]} onRetry={() => { setLoaded(null); setAttempt(attempt + 1); }} />
+        </SetupFrame>
+      </SetupPhase>
+    );
   }
-  const setup = loaded.data;
+  return <SetupPhase key="loaded"><LoadedSetup {...props} setup={loaded.data} /></SetupPhase>;
+}
+
+function LoadedSetup({ setup, ...props }: Props & { setup: Setup }) {
+  const es = useLocale()[0] === "es";
+  const [created, setCreated] = useState<Open | null>(null);
+  const [finished, setFinished] = useState(false);
+
   if (setup.kind === "creator") {
     return (
       <Notice title={es ? "Esta cuenta es de creador" : "This is a creator's account"}>

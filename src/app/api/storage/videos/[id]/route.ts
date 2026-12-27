@@ -1,13 +1,13 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { z } from "zod";
-import { userDatabase } from "@/lib/api";
+import { requireSession } from "@/lib/api";
 import { bytes, matchesVideoKey, maxVideoBytes, mediaType, videoPartBytes } from "@/lib/video";
 import { MediaError, mediaResponse, privateBucket } from "@/app/api/storage/storage";
 
 // Return bounded chunks. No reusable read URL or bucket credentials reach the browser.
 export function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return mediaResponse(async () => {
-    const db = userDatabase(request);
+    const { db } = await requireSession(request);
     const id = z.uuid().parse((await params).id);
     const part = z.coerce.number().int().min(0).max(Math.ceil(maxVideoBytes / videoPartBytes) - 1)
       .parse(new URL(request.url).searchParams.get("part") ?? "0");

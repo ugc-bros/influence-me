@@ -63,7 +63,7 @@ aws amplifygen3 local migration create --description "create ugc marketplace sch
 The public product name is **Onset**. The repository, package name, local browser storage key and Amplify project identifier retain `influence-me` for compatibility.
 
 ### Prerequisites
-- **Node.js 22.12+** and **pnpm 10.12.3**
+- **Node.js 24+** and **pnpm 10.12.3**
 - The optional local database needs Docker and AWS CLI v2.43+ with `aws amplifygen3`.
 
 ### Quick start for the local demo
@@ -98,8 +98,8 @@ In the Brand Hub, choose **New campaign** (`/app/brand/campaigns/new`). It takes
 
 Use the local Amplify stack with two separate browser profiles. The `/demo/brand` sample stays separate from private work. The old `/brand` and `/deliverables` links redirect to the Brand Hub and the sample review.
 
-1. Create a **UGC Creator** account and open **Campaign Videos** in the Creator Studio. Copy the creator code. Share it only with brands that should be able to assign work. A code cannot open an assignment.
-2. In the other browser, sign up as a **Brand**, launch a campaign and open its brief. In the **Creators** tab, enter the creator label and code under **Assign a creator**. The creator receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
+1. Sign in with an email code, choose **I'm a creator** and complete the first steps of **Creator profile**, up to the niches. Brands can only choose creators with a complete profile.
+2. In the other browser, sign in with another email, choose **I'm a brand** and create the brand. Launch a campaign and open its brief. In the **Creators** tab, choose one or more creators under **Send to creators**. Each one receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
 3. In **Campaign Videos**, refresh and open the assignment as the creator. Submit the title, duration, transcript and declared clip details. The current workflow supports one assignment per campaign and creator, with successive revisions.
 4. As the brand, open it from **Review**, run the checks and choose **Request changes** with feedback or **Approve version**. The report is advisory. Only the owning brand can decide. A revision creates a new row and retains the previous decision and comments. Approval closes the assignment without initiating payment.
 
@@ -155,35 +155,79 @@ pnpm build
 ### Full Local AWS Amplify Gen 3 Stack (PostgreSQL 17 + Better Auth + RLS)
 ```bash
 pnpm install --frozen-lockfile
+# First put GOOGLE_CLIENT_SECRET in .secrets/client_secrets.env (see Sign-in)
 aws amplifygen3 local run
 # In a second terminal, load sample creators into local PostgreSQL:
 aws amplifygen3 local backend seed
+# Optional: 12 sample creators that a brand can send a brief to:
+pnpm seed:creators
 ```
 
 ### Verify local sessions and row access
 
-With the stack running, use `pnpm test:local` in another terminal. The suite checks migrations, runs the seed twice and verifies the four sample handles through the data API. It checks the campaign and submission flows with a brand, a creator, an unrelated account and a guest. It exercises retry, role restrictions, stale decisions and version history. Each run signs out the three fictional users and leaves their local accounts and test rows in place. The suite refuses non-loopback endpoints and ignores hosted backend variables.
+With the stack running, use `pnpm test:local` in another terminal. The suite checks migrations, runs the seed twice and verifies the four sample handles through the data API. It checks the campaign and submission flows with a brand, a creator, an unrelated account and a guest. It exercises retry, role restrictions, stale decisions and version history. Its users sign in with real codes read from the stack's Mailpit. Each run leaves its local accounts and test rows in place. The suite refuses non-loopback endpoints and ignores hosted backend variables.
 
-Two more files cover the marketplace tables. `access.test.mjs` builds two complete markets and checks which rows each brand owner, brand member and creator can read. A new table fails it until you list who reads the table. `rules.test.mjs` tries to break the rules that live in the database, inside a transaction that is rolled back.
+Two more files cover the marketplace tables. `access.test.mjs` builds two complete markets and checks which rows each brand owner, brand member and creator can read. A new table fails it until you list who reads the table and give it a `can_use_app` policy. `rules.test.mjs` tries to break the rules that live in the database, inside a transaction that is rolled back.
 
 ### Database schema
 
-`migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one.
+`migrations/` holds the whole schema as one sequence. Never edit an applied file; add a new one. [docs/db/](docs/db/README.md) explains each table and its rules, and [GLOSSARY.md](GLOSSARY.md) defines the terms.
 
-- `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. Set its status to `deleted` to free the email.
-- People reach a brand through `brand_members`. Only a member with the `owner` role can change it.
+- `users.id` is the Amplify Auth account ID. It has no foreign key to `auth."user"`, so deleting an account keeps the row that legal records point to. The server creates the row on the account's first `/api/v1` call. When an email signs up again after its account was deleted, the old row becomes `deleted`. A suspended row keeps its email.
+- People reach a brand through `brand_members`. Their role's permissions say what they can do; editing the brand takes `brand.manage`, which only the owner has.
 - The browser can only read the marketplace tables, limited to the caller's own rows. Writes belong to the server. Tables without a grant are internal.
+- Every table the browser reaches has a restrictive `can_use_app` policy. It hides everything from a suspended person and from anyone who has not accepted the current terms, except what they need to read and accept them.
 - `workspace_campaigns` and `workspace_deliverables` store the briefs and submissions of the current screens. `campaigns` and `deliverables` belong to contracts and have no screens yet.
 
 ### API
 
-The API lives in Next.js route handlers under `/v1`. `GET /health` stays outside: it answers 200 when the database responds and 503 when it does not. The shared pieces are in `src/lib/api.ts`.
+The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays outside: it answers 200 when the database responds and 503 when it does not. The shared pieces are in `src/lib/api.ts`.
 
 - Wrap each handler in `route`. Errors are `{"error": {"code", "message"}}`. Clients branch on `code`; `message` is for display. Unexpected failures answer 500 with `internal` and log the cause on the server.
-- `requireSession` verifies the Amplify Auth token in `Authorization: Bearer <token>` and answers 401 with `unauthenticated` without one. It returns the user ID and a database client that acts as the caller, so row policies apply. Read its results with `queryData`.
-- `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`.
+- `requireSession` verifies the Amplify Auth token in `Authorization: Bearer <token>` and answers 401 with `unauthenticated` without one. It answers 403 with `terms_pending` until the caller accepts the current terms. It returns the user ID and a database client that acts as the caller, so row policies apply. Read its results with `queryData`.
+- `requireAdmin` is for Admin routes. It answers 403 with `not_admin`, and with `{ sensitive: true }` also `identification_required` when the last sign-in is more than 10 minutes old.
+- `serverDatabase` skips row policies. Filter its queries by the verified user and read its results with `serverData`.
+- `readBody` and `parseInput` validate with Zod. A bad field answers 400 with `invalid_` and the field name. A malformed body answers `invalid_body`. Wrap a schema in `wholeBody` when a field of the wrong type should answer `invalid_body` too.
+- `requireCreator`, in `src/lib/creator.ts`, is for the creator's own routes. It answers 403 with `not_creator` to anyone without a creator profile.
+- `requireBrandMember`, in `src/lib/brand.ts`, is for the routes under `/api/v1/brands/{brandId}`. It answers 404 with `brand_not_found` to anyone who is not a member. Pass it a permission to also answer 403 with `permission_required` when the caller's role does not grant it. Ask for the permission, never for the role.
+- Never log private details or tax data. Save them with `savePrivate`, which keeps only the code of a database error.
+- Sort text for display on the server, not with `order`: the local database and a deployed one order it differently.
 
-`src/app/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its three local accounts and one brand in place.
+`src/app/api/v1/brands/[brandId]/route.ts` is a complete example. With `aws amplifygen3 local run` in one terminal, run `pnpm test:api` in another. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its local accounts and brands in place.
+
+[docs/api/openapi.yaml](docs/api/openapi.yaml) describes every route. With `pnpm dev` running, open `/scalar` to read it and send requests. That page answers 404 outside development and loads its viewer from a CDN, so it needs an internet connection. [docs/api/endpoints.md](docs/api/endpoints.md) also lists the routes that are still pending. `pnpm test` fails when the routes in the app and in these files differ.
+
+`pnpm test:terms` checks the terms. It publishes a version for a few seconds, which blocks every account of the stack, so do not run it at the same time as the other suites. [legal/README.md](legal/README.md) explains how to publish the real ones.
+
+Every pull request runs `test:local`, `test:api`, `test:video` and `test:terms`, one after another, against a new local stack started with `pnpm dev:video`. It needs no AWS credentials or repository secrets.
+
+### Sign-in
+
+People enter with Google, Apple or a 6-digit code sent by email that lasts 10 minutes. There are no passwords. Each method opens the same account when the verified email is the same. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.
+
+Locally the email code works without credentials, and Mailpit receives it. `aws amplifygen3 local status` prints its address. The login screen shows Google and Apple when the backend has them.
+
+Google is on in the root `backend.auth` block of `amplify.jsonc`, so `local run` and `deploy` need `GOOGLE_CLIENT_SECRET` and stop without it. For Apple and Amazon SES, add a whole `backend.auth` block under `env.preview` and `env.production`. It replaces the root one, so repeat its settings.
+
+```jsonc
+"socialProviders": {
+  "google": { "clientId": "<id>", "clientSecret": "${env:GOOGLE_CLIENT_SECRET}" },
+  "apple": { "clientId": "<services id>", "clientSecret": "${env:APPLE_CLIENT_SECRET}" }
+},
+"platform": {
+  "customEmail": {
+    "smtp": {
+      "host": "email-smtp.<region>.amazonaws.com", "port": 587,
+      "username": "${env:SES_SMTP_USERNAME}", "password": "${env:SES_SMTP_PASSWORD}",
+      "from": "<verified sender>"
+    }
+  }
+}
+```
+
+Store each secret with `printf %s "$VALUE" | aws amplifygen3 var set <NAME> --secret --scope BACKEND --env <env>` before deploying. Register `<backend URL>/auth/callback/google` and `<backend URL>/auth/callback/apple` with each provider.
+
+Before the first `aws amplifygen3 local run`, put `GOOGLE_CLIENT_SECRET=<secret>` in `.secrets/client_secrets.env`, which Git ignores. Without the real secret, any placeholder value lets the stack start; the email code still works and Google does not. Google sign-in also needs `http://localhost:<backend port>/auth/callback/google` registered in the Google client. Apple does not accept `localhost`.
 
 ### Check the Amplify build locally
 
@@ -234,4 +278,4 @@ Licensed under the [Apache License 2.0](LICENSE) (OSI-approved Open Source Licen
 
 ## Pull request checks
 
-CI runs on pull requests and pushes to `main`. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build` and `pnpm test:smoke` from the project root to repeat it. Use an unconfigured demo build. The smoke check starts a temporary production server on loopback. The workflow has read-only repository access and does not deploy. The separate API, database and storage suites require the local stack.
+CI runs on pull requests and pushes to `main`, unless only `README.md` files changed. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`, `pnpm build` and `pnpm test:smoke` from the project root to repeat it. Use an unconfigured demo build. The smoke check starts a temporary production server on loopback. The workflow has read-only repository access and does not deploy. The separate API, database and storage suites require the local stack.

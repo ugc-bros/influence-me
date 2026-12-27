@@ -1,0 +1,9 @@
+.fill { transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1); }
+.fromRight { --from: 20px; animation: slide 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.fromLeft { --from: -20px; animation: slide 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes slide { from { opacity: 0; transform: translateX(var(--from)); } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .fill { transition: none; }
+  .fromRight, .fromLeft { animation: fade 150ms ease-out; }
+}

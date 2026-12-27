@@ -160,7 +160,7 @@ async function fetchPublishedTerms(): Promise<{
   doc: TermsDoc;
   previewNotice: string | null;
 }> {
-  const response = await fetch("/v1/terms", { cache: "no-store" });
+  const response = await fetch("/api/v1/terms", { cache: "no-store" });
   if (response.status === 404) {
     return {
       doc: PREVIEW_TERMS,
@@ -251,7 +251,7 @@ export function TermsFlow({
 
     if (!backendReady || doc.template_version_id === "preview-v1") {
       setNotice(
-        "Terms accepted in local preview. Once Amplify Auth and /v1/terms are active, acceptance is recorded in Postgres.",
+        "Terms accepted in local preview. Once Amplify Auth and /api/v1/terms are active, acceptance is recorded in Postgres.",
       );
       router.push(returnTo);
       return;
@@ -267,7 +267,7 @@ export function TermsFlow({
         return;
       }
 
-      const response = await fetch("/v1/me/terms-acceptances", {
+      const response = await fetch("/api/v1/me/terms-acceptances", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

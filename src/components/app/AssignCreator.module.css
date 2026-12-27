@@ -39,17 +39,76 @@
   color: var(--color-action);
 }
 
-.form,
-.done {
+.form {
   display: grid;
   gap: 0.75rem;
 }
 
-.field {
+.creators {
+  min-width: 0;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.creator {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.5rem;
+  border-radius: 12px;
+}
+
+.creator:has(input) {
+  cursor: pointer;
+}
+
+.creator:has(input):hover {
+  background: #fafcff;
+}
+
+.creator:has(input:checked) {
+  background: var(--color-action-tint);
+}
+
+.creator input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--color-action);
+}
+
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  flex-shrink: 0;
   display: grid;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
+  place-items: center;
+  background: var(--color-lime);
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.creatorText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  font-size: 0.78rem;
+  color: #747e9c;
+}
+
+.creatorText > span,
+.creatorName strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.creatorName {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
   color: var(--color-ink);
 }
 

@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Copy,
   FolderOpen,
   LockKeyhole,
   RefreshCw,
@@ -165,7 +164,7 @@ export function WorkspaceData({
             </p>
             <h1 className={styles.title}>{title}</h1>
           </div>
-          {!profile.creator_code && (
+          {isBrand && (
             <OnsetButtonLink
               href="/app/brand/campaigns"
               variant="primary"
@@ -179,8 +178,6 @@ export function WorkspaceData({
           )}
         </header>
 
-        {profile.creator_code && <CreatorCode code={profile.creator_code} />}
-
         {jobs.length === 0 ? (
           <section className={styles.statusCard}>
             <span className={styles.statusIcon} aria-hidden="true">
@@ -188,9 +185,17 @@ export function WorkspaceData({
             </span>
             <h2>No assignments yet</h2>
             <p>
-              {isBrand
-                ? "Open a saved campaign to share a brief with a creator."
-                : "Share your creator code with a brand, then refresh to see new briefs."}
+              {isBrand ? (
+                "Open a saved campaign to share a brief with a creator."
+              ) : (
+                <>
+                  Brands can choose you once your{" "}
+                  <Link href="/creator-profile" className={styles.textLink}>
+                    profile
+                  </Link>{" "}
+                  is complete.
+                </>
+              )}
             </p>
           </section>
         ) : (
@@ -297,35 +302,5 @@ export function WorkspaceData({
         />
       </div>
     </>
-  );
-}
-
-function CreatorCode({ code }: { code: string }) {
-  const [message, setMessage] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-      setMessage("Copied");
-    } catch {
-      setMessage("Select the code to copy it manually.");
-    }
-  }
-  return (
-    <section className={styles.codeCard}>
-      <h2>Your creator code</h2>
-      <p>Share this code with a brand to receive a private campaign brief.</p>
-      <div className={styles.codeRow}>
-        <code className={styles.codeChip}>{code}</code>
-        <button type="button" className={styles.copyButton} onClick={copy}>
-          <Copy size={15} aria-hidden="true" />
-          <span>Copy code</span>
-        </button>
-        {message && (
-          <span role="status" className={styles.codeStatus}>
-            {message}
-          </span>
-        )}
-      </div>
-    </section>
   );
 }

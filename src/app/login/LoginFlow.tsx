@@ -20,6 +20,7 @@ import {
   isAmplifyBackendConfigured,
 } from "@/lib/amplify-client";
 import { useAccount } from "@/lib/use-account";
+import { AccountOptions } from "./AccountOptions";
 import styles from "./login.module.css";
 
 const RESEND_SECONDS = 60;
@@ -454,29 +455,9 @@ export function LoginFlow({
                     {visibleError && <Alert tone="error">{visibleError}</Alert>}
 
                     <div className={styles.accountActions}>
-                      <Link
-                        href="/app"
-                        transitionTypes={["nav-forward"]}
-                        className={styles.submitButton}
-                      >
-                        Open workspace
-                      </Link>
-                      <div className={styles.accountRow}>
-                        <Link
-                          href="/app/brand/campaigns"
-                          transitionTypes={["nav-forward"]}
-                          className={styles.socialButton}
-                        >
-                          Brand portal
-                        </Link>
-                        <Link
-                          href="/app/creator/submissions"
-                          transitionTypes={["nav-forward"]}
-                          className={styles.socialButton}
-                        >
-                          Creator portal
-                        </Link>
-                      </div>
+                      {account.kind === "signed-in" && (
+                        <AccountOptions key={account.id} userId={account.id} />
+                      )}
                       <button
                         type="button"
                         disabled={busy}

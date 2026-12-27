@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AccountGate } from "@/components/AccountGate";
 import { AppProviders } from "@/components/AppProviders";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -28,6 +29,7 @@ export default function RootLayout({
         </a>
         <AppProviders>
           <SiteHeader />
+          <AccountGate />
           <main id="main-content" className="flex-1">
             {children}
           </main>

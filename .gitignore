@@ -46,3 +46,6 @@ next-env.d.ts
 
 # local design/product reference videos (never commit)
 /references/
+
+# Terms that tests/api publishes for a moment
+/legal/test-*.md

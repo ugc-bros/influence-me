@@ -1,7 +1,7 @@
 import { BedrockRuntimeClient } from "@aws-sdk/client-bedrock-runtime";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { z } from "zod";
-import { userDatabase } from "@/lib/api";
+import { requireSession } from "@/lib/api";
 import { analyzeClip, videoSettings } from "@/lib/bedrock-review";
 import { assignmentSchema, deliverySchema } from "@/lib/deliverables";
 import { inspectClip } from "@/lib/inspect-video";
@@ -10,7 +10,7 @@ import { MediaError, mediaResponse, privateBucket } from "@/app/api/storage/stor
 
 export function POST(request: Request) {
   return mediaResponse(async () => {
-    const db = userDatabase(request);
+    const { db } = await requireSession(request);
     const { id } = z.strictObject({ id: z.uuid() }).parse(await request.json());
     const delivery = await db.from("workspace_deliverables").select("*").eq("id", id).single();
     if (delivery.error || !delivery.data?.assignment_id) throw new MediaError(404);

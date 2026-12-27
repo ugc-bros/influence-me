@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { userDatabase } from "@/lib/api";
+import { requireSession } from "@/lib/api";
 import { completeRequest, videoKey } from "@/lib/video";
 import { isVideo } from "@/lib/inspect-video";
 import { assignedCreator, MediaError, mediaResponse, privateBucket } from "@/app/api/storage/storage";
 
 export function POST(request: Request) {
   return mediaResponse(async () => {
-    const db = userDatabase(request);
+    const { db } = await requireSession(request);
     const file = completeRequest.parse(await request.json());
     const campaign = await assignedCreator(db, file.assignmentId);
     const { bucket, s3 } = privateBucket();

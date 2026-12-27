@@ -99,6 +99,9 @@ try {
   await check("/app/brand/settings", 200, /Brand profile/);
   await check("/report/orbit-notes", 200, /View only/);
   await check("/login", 200, /Try as creator/);
+  await check("/creator-profile", 200, /Creator accounts are not available in this demo/);
+  await check("/brand-profile", 200, /Brand accounts are not available in this demo/);
+  await check("/brand-onboarding", 200, /Brand accounts are not available in this demo/);
   await check("/demo/brand", 200, /Approve revision/);
   await check("/demo/creator", 200, /Submit revision for review/);
   for (const v of [1, 2]) {
@@ -119,7 +122,8 @@ try {
   await check("/api/storage/presign", 401, null, { method: "POST", body: "{}" });
   await check("/api/storage/videos/00000000-0000-4000-8000-000000000000", 401);
   await check("/health", 503, /"database":"down"/);
-  await check("/v1/brands/00000000-0000-4000-8000-000000000000", 401, /"code":"unauthenticated"/);
+  await check("/scalar", 404);
+  await check("/api/v1/brands/00000000-0000-4000-8000-000000000000", 401, /"code":"unauthenticated"/);
 } finally {
   if (app.exitCode === null) {
     app.kill("SIGTERM");

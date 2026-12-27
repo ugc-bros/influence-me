@@ -12,6 +12,17 @@ Open **Try as brand** or **Try as creator** on the home page. Both choices open 
 
 - At `/demo/brand`, select **Paid disclosure** at 0:00 and **Call to action** at 0:07 to see what changed. Play or scrub the two cuts together. Approve the revision or request a change and switch to the creator’s view.
 - At `/demo/creator`, inspect the brand’s request and submit the revision to switch to the brand review. **Reset** restores the initial scenario.
+
+### Walk the Brand Hub in three minutes
+
+The Brand Hub (`/app/brand`) runs on one set of sample data for Orbit Notes, so every screen shows the same numbers. Dates are relative to today: the weekly cycle is always on Day 8, with the window to object open until tomorrow.
+
+1. **Home** lists what needs you today. Approve Daniela’s V2 from the row, or open **Review**.
+2. **Review** puts the videos that need a person on top and the ones the AI approved below; videos that meet every requirement go live without waiting. Open one to watch it full screen next to the brief checklist: switch between V1 and V2, click a requirement to jump to its second, press **A** to approve, **C** to request changes (Sofía’s V1 comes with a suggested note) and **←** **→** to move between videos.
+3. **Campaigns** opens a workspace per campaign with **Overview**, **Brief**, **Creators**, **Content**, **Results** and **Payouts** tabs. Send Lucía the Back-to-Campus brief from **Creators**. On the **Creators** page, a brand invites a creator to one of its launched campaigns; there is no invite without a campaign.
+4. **Results** compares the last 28 days with the 28 before. **Share report** copies the read-only `/report/orbit-notes` link.
+5. **Payouts** shows the weekly cycle, where this week’s money stands for each creator, and the last four weeks. The breakdown lists creators, the 10% fee and 4.5% processing. **Object with a reason** requires a requirement from the brief; “I didn’t like it” doesn’t count.
+6. **Calendar** shows every video from Filming to Published. The week shows a preview card per video; the month is a mosaic of each day’s videos with views or status. Click a day in the month to open its week. **Settings** edits the brand profile and team, and **Reset demo** restores the sample state.
 - The examples are hand annotated. Scores of 3/5 and 5/5 demonstrate the review interface. There is no live model output or payment in the walkthrough.
 
 ## Why It Exists
@@ -22,7 +33,7 @@ In LatAm and global UGC marketplaces, two structural failures kill trust:
 
 Onset brings these workflows together on AWS Amplify Gen 3.
 - **URL → AI Campaign Brief (`/app/brand/campaigns/new`):** Extracts product context and generates a structured brief, 3 scroll-stopping hooks, shot list, and mandatory compliance rubric using **Amazon Bedrock**.
-- **Private submissions** in **Content Reviews** (`/app/brand/reviews`) and **Campaign Videos** (`/app/creator/submissions`) support a video per version. Without a session, both pages show sample submissions, and `/demo/brand` walks through a sample review. The brand can choose a local transcript simulation or a separately enabled visual review.
+- **Private submissions** in **Review** (`/app/brand/reviews`) and **Campaign Videos** (`/app/creator/submissions`) support a video per version. Without a session, both pages show sample submissions, and `/demo/brand` walks through a sample review. The brand can choose a local transcript simulation or a separately enabled visual review.
 - **Live Creator Portfolios (`/creators` & `/creator/[handle]`):** Replaces static Canva PDFs with live, sector-filterable portfolios backed by **AWS Amplify Gen 3 PostgreSQL 17 + Row-Level Security (RLS)** and transparent Bronze / Silver / Gold pricing where leveling up drops creator fees from `7% → 5% → 0%`.
 
 ---
@@ -77,20 +88,20 @@ The public page uses a fictional 30-day Orbit Notes campaign. Views, video count
 
 Public visits use a local template. The fictional `.example` preset never invokes Bedrock. Hosted brief generation requires an authenticated brand whose profile ID is in the server-only `ONSET_BRIEF_BRAND_IDS` list and a configured text model. Optional metadata fetching is restricted to exact HTTPS origins listed in `ONSET_PRODUCT_ORIGINS` and does not follow redirects. Unlisted URLs can still be used as inputs without fetching them. Leave both settings unset for the judge demo.
 
-In the Brand Hub, choose **New campaign** (`/app/brand/campaigns/new`). Use a fictional product such as Orbit Notes at `https://orbit-notes.example`. Pick the format, platforms, video count and weekly budget, optionally write the overview and hooks with AI, then choose **Launch campaign**. It saves the brief and opens it. **Campaigns** (`/app/brand/campaigns`) lists saved briefs under **Saved briefs**, newest first, next to the sample running campaigns. Open a card and reload its link to check the format, tier, weekly amount, hooks and shot list.
+In the Brand Hub, choose **New campaign** (`/app/brand/campaigns/new`). It takes three steps and starts from the onboarding answers. Enter a fictional product such as Orbit Notes at `https://orbit-notes.example` and pick Classic UGC or Canvas, then choose **Write brief with AI**. Edit the name, hooks and call to action, then pick the tier, networks, video count and creators. The summary shows the weekly cost with fees. **Launch** saves the brief and opens its campaign workspace. **Campaigns** (`/app/brand/campaigns`) lists saved briefs under **Saved briefs**, newest first, next to the sample running campaigns. Open a card and reload its link to check the format, tier, weekly amount, hooks and shot list.
 
-- With Amplify configured, sign in to save. The signed-in user can open their own campaigns. A different account sees **This brief is not in your current workspace** at the same URL. A guest gets a sign-in prompt.
-- With both backend variables unset, **Launch campaign** saves to local storage, visible to anyone sharing that browser profile, and the brief is marked **Demo: saved in this browser**. Use fictional data. An account never reads these demo records. A partial configuration or failed private request reports an error.
-- If you skip the AI step, launching generates the brief first. Your title, format, tier, edited overview and hooks take priority over the generated text. The simulator runs when no Bedrock model is configured.
+- With Amplify configured, sign in to save. The signed-in user can open their own campaigns. A different account sees **This campaign is not in your workspace** at the same URL. A guest gets a sign-in prompt.
+- With both backend variables unset, **Launch** saves to local storage, visible to anyone sharing that browser profile, and the campaign is marked **Saved in this browser**. Use fictional data. An account never reads these demo records. A partial configuration or failed private request reports an error.
+- The brief is written in step 2, before launch. Your title, hooks, call to action, format and tier take priority over the generated text. The simulator runs when no Bedrock model is configured.
 
 ### Assignments and review history
 
 Use the local Amplify stack with two separate browser profiles. The `/demo/brand` sample stays separate from private work. The old `/brand` and `/deliverables` links redirect to the Brand Hub and the sample review.
 
 1. Create a **UGC Creator** account and open **Campaign Videos** in the Creator Studio. Copy the creator code. Share it only with brands that should be able to assign work. A code cannot open an assignment.
-2. In the other browser, sign up as a **Brand**, launch a campaign and open its brief. Enter the creator label and code under **Assign a creator**. The creator receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
+2. In the other browser, sign up as a **Brand**, launch a campaign and open its brief. In the **Creators** tab, enter the creator label and code under **Assign a creator**. The creator receives a snapshot of the creative brief. The private campaign and its budget remain with the brand.
 3. In **Campaign Videos**, refresh and open the assignment as the creator. Submit the title, duration, transcript and declared clip details. The current workflow supports one assignment per campaign and creator, with successive revisions.
-4. As the brand, open it from **Content Reviews**, run the checks and choose **Request changes** with feedback or **Approve version**. The report is advisory. Only the owning brand can decide. A revision creates a new row and retains the previous decision and comments. Approval closes the assignment without initiating payment.
+4. As the brand, open it from **Review**, run the checks and choose **Request changes** with feedback or **Approve version**. The report is advisory. Only the owning brand can decide. A revision creates a new row and retains the previous decision and comments. Approval closes the assignment without initiating payment.
 
 Existing standalone database submissions stay readable by their original owner. New submissions require an assignment.
 

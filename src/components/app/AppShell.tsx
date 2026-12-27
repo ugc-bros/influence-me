@@ -29,6 +29,8 @@ import {
 import { OnsetMark } from "@/components/ui";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useLocale } from "@/lib/i18n";
+import { DEMO_CAMPAIGNS, reviewQueue } from "@/lib/brand-demo";
+import { useBrandDemo } from "@/lib/use-brand-demo";
 import {
   DEFAULT_WORKSPACE_PROFILE,
   readWorkspaceProfile,
@@ -44,7 +46,9 @@ interface NavItem {
   labelEs: string;
   icon: typeof LayoutDashboard;
   badge?: string;
+  badgeKey?: "reviews";
   exact?: boolean;
+  children?: readonly { href: string; labelEn: string; labelEs: string }[];
 }
 
 interface NavSection {
@@ -60,16 +64,29 @@ const BRAND_SECTIONS: readonly NavSection[] = [
     items: [
       {
         href: "/app/brand",
-        labelEn: "Overview",
-        labelEs: "Resumen",
+        labelEn: "Home",
+        labelEs: "Inicio",
         icon: LayoutDashboard,
         exact: true,
+      },
+      {
+        href: "/app/brand/reviews",
+        labelEn: "Review",
+        labelEs: "Revisar",
+        icon: Clapperboard,
+        badgeKey: "reviews",
       },
       {
         href: "/app/brand/campaigns",
         labelEn: "Campaigns",
         labelEs: "Campañas",
         icon: Megaphone,
+        // Active campaigns hang under Campaigns, like channels in Buffer.
+        children: DEMO_CAMPAIGNS.map((c) => ({
+          href: `/app/brand/campaigns/${c.id}`,
+          labelEn: c.title.en,
+          labelEs: c.title.es,
+        })),
       },
       {
         href: "/app/brand/creators",
@@ -78,11 +95,16 @@ const BRAND_SECTIONS: readonly NavSection[] = [
         icon: Users,
       },
       {
-        href: "/app/brand/reviews",
-        labelEn: "Reviews",
-        labelEs: "Revisiones",
-        icon: Clapperboard,
-        badge: "2",
+        href: "/app/brand/calendar",
+        labelEn: "Calendar",
+        labelEs: "Calendario",
+        icon: CalendarDays,
+      },
+      {
+        href: "/app/brand/results",
+        labelEn: "Results",
+        labelEs: "Resultados",
+        icon: BarChart3,
       },
       {
         href: "/app/brand/payouts",
@@ -208,6 +230,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     readWorkspaceProfile,
     () => DEFAULT_WORKSPACE_PROFILE,
   );
+  const brandDemo = useBrandDemo();
+  const badges = { reviews: reviewQueue(brandDemo).length };
 
   // Full-bleed campaign builder wizard owns its own 3-column stepper + Copilot rail.
   if (pathname === "/app/brand/campaigns/new") {
@@ -242,7 +266,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? es
         ? "Perfiles y equipo"
         : "Profiles & Team"
-      : isCreator
+      : pathname.startsWith("/app/brand/settings")
+        ? es
+          ? "Ajustes"
+          : "Settings"
+        : isCreator
         ? "Creator Studio"
         : "Brand Hub";
 
@@ -422,40 +450,69 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {es ? section.labelEs : section.labelEn}
               </span>
               {section.items.map(
-                ({ href, labelEn, labelEs, icon: Icon, badge, exact }) => {
+                ({ href, labelEn, labelEs, icon: Icon, badge, badgeKey, exact, children }) => {
+                  const childActive = children?.some((c) => pathname === c.href);
                   const active = exact
                     ? pathname === href
-                    : pathname === href || pathname.startsWith(`${href}/`);
+                    : !childActive &&
+                      (pathname === href || pathname.startsWith(`${href}/`));
+                  const count = badgeKey ? String(badges[badgeKey] || "") : badge;
                   return (
-                    <Link
-                      key={href}
-                      href={href}
-                      aria-current={active ? "page" : undefined}
-                      onClick={() => setDrawerOpen(false)}
-                      className={[
-                        styles.navItem,
-                        active ? styles.navItemActive : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      <span className={styles.navItemLeft}>
-                        <Icon size={17} aria-hidden="true" />
-                        <span>{es ? labelEs : labelEn}</span>
-                      </span>
-                      {badge && (
-                        <span
-                          className={[
-                            styles.navBadge,
-                            active ? "" : styles.navBadgeMuted,
-                          ]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          {badge}
+                    <div key={href} className={styles.navGroup}>
+                      <Link
+                        href={href}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setDrawerOpen(false)}
+                        className={[
+                          styles.navItem,
+                          active ? styles.navItemActive : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="nav-active-pill"
+                            className={styles.navPill}
+                            transition={{ type: "spring", stiffness: 520, damping: 42, mass: 0.7 }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className={styles.navItemLeft}>
+                          <Icon size={17} aria-hidden="true" />
+                          <span>{es ? labelEs : labelEn}</span>
                         </span>
-                      )}
-                    </Link>
+                        {count && (
+                          <span
+                            className={[
+                              styles.navBadge,
+                              active ? "" : styles.navBadgeMuted,
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                          >
+                            {count}
+                          </span>
+                        )}
+                      </Link>
+                      {children?.map((child) => {
+                        const on = pathname === child.href;
+                        return (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            aria-current={on ? "page" : undefined}
+                            onClick={() => setDrawerOpen(false)}
+                            className={[styles.navSub, on ? styles.navSubActive : ""]
+                              .filter(Boolean)
+                              .join(" ")}
+                          >
+                            <span className={styles.navSubDot} aria-hidden="true" />
+                            <span>{es ? child.labelEs : child.labelEn}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
                   );
                 },
               )}
@@ -514,6 +571,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </>
           ) : (
             <>
+              <Link
+                href="/app/brand/settings"
+                onClick={() => setDrawerOpen(false)}
+                className={[
+                  styles.navItem,
+                  pathname.startsWith("/app/brand/settings")
+                    ? styles.navItemActive
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <span className={styles.navItemLeft}>
+                  <Settings2 size={16} aria-hidden="true" />
+                  <span>{es ? "Ajustes" : "Settings"}</span>
+                </span>
+              </Link>
+
               <button
                 type="button"
                 onClick={() => handleRoleChange("creator")}
@@ -590,7 +665,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className={styles.topBarTitle}>{topTitle}</span>
                 <span className={styles.syncPill}>
                   <span className={styles.syncDot} aria-hidden="true" />
-                  <span>{es ? "2 activas" : "2 active"}</span>
+                  <span>
+                    {DEMO_CAMPAIGNS.length} {es ? "activas" : "active"}
+                  </span>
                 </span>
               </div>
             )}
@@ -609,7 +686,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               </Link>
             ) : (
-              <Link href="/app/brand/payouts" className={styles.trialBadgeLink}>
+              <Link href="/app/brand/settings#plan" className={styles.trialBadgeLink}>
                 <Sparkles size={13} aria-hidden="true" />
                 <span>
                   {es ? "PRO · 14 días gratis" : "PRO · 14-day trial"}

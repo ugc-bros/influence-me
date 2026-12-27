@@ -1,0 +1,435 @@
+/* Shared chrome for every Brand Hub screen: page header, cards, buttons and
+   status chips. Screen-specific layout lives in each screen's own module. */
+
+.page {
+  display: grid;
+  gap: 1.15rem;
+  font-family: var(--font-landing);
+  color: var(--color-ink);
+  animation: hubEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Every screen and tab panel eases in; reduced motion turns it off. */
+@keyframes hubEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.enter {
+  animation: hubEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .enter,
+  .dialogBackdrop,
+  .dialog {
+    animation: none;
+  }
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.headerText {
+  display: grid;
+  gap: 0.22rem;
+}
+
+.headerText h1 {
+  font-size: clamp(1.82rem, 2.45vw, 2.2rem);
+  font-weight: 600;
+  letter-spacing: -0.044em;
+  line-height: 1.08;
+  color: var(--color-ink);
+}
+
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.62rem;
+}
+
+.headerSub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.87rem;
+  color: #6b7593;
+}
+
+.metaDot {
+  color: #c4cce2;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ghostBtn,
+.primaryBtn,
+.blueBtn,
+.quietBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 38px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-family: var(--font-landing);
+  font-size: 0.83rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.ghostBtn {
+  border: 1.5px solid #bfd0f5;
+  background: #f3f7ff;
+  color: var(--color-ink);
+}
+
+.ghostBtn:hover {
+  border-color: var(--color-action);
+  background: #eaf1ff;
+  color: var(--color-action-strong);
+}
+
+.primaryBtn {
+  border: 0;
+  background: var(--color-ink);
+  color: #ffffff;
+  box-shadow: 0 10px 22px -14px rgba(23, 28, 55, 0.48);
+}
+
+.primaryBtn:hover {
+  background: var(--color-action);
+}
+
+.blueBtn {
+  border: 0;
+  background: var(--color-action);
+  color: #ffffff;
+}
+
+.blueBtn:hover {
+  background: var(--color-action-strong);
+}
+
+.quietBtn {
+  border: 1.5px solid #dce3f4;
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+.quietBtn:hover {
+  border-color: #b9c8ee;
+  background: #f7f9ff;
+}
+
+.ghostBtn:disabled,
+.primaryBtn:disabled,
+.blueBtn:disabled,
+.quietBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ghostBtn:focus-visible,
+.primaryBtn:focus-visible,
+.blueBtn:focus-visible,
+.quietBtn:focus-visible,
+.textLink:focus-visible {
+  outline: 3px solid var(--color-action-tint);
+  outline-offset: 2px;
+}
+
+.limeAccent {
+  color: var(--color-lime);
+}
+
+.card {
+  padding: 1.15rem 1.25rem;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid #dce5f8;
+  box-shadow: 0 12px 32px -26px rgba(23, 28, 55, 0.14);
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.cardHead h2 {
+  font-size: 1.04rem;
+  font-weight: 630;
+  letter-spacing: -0.024em;
+  color: var(--color-ink);
+  margin-top: 0.1rem;
+}
+
+.overline {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 670;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #7c86a3;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-action);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--font-landing);
+}
+
+.textLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.muted {
+  color: #6b7593;
+}
+
+.sampleNote {
+  font-size: 0.74rem;
+  color: #8a93ad;
+}
+
+/* Status chips: one colour per stage of a video. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.chip_planned,
+.chip_filming {
+  background: #eef0f6;
+  color: #4b5068;
+}
+
+.chip_review {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.chip_changes {
+  background: #ffe8dc;
+  color: #b3401a;
+}
+
+.chip_approved,
+.chip_published {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.chip_scheduled {
+  background: #e8edff;
+  color: #1f36b5;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1.5rem;
+  border-radius: 18px;
+  border: 1.5px dashed #d4ddf2;
+  background: #fbfcff;
+  text-align: center;
+}
+
+.empty strong {
+  font-size: 0.98rem;
+}
+
+.empty p {
+  font-size: 0.84rem;
+  color: #6b7593;
+  max-width: 46ch;
+}
+
+.face {
+  display: inline-grid;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* A plain dialog over the page, used for objections, receipts and invites. */
+.dialogBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(10, 14, 34, 0.5);
+  backdrop-filter: blur(4px);
+  font-family: var(--font-landing);
+  animation: fadeIn 200ms ease both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+.dialog {
+  width: min(100%, 520px);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  display: grid;
+  gap: 1rem;
+  padding: 1.35rem 1.4rem;
+  border-radius: 22px;
+  background: #ffffff;
+  color: var(--color-ink);
+  box-shadow: 0 40px 80px -30px rgba(10, 14, 34, 0.45);  animation: dialogIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dialogHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dialogHead h2 {
+  font-size: 1.2rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.dialogHead p {
+  margin-top: 0.25rem;
+  font-size: 0.84rem;
+  color: #6b7593;
+}
+
+.iconBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #e1e7f4;
+  background: #ffffff;
+  color: #46506e;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.iconBtn:hover {
+  border-color: #c5d0ea;
+  color: var(--color-ink);
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  border: 1.5px solid #dce3f4;
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+  font-family: var(--font-landing);
+  font-size: 1rem;
+  font-weight: 450;
+  color: var(--color-ink);
+  background: #ffffff;
+}
+
+.field textarea {
+  min-height: 92px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  outline: none;
+  border-color: var(--color-action);
+  box-shadow: 0 0 0 3px var(--color-action-tint);
+}
+
+.hint {
+  font-size: 0.76rem;
+  font-weight: 450;
+  color: #7c849f;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghostBtn,
+  .primaryBtn,
+  .blueBtn,
+  .quietBtn {
+    transition: none;
+  }
+}

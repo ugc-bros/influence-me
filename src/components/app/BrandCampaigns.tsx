@@ -1,22 +1,27 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, FileText, Plus, RotateCcw, Sparkles } from "lucide-react";
 import {
-  ArrowRight,
-  Clapperboard,
-  DollarSign,
-  FileText,
-  Megaphone,
-  Plus,
-  RotateCcw,
-  Sparkles,
-  TrendingUp,
-} from "lucide-react";
+  ACCEPTED_INVITES,
+  DAY1,
+  DAY9,
+  DEMO_CAMPAIGNS,
+  campaignProgress,
+  formatViews,
+  resultsFor,
+  reviewQueue,
+  tx,
+  weekCharge,
+  weeklyCost,
+  type BrandDemoState,
+} from "@/lib/brand-demo";
 import type { CampaignSummary } from "@/lib/campaigns";
 import type { CreatorTier } from "@/lib/domain";
 import { useLocale } from "@/lib/i18n";
+import { creatorOf, dayDate, fmtDay, useBrandDemo, useToday } from "@/lib/use-brand-demo";
 import { useSavedCampaigns } from "@/lib/use-saved-campaigns";
 import {
   DEFAULT_WORKSPACE_PROFILE,
@@ -26,11 +31,11 @@ import {
 import { SegmentedControl } from "@/components/ui";
 import { PlatformMark, type SocialPlatform } from "@/components/ui/PlatformIcons";
 import { TierBadge } from "@/components/UiBadges";
-import dash from "./BrandDashboard.module.css";
+import { PageHeader } from "./brand/bits";
+import hub from "./brand/hub.module.css";
 import styles from "./BrandCampaigns.module.css";
 
 type Filter = "all" | "running" | "review" | "saved";
-type Stage = "running" | "review";
 
 interface Crew {
   name: string;
@@ -43,90 +48,68 @@ interface RunningCampaign {
   title: string;
   format: string;
   tier: CreatorTier;
-  stage: Stage;
+  needsReview: boolean;
   done: number;
   total: number;
-  progressEn: string;
-  progressEs: string;
-  viewsK: number;
+  progress: string;
+  views: number;
   weeklyUsd: number;
   platforms: SocialPlatform[];
   thumb: string;
   crew: Crew[];
-  next: { en: string; es: string; href: string; warn?: boolean };
+  next: { label: string; href: string; warn?: boolean };
 }
 
-const DANIELA: Crew = { name: "Daniela R.", photo: "/creators/avatars/daniela.jpg", tint: "#2948e8" };
-const MARIANA: Crew = { name: "Mariana G.", photo: "/creators/avatars/mariana.jpg", tint: "#0e7a48" };
-const SOFIA: Crew = { name: "Sofía M.", photo: null, tint: "#b45309" };
-
-// Sample campaigns: the demo workspace has no live campaign data yet.
-const SAMPLE_CAMPAIGNS: RunningCampaign[] = [
-  {
-    id: "cmp-orbit-ugc",
-    title: "Orbit Notes · App Walkthrough UGC",
-    format: "Classic UGC",
-    tier: "silver",
-    stage: "running",
-    done: 3,
-    total: 4,
-    progressEn: "3 of 4 videos approved",
-    progressEs: "3 de 4 videos aprobados",
-    viewsK: 86.4,
-    weeklyUsd: 274.8,
-    platforms: ["tiktok", "instagram"],
-    thumb: "/demo/orbit-v2.jpg",
-    crew: [DANIELA, MARIANA, SOFIA],
-    next: {
-      en: "Revision V2 is ready to approve",
-      es: "La revisión V2 está lista para aprobar",
-      href: "/app/brand/reviews",
-    },
-  },
-  {
-    id: "cmp-orbit-canvas",
-    title: "Orbit Notes · Daily Study Canvas",
-    format: "Canvas · 30 posts/mo",
-    tier: "gold",
-    stage: "running",
-    done: 14,
-    total: 30,
-    progressEn: "14 of 30 posts live",
-    progressEs: "14 de 30 posts publicados",
-    viewsK: 162.2,
-    weeklyUsd: 580,
-    platforms: ["tiktok", "instagram", "youtube", "facebook"],
-    thumb: "/creators/reel-productivity.jpg",
-    crew: [MARIANA],
-    next: {
-      en: "Next payout releases on Day 9",
-      es: "El próximo pago se libera el Día 9",
-      href: "/app/brand/payouts",
-    },
-  },
-  {
-    id: "cmp-spring-hooks",
-    title: "Back-to-Campus Hook Testing",
-    format: "Classic UGC",
-    tier: "bronze",
-    stage: "review",
-    done: 0,
-    total: 4,
-    progressEn: "Draft V1 in review",
-    progressEs: "Borrador V1 en revisión",
-    viewsK: 19.8,
-    weeklyUsd: 160.3,
-    platforms: ["tiktok", "instagram"],
-    thumb: "/creators/reel-fitness.jpg",
-    crew: [SOFIA],
-    next: {
-      en: "V1 is missing the #Ad disclosure",
-      es: "A la V1 le falta el aviso #Ad",
-      href: "/app/brand/reviews",
-      warn: true,
-    },
-  },
-];
+// The three sample campaigns, built from the same data as every other screen.
+function sampleCampaigns(state: BrandDemoState, es: boolean, payDay: string): RunningCampaign[] {
+  const queue = reviewQueue(state);
+  return DEMO_CAMPAIGNS.map((c) => {
+    const progress = campaignProgress(c, state);
+    const waiting = queue.find((d) => d.campaignId === c.id);
+    const invite = ACCEPTED_INVITES.find((i) => i.campaignId === c.id && !state.briefsSent.includes(i.creator));
+    const failing = waiting?.review?.checks.some((check) => !check.passed);
+    const who = waiting ? creatorOf(waiting.creator)?.name ?? "" : "";
+    const next = waiting
+      ? {
+          label: failing
+            ? es ? `A la V${waiting.version} de ${who} le faltan requisitos` : `${who}'s V${waiting.version} is missing requirements`
+            : es ? `La V${waiting.version} de ${who} está lista para aprobar` : `${who}'s V${waiting.version} is ready to approve`,
+          href: `/app/brand/reviews#${waiting.id}`,
+          warn: failing,
+        }
+      : invite
+        ? {
+            label: es ? `${creatorOf(invite.creator)?.name} aceptó: envía el brief` : `${creatorOf(invite.creator)?.name} accepted: send the brief`,
+            href: `/app/brand/campaigns/${c.id}#creators`,
+          }
+        : {
+            label: es ? `El pago se libera el ${payDay}` : `Payout releases ${payDay}`,
+            href: "/app/brand/payouts",
+          };
+    return {
+      id: c.id,
+      title: tx(c.title, es),
+      format: c.format === "canvas" ? (es ? "Canvas · 30 posts al mes" : "Canvas · 30 posts a month") : "Classic UGC",
+      tier: c.tier,
+      needsReview: !!waiting,
+      done: progress.done,
+      total: progress.total,
+      progress:
+        c.format === "canvas"
+          ? es ? `${progress.done} de ${progress.total} posts publicados` : `${progress.done} of ${progress.total} posts live`
+          : es ? `${progress.done} de ${progress.total} videos aprobados` : `${progress.done} of ${progress.total} videos approved`,
+      views: resultsFor(c.id).views,
+      weeklyUsd: weeklyCost(c.weeklyPayUsd).total,
+      platforms: c.platforms,
+      thumb: c.thumb,
+      crew: c.creators.flatMap((h) => {
+        const creator = creatorOf(h);
+        return creator ? [{ name: creator.name, photo: creator.photo, tint: creator.tint }] : [];
+      }),
+      next,
+    };
+  });
+}
 
 const ICON_PLATFORMS: string[] = ["tiktok", "instagram", "youtube", "facebook"];
 
@@ -184,152 +167,96 @@ export function BrandCampaigns() {
   const [locale] = useLocale();
   const es = locale === "es";
   const profile = useWorkspaceProfile();
+  const state = useBrandDemo();
+  const today = useToday();
   const { state: saved, retry } = useSavedCampaigns();
   const [filter, setFilter] = useState<Filter>("all");
+  const payDay = fmtDay(dayDate(today, DAY9), es);
 
   // Campaigns launched before briefs were saved live only in the preview profile.
-  const running = useMemo<RunningCampaign[]>(
-    () => [
-      ...profile.createdCampaigns.map((c) => ({
-        id: c.id,
-        title: c.title,
-        format: c.format,
-        tier: c.tier,
-        stage: "running" as const,
-        done: 0,
-        total: 1,
-        progressEn: "Launching now",
-        progressEs: "Lanzando ahora",
-        viewsK: 0,
-        weeklyUsd: c.weeklyUsd,
-        platforms: (c.platforms ?? [])
-          .map((p) => p.toLowerCase())
-          .filter((p): p is SocialPlatform => ICON_PLATFORMS.includes(p)),
-        thumb: "/demo/orbit-v1.jpg",
-        crew: [],
-        next: {
-          en: "Invite creators to start",
-          es: "Invita creadores para empezar",
-          href: "/app/brand/creators",
-        },
-      })),
-      ...SAMPLE_CAMPAIGNS,
-    ],
-    [profile.createdCampaigns],
-  );
+  const running: RunningCampaign[] = [
+    ...profile.createdCampaigns.map((c) => ({
+      id: c.id,
+      title: c.title,
+      format: c.format,
+      tier: c.tier,
+      needsReview: false,
+      done: 0,
+      total: 1,
+      progress: es ? "Lanzando ahora" : "Launching now",
+      views: 0,
+      weeklyUsd: c.weeklyUsd,
+      platforms: (c.platforms ?? [])
+        .map((p) => p.toLowerCase())
+        .filter((p): p is SocialPlatform => ICON_PLATFORMS.includes(p)),
+      thumb: "/demo/orbit-v1.jpg",
+      crew: [],
+      next: {
+        label: es ? "Invita creadores para empezar" : "Invite creators to start",
+        href: "/app/brand/creators",
+      },
+    })),
+    ...sampleCampaigns(state, es, payDay),
+  ];
 
   const savedList: CampaignSummary[] = saved.status === "ready" ? saved.data : [];
   const counts = {
     all: running.length + savedList.length,
-    running: running.filter((c) => c.stage === "running").length,
-    review: running.filter((c) => c.stage === "review").length,
+    running: running.length,
+    review: running.filter((c) => c.needsReview).length,
     saved: savedList.length,
   };
-  const live = running.filter((c) => c.stage === "running");
-  const approved = running.reduce((sum, c) => sum + c.done, 0);
-  const planned = running.reduce((sum, c) => sum + c.total, 0);
-  const viewsK = running.reduce((sum, c) => sum + c.viewsK, 0);
-  const weekly = running.reduce((sum, c) => sum + c.weeklyUsd, 0);
+  const results = resultsFor();
+  const charge = weekCharge(DAY1);
+  const waiting = reviewQueue(state).length;
 
   const showRunning = filter === "all" || filter === "running" || filter === "review";
-  const visibleRunning = running.filter(
-    (c) => filter === "all" || c.stage === filter,
-  );
+  const visibleRunning = running.filter((c) => filter !== "review" || c.needsReview);
   const showSaved = filter === "all" || filter === "saved";
   const date = new Intl.DateTimeFormat(es ? "es-MX" : "en-US", { dateStyle: "medium" });
 
   return (
-    <div className={dash.page}>
-      <header className={dash.header}>
-        <div className={dash.headerText}>
-          <div className={dash.titleLine}>
-            <h1>{es ? "Campañas" : "Campaigns"}</h1>
-          </div>
-          <p className={dash.headerSub}>
-            <span>
-              {live.length} {es ? "en curso" : "running"}
-            </span>
-            <span className={dash.metaDot} aria-hidden="true">·</span>
-            <span>
-              {counts.review} {es ? "en revisión" : "in review"}
-            </span>
-            <span className={dash.metaDot} aria-hidden="true">·</span>
-            <span>
-              {counts.saved} {es ? "briefs guardados" : "saved briefs"}
-            </span>
-          </p>
-        </div>
-        <div className={dash.headerActions}>
-          <Link href="/app/brand/campaigns/new" className={dash.primaryBtn}>
-            <Plus size={16} strokeWidth={2.4} className={dash.limeAccent} />
+    <div className={hub.page}>
+      <PageHeader
+        title={es ? "Campañas" : "Campaigns"}
+        meta={[
+          es ? `${counts.running} en curso` : `${counts.running} running`,
+          es ? `${counts.saved} briefs guardados` : `${counts.saved} saved briefs`,
+        ]}
+        actions={
+          <Link href="/app/brand/campaigns/new" className={hub.primaryBtn}>
+            <Plus size={16} strokeWidth={2.4} className={hub.limeAccent} />
             <span>{es ? "Nueva campaña" : "New campaign"}</span>
           </Link>
-        </div>
-      </header>
+        }
+      />
 
-      <section className={dash.kpiGrid} aria-label={es ? "Resumen de campañas" : "Campaign summary"}>
-        <article className={`${dash.kpiCard} ${dash.kpiBlue}`}>
-          <span className={`${dash.kpiIcon} ${dash.iconBlue}`}>
-            <Megaphone size={17} />
-          </span>
-          <div className={dash.kpiBody}>
-            <span className={dash.kpiLabel}>{es ? "Campañas en curso" : "Running campaigns"}</span>
-            <div className={dash.kpiValRow}>
-              <strong>{live.length}</strong>
-              <span className={dash.kpiUnit}>
-                + {counts.review} {es ? "en revisión" : "in review"}
-              </span>
-            </div>
-            <span className={dash.kpiSub}>
-              {running.reduce((n, c) => n + c.crew.length, 0)}{" "}
-              {es ? "creadores asignados" : "creators assigned"}
-            </span>
-          </div>
-        </article>
-        <article className={`${dash.kpiCard} ${dash.kpiIndigo}`}>
-          <span className={`${dash.kpiIcon} ${dash.iconIndigo}`}>
-            <Clapperboard size={17} />
-          </span>
-          <div className={dash.kpiBody}>
-            <span className={dash.kpiLabel}>{es ? "Entregas aprobadas" : "Deliverables approved"}</span>
-            <div className={dash.kpiValRow}>
-              <strong>{approved}</strong>
-              <span className={dash.kpiUnit}>/ {planned}</span>
-            </div>
-            <span className={dash.kpiSub}>
-              {es ? "Revisadas con IA" : "AI-checked first"}
-            </span>
-          </div>
-        </article>
-        <article className={`${dash.kpiCard} ${dash.kpiSky}`}>
-          <span className={`${dash.kpiIcon} ${dash.iconSky}`}>
-            <TrendingUp size={17} />
-          </span>
-          <div className={dash.kpiBody}>
-            <span className={dash.kpiLabel}>{es ? "Vistas verificadas" : "Verified views"}</span>
-            <div className={dash.kpiValRow}>
-              <strong>{viewsK.toFixed(1)}K</strong>
-            </div>
-            <span className={dash.kpiSub}>
-              {es ? "Suma de todas las campañas" : "Across all campaigns"}
-            </span>
-          </div>
-        </article>
-        <article className={`${dash.kpiCard} ${dash.kpiGreen}`}>
-          <span className={`${dash.kpiIcon} ${dash.iconGreen}`}>
-            <DollarSign size={17} />
-          </span>
-          <div className={dash.kpiBody}>
-            <span className={dash.kpiLabel}>{es ? "Presupuesto semanal" : "Weekly budget"}</span>
-            <div className={dash.kpiValRow}>
-              <strong>{money(Math.round(weekly))}</strong>
-              <span className={dash.kpiUnit}>USD</span>
-            </div>
-            <span className={dash.kpiSub}>
-              {es ? "Protegido hasta el Día 9" : "Protected until Day 9"}
-            </span>
-          </div>
-        </article>
+      <section className={styles.kpis} aria-label={es ? "Resumen de campañas" : "Campaign summary"}>
+        <div className={styles.kpi}>
+          <span>{es ? "Campañas en curso" : "Running campaigns"}</span>
+          <strong>{counts.running}</strong>
+          <small>
+            {running.reduce((n, c) => n + c.crew.length, 0)} {es ? "creadores contratados" : "creators hired"}
+          </small>
+        </div>
+        <Link href="/app/brand/reviews" className={styles.kpi}>
+          <span>{es ? "Esperan tu revisión" : "Waiting for your review"}</span>
+          <strong>{waiting}</strong>
+          <small>{es ? "La IA ya revisó cada uno" : "AI checked each one first"}</small>
+        </Link>
+        <Link href="/app/brand/results" className={styles.kpi}>
+          <span>{es ? "Vistas verificadas · 28 días" : "Verified views · 28 days"}</span>
+          <strong>{formatViews(results.views)}</strong>
+          <small>
+            {results.delta !== null && `${results.delta >= 0 ? "+" : "−"}${Math.abs(results.delta)}% `}
+            {es ? "contra los 28 días anteriores" : "vs the previous 28 days"}
+          </small>
+        </Link>
+        <Link href="/app/brand/payouts" className={styles.kpi}>
+          <span>{es ? "Esta semana" : "This week"}</span>
+          <strong>{money(charge.total)}</strong>
+          <small>{es ? `Protegido hasta el ${payDay}` : `Protected until ${payDay}`}</small>
+        </Link>
       </section>
 
       <div className={styles.toolbar}>
@@ -342,7 +269,7 @@ export function BrandCampaigns() {
           options={[
             { value: "all" as const, label: `${es ? "Todas" : "All"} ${counts.all}` },
             { value: "running" as const, label: `${es ? "En curso" : "Running"} ${counts.running}` },
-            { value: "review" as const, label: `${es ? "En revisión" : "In review"} ${counts.review}` },
+            { value: "review" as const, label: `${es ? "Por revisar" : "To review"} ${counts.review}` },
             { value: "saved" as const, label: `${es ? "Briefs guardados" : "Saved briefs"} ${counts.saved}` },
           ]}
         />
@@ -363,10 +290,10 @@ export function BrandCampaigns() {
                   </span>
                   <span className={styles.body}>
                     <span className={styles.chips}>
-                      <span className={c.stage === "running" ? styles.stageLive : styles.stageReview}>
-                        {c.stage === "running"
-                          ? es ? "En curso" : "Running"
-                          : es ? "En revisión" : "In review"}
+                      <span className={c.needsReview ? styles.stageReview : styles.stageLive}>
+                        {c.needsReview
+                          ? es ? "Por revisar" : "To review"
+                          : es ? "En curso" : "Running"}
                       </span>
                       <TierBadge tier={c.tier} />
                     </span>
@@ -384,18 +311,18 @@ export function BrandCampaigns() {
 
                 <div className={styles.progress}>
                   <div className={styles.progressHead}>
-                    <span>{es ? c.progressEs : c.progressEn}</span>
+                    <span>{c.progress}</span>
                     <span className={styles.pct}>{pct}%</span>
                   </div>
-                  <div className={dash.progTrack} aria-hidden="true">
-                    <div className={dash.progFill} style={{ width: `${pct}%` }} />
+                  <div className={styles.track} aria-hidden="true">
+                    <div className={styles.fill} style={{ width: `${pct}%` }} />
                   </div>
                 </div>
 
                 <dl className={styles.stats}>
                   <div>
-                    <dt>{es ? "Vistas" : "Views"}</dt>
-                    <dd>{c.viewsK ? `${c.viewsK.toFixed(1)}K` : "—"}</dd>
+                    <dt>{es ? "Vistas · 28 d" : "Views · 28 d"}</dt>
+                    <dd>{c.views ? formatViews(c.views) : "0"}</dd>
                   </div>
                   <div>
                     <dt>{es ? "Semanal" : "Weekly"}</dt>
@@ -408,7 +335,7 @@ export function BrandCampaigns() {
                 </dl>
 
                 <Link href={c.next.href} className={c.next.warn ? styles.nextWarn : styles.next}>
-                  <span>{es ? c.next.es : c.next.en}</span>
+                  <span>{c.next.label}</span>
                   <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </article>
@@ -462,8 +389,8 @@ export function BrandCampaigns() {
             <strong className={styles.title}>{es ? "Aún no hay briefs guardados" : "No saved briefs yet"}</strong>
             <p className={styles.emptyText}>
               {es
-                ? "Al lanzar una campaña desde el asistente, su brief se guarda aquí para asignarlo a creadores."
-                : "When you launch a campaign from the wizard, its brief is saved here so you can assign creators."}
+                ? "Al crear una campaña, su brief se guarda aquí para asignarlo a creadores."
+                : "When you create a campaign, its brief is saved here so you can assign creators."}
             </p>
             <Link href="/app/brand/campaigns/new" className={styles.next}>
               <span>{es ? "Crear campaña" : "Create a campaign"}</span>

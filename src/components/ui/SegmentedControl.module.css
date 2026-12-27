@@ -2,6 +2,9 @@
   --pad: 4px;
   position: relative;
   isolation: isolate;
+  /* Hug the options inside grid pages instead of stretching across the row. */
+  justify-self: start;
+  max-width: 100%;
   font-family: var(--font-landing);
   user-select: none;
 }
@@ -94,6 +97,7 @@
 /* Equal-width stretched layout */
 .fullWidth {
   display: grid;
+  justify-self: stretch;
   width: 100%;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);

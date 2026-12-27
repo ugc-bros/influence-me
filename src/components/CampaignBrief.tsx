@@ -7,10 +7,13 @@ import styles from "./CampaignBrief.module.css";
 export function CampaignBrief({
   brief,
   children,
+  es = false,
 }: {
   brief: GeneratedBrief;
   children?: ReactNode;
+  es?: boolean;
 }) {
+  const t = (en: string, spanish: string) => (es ? spanish : en);
   return (
     <article className={styles.briefCard}>
       <div className={styles.header}>
@@ -19,7 +22,7 @@ export function CampaignBrief({
             <span className={styles.sourcePill}>
               {brief.source === "amazon-bedrock"
                 ? `Amazon Bedrock (${brief.modelId})`
-                : "Demo Simulator (Bedrock-ready)"}
+                : t("Demo Simulator (Bedrock-ready)", "Simulador de demo (listo para Bedrock)")}
             </span>
             <TierBadge tier={brief.recommendedTier} />
           </div>
@@ -31,35 +34,35 @@ export function CampaignBrief({
 
       <div className={styles.metaGrid}>
         <div className={styles.metaBlock}>
-          <h3 className={styles.label}>Target audience</h3>
+          <h3 className={styles.label}>{t("Target audience", "Audiencia")}</h3>
           <p>{brief.targetAudience}</p>
         </div>
         <div className={styles.metaBlock}>
-          <h3 className={styles.label}>Required mentions</h3>
+          <h3 className={styles.label}>{t("Required mentions", "Menciones obligatorias")}</h3>
           <p>{brief.requiredMentions.join(" · ")}</p>
         </div>
       </div>
 
       <div className={styles.rubricGrid}>
         <div className={styles.rubricTile}>
-          <span className={styles.rubricLabel}>Target Duration</span>
+          <span className={styles.rubricLabel}>{t("Target Duration", "Duración")}</span>
           <span className={styles.rubricValue}>
-            ~{brief.targetDurationSec}s vertical 9:16
+            ~{brief.targetDurationSec}s {t("vertical", "vertical")} 9:16
           </span>
         </div>
         <div className={styles.rubricTile}>
-          <span className={styles.rubricLabel}>Required Disclosure</span>
+          <span className={styles.rubricLabel}>{t("Required Disclosure", "Aviso obligatorio")}</span>
           <span className={styles.rubricValue}>{brief.requiredDisclosure}</span>
         </div>
         <div className={styles.rubricTile}>
-          <span className={styles.rubricLabel}>Closing CTA</span>
+          <span className={styles.rubricLabel}>{t("Closing CTA", "Llamada a la acción")}</span>
           <span className={styles.rubricValue}>{brief.cta}</span>
         </div>
       </div>
 
       <div className={styles.section}>
         <h3 className={styles.sectionTitle}>
-          {brief.hooks.length} Scroll-Stopping Hooks
+          {brief.hooks.length} {t("Scroll-Stopping Hooks", "hooks para detener el scroll")}
         </h3>
         <div className={styles.hookList}>
           {brief.hooks.map((hook, idx) => (
@@ -80,7 +83,7 @@ export function CampaignBrief({
       </div>
 
       <div className={styles.section}>
-        <h3 className={styles.sectionTitle}>Shot List</h3>
+        <h3 className={styles.sectionTitle}>{t("Shot List", "Lista de tomas")}</h3>
         <ol className={styles.shotList}>
           {brief.shotList.map((shot, idx) => (
             <li key={idx} className={styles.shotItem}>
@@ -97,7 +100,7 @@ export function CampaignBrief({
         <div className={`${styles.ruleBox} ${styles.ruleDos}`}>
           <span className={styles.ruleHeading}>
             <CheckCircle2 size={15} aria-hidden="true" />
-            <span>Mandatory Do’s</span>
+            <span>{t("Mandatory Do’s", "Sí hacer")}</span>
           </span>
           <ul className={styles.ruleList}>
             {brief.dosAndDonts.dos.map((d, i) => (
@@ -108,7 +111,7 @@ export function CampaignBrief({
         <div className={`${styles.ruleBox} ${styles.ruleDonts}`}>
           <span className={styles.ruleHeading}>
             <XCircle size={15} aria-hidden="true" />
-            <span>Strict Don’ts</span>
+            <span>{t("Strict Don’ts", "No hacer")}</span>
           </span>
           <ul className={styles.ruleList}>
             {brief.dosAndDonts.donts.map((d, i) => (

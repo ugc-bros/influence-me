@@ -1,0 +1,559 @@
+/* Calendar: a week of post previews, or a month grid. Both fill the screen
+   height so the page never scrolls at 1280x720. */
+
+/* The grid takes whatever height is left, even when the toolbar wraps. */
+.page {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: max(540px, calc(100dvh - 150px));
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e1e7f4;
+  font-size: 0.76rem;
+  color: #4b5576;
+}
+
+.legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.legend strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.tonePublished {
+  --tone: #16a34a;
+  --tone-bg: #effcf3;
+}
+
+.toneScheduled {
+  --tone: #2948e8;
+  --tone-bg: #f0f3ff;
+}
+
+.toneReview {
+  --tone: #d97706;
+  --tone-bg: #fff8eb;
+}
+
+.toneFilming {
+  --tone: #8a93ad;
+  --tone-bg: #f4f6fa;
+}
+
+/* ---------- Week ---------- */
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+  min-height: 0;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #dce5f8;
+  overflow: hidden;
+}
+
+.dayToday {
+  border-color: #b9c8fb;
+  background: linear-gradient(180deg, #f3f6ff 0%, #ffffff 40%);
+  box-shadow: 0 12px 28px -22px rgba(41, 72, 232, 0.6);
+}
+
+.dayHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.65rem 0.4rem;
+  font-size: 0.74rem;
+  color: #6b7593;
+  text-transform: capitalize;
+}
+
+.dayHead strong {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--color-ink);
+}
+
+.dayToday .dayHead span {
+  color: var(--color-action);
+  font-weight: 650;
+}
+
+.dayToday .dayHead strong {
+  background: var(--color-action);
+  color: #ffffff;
+}
+
+.dayList {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0 0.45rem 0.45rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  /* Previews size themselves so two cards fit any column height. */
+  container-type: size;
+}
+
+.free {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed #e3e8f4;
+  border-radius: 12px;
+  font-size: 0.76rem;
+  color: #a7afc6;
+}
+
+.card {
+  flex: none;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.3rem 0.3rem 0.45rem;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e6ebf6;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--tone) 40%, #e6ebf6);
+  box-shadow: 0 12px 22px -16px rgba(23, 28, 55, 0.4);
+}
+
+.card:focus-visible {
+  outline: 3px solid var(--color-action-tint);
+  outline-offset: 1px;
+}
+
+.media {
+  position: relative;
+  display: block;
+  height: clamp(56px, calc(50cqh - 84px), 140px);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--tone-bg);
+}
+
+.mediaImg {
+  object-fit: cover;
+}
+
+.mediaEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed #d3d9e8;
+  border-radius: inherit;
+  color: #8a93ad;
+  background: repeating-linear-gradient(135deg, #f6f8fc 0 8px, #eff2f8 8px 16px);
+}
+
+.net {
+  position: absolute;
+  left: 0.3rem;
+  top: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px -2px rgba(10, 14, 38, 0.4);
+}
+
+.views {
+  position: absolute;
+  left: 0.3rem;
+  bottom: 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(10, 14, 38, 0.62);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 650;
+  backdrop-filter: blur(4px);
+}
+
+.cardTitle {
+  padding: 0 0.2rem;
+  font-size: 0.76rem;
+  font-weight: 620;
+  line-height: 1.25;
+  color: var(--color-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0 0.2rem;
+  font-size: 0.68rem;
+  color: #5b6178;
+}
+
+.cardMeta i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.face {
+  position: absolute;
+  right: 0.3rem;
+  top: 0.3rem;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.cardMeta span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Month ---------- */
+
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto repeat(var(--rows, 5), minmax(0, 1fr));
+  gap: 1px;
+  min-height: 0;
+  border: 1px solid #dce5f8;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #e4eaf6;
+}
+
+.weekday {
+  padding: 0.45rem 0.6rem;
+  background: #f7f9fe;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7a83a1;
+}
+
+.cell {
+  position: relative;
+  min-height: 0;
+  padding: 4px;
+  background: #ffffff;
+}
+
+/* The whole day opens its week; the tiles on top open each video. */
+.cellHit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.cellHit:hover {
+  background: #f3f6ff;
+}
+
+.cellHit:focus-visible {
+  outline: 3px solid var(--color-action-tint);
+  outline-offset: -3px;
+}
+
+.cellDate {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 1px 4px rgba(10, 14, 38, 0.2);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #2b3250;
+  pointer-events: none;
+}
+
+.cell:not(:has(.tiles)) .cellDate {
+  background: transparent;
+  box-shadow: none;
+}
+
+.cellToday {
+  box-shadow: inset 0 0 0 2px var(--color-action);
+}
+
+.cellToday .cellDate,
+.cell:not(:has(.tiles)).cellToday .cellDate {
+  background: var(--color-action);
+  color: #ffffff;
+}
+
+.cellOut {
+  background: #fafbfe;
+}
+
+.cellOut .cellDate {
+  color: #a2a9c0;
+}
+
+.cellOut .tiles {
+  opacity: 0.42;
+  filter: grayscale(0.5);
+}
+
+.tiles {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 3px;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tile {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--tone-bg);
+  color: #ffffff;
+  text-decoration: none;
+  pointer-events: auto;
+  container-type: inline-size;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+
+.tile:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 18px -12px rgba(23, 28, 55, 0.6);
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 1px;
+}
+
+.tileImg {
+  object-fit: cover;
+  object-position: center 30%;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tile:hover .tileImg {
+  transform: scale(1.07);
+}
+
+.tileEmpty {
+  border: 1.5px dashed #cfd6e6;
+  background: repeating-linear-gradient(135deg, #f6f8fc 0 8px, #eef1f8 8px 16px);
+  color: #5b6178;
+}
+
+.tileIcon {
+  margin-bottom: 0.6rem;
+  color: #8a93ad;
+}
+
+.tileNet {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(10, 14, 38, 0.3);
+}
+
+.tileFoot {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px 6px 5px;
+  background: linear-gradient(0deg, rgba(8, 10, 26, 0.78), transparent);
+  font-size: 0.67rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.tileFoot i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+}
+
+.tileFoot span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tileEye {
+  flex: none;
+  margin-right: -1px;
+}
+
+.tileEmpty .tileFoot {
+  background: none;
+  color: #4b5576;
+}
+
+.tileEmpty .tileFoot i {
+  box-shadow: none;
+}
+
+.tileMore {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 26, 0.58);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+/* Narrow tiles keep the dot and drop the words. */
+@container (max-width: 64px) {
+  .tileFoot span,
+  .tileEye {
+    display: none;
+  }
+
+  .tileNet {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .page {
+    height: auto;
+  }
+
+  .week {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .day {
+    overflow: visible;
+  }
+
+  .dayList {
+    flex-direction: row;
+    overflow-x: auto;
+    container-type: normal;
+  }
+
+  .card {
+    width: 150px;
+  }
+
+  .media {
+    height: 110px;
+  }
+
+  .free {
+    min-height: 44px;
+  }
+
+  .month {
+    height: auto;
+    grid-template-rows: auto;
+    grid-auto-rows: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .cellHit,
+  .tile,
+  .tileImg {
+    transition: none;
+  }
+}

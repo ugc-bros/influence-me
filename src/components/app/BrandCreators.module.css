@@ -375,3 +375,88 @@
     transform: none;
   }
 }
+
+.invitedTo {
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inviteForm {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.inviteList {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.inviteList legend {
+  margin-bottom: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.inviteOption {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid #e3e9f7;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.inviteOption:hover {
+  border-color: #c9d6fb;
+}
+
+.inviteOption:has(input:checked) {
+  border-color: var(--color-action);
+  background: #f3f6ff;
+}
+
+.inviteOption input {
+  accent-color: var(--color-action);
+}
+
+.inviteText {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.inviteText strong {
+  font-size: 0.88rem;
+  font-weight: 620;
+}
+
+.inviteText span {
+  font-size: 0.76rem;
+  color: #6b7593;
+}
+
+.inviteHint {
+  font-size: 0.8rem;
+  color: #5b6178;
+}
+
+.inviteEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0 0.2rem;
+  text-align: center;
+  color: #5b6178;
+}
+
+.inviteEmpty svg {
+  color: var(--color-action);
+}

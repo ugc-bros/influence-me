@@ -1,0 +1,604 @@
+/* Payouts: this week on the left (cycle, where the money goes, each
+   creator), totals and recent weeks on the right. Fits 1280x720. */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 310px);
+  gap: 1rem;
+  align-items: start;
+}
+
+.side {
+  display: grid;
+  gap: 1rem;
+}
+
+.week {
+  gap: 0.85rem;
+}
+
+.weekHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.weekTitle {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.total {
+  font-size: 2.1rem;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.subOk,
+.subAlert {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 560;
+  line-height: 1.35;
+}
+
+.subOk svg,
+.subAlert svg {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.subOk {
+  color: #15803d;
+}
+
+.subAlert {
+  color: #b91c1c;
+}
+
+/* ---------- Cycle timeline ---------- */
+
+.timeline {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineTrack {
+  position: absolute;
+  left: 12.5%;
+  right: 12.5%;
+  top: 11px;
+  height: 3px;
+  border-radius: 999px;
+  background: #e2e8f5;
+  overflow: hidden;
+}
+
+/* Today is the third of four stops: two thirds of the track. */
+.timelineFill {
+  display: block;
+  height: 100%;
+  width: 66.6%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #16a34a 0%, #16a34a 50%, var(--color-action) 100%);
+  transform-origin: left;
+  animation: fillIn 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+@keyframes fillIn {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.timeline li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  text-align: center;
+}
+
+.node {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  margin-bottom: 0.25rem;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #ffffff;
+  border: 2px solid #d5ddef;
+  color: #6b7593;
+}
+
+.timeline strong {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--color-ink);
+}
+
+.timeline small {
+  font-size: 0.72rem;
+  color: #6b7593;
+}
+
+.stepDone .node {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.stepNow .node {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: #ffffff;
+  animation: pulse 2.2s ease-out infinite;
+}
+
+.stepNow small {
+  color: var(--color-action);
+  font-weight: 650;
+}
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(41, 72, 232, 0.35);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(41, 72, 232, 0);
+  }
+}
+
+/* ---------- Where the money goes ---------- */
+
+.money {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.moneyHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #3d4663;
+}
+
+.moneyHead .muted,
+.moneyHead span:last-child {
+  font-weight: 500;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.segment {
+  flex-basis: 0;
+  min-width: 6px;
+  background: var(--tone);
+  transform-origin: left;
+  animation: growIn 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: flex-grow 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes growIn {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.moneyLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moneyLegend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: #4b5576;
+}
+
+.moneyLegend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.moneyLegend strong {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.toneOk {
+  --tone: #16a34a;
+  --tone-bg: #e9f9ef;
+  --tone-ink: #166534;
+}
+
+.toneWait {
+  --tone: #d97706;
+  --tone-bg: #fff4e0;
+  --tone-ink: #9a4a06;
+}
+
+.toneNeutral {
+  --tone: #8a93ad;
+  --tone-bg: #eff2f8;
+  --tone-ink: #3d4663;
+}
+
+.toneAlert {
+  --tone: #dc2626;
+  --tone-bg: #fde8e8;
+  --tone-ink: #b91c1c;
+}
+
+/* ---------- Creator lines ---------- */
+
+.lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #eef2f9;
+}
+
+.lines li {
+  display: grid;
+  grid-template-columns: 34px minmax(96px, 0.65fr) minmax(0, 1.6fr) 62px 66px;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid #eef2f9;
+  transition: background-color 160ms ease;
+}
+
+.lines li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.lineText {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.lineText strong {
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.lineText span {
+  font-size: 0.74rem;
+  color: #6b7593;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lineState {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.stateChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.lineNote {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: #6b7593;
+}
+
+.amount {
+  text-align: right;
+  font-size: 0.92rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.lineAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--color-action-tint);
+  color: var(--color-action);
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.lineAction:hover {
+  background: #dbe3ff;
+}
+
+.lineAction:active {
+  transform: scale(0.96);
+}
+
+/* ---------- Side ---------- */
+
+.breakdown {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  background: #f7f9fe;
+}
+
+.breakdown div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+  color: #4b5576;
+}
+
+.breakdown dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdownTotal {
+  padding-top: 0.4rem;
+  border-top: 1px dashed #d8e0f1;
+  font-weight: 650;
+  color: var(--color-ink) !important;
+}
+
+.card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: #5b6178;
+}
+
+.weeks {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weeks li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 66px 26px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.22rem 0;
+  font-size: 0.78rem;
+}
+
+.weekDates {
+  color: #4b5576;
+  white-space: nowrap;
+}
+
+.weekBar {
+  height: 8px;
+  border-radius: 999px;
+  background: #eef2f9;
+  overflow: hidden;
+}
+
+.weekBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #c3cbe2;
+  transform-origin: left;
+  animation: growIn 700ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+}
+
+.weekNow .weekDates {
+  font-weight: 650;
+  color: var(--color-ink);
+}
+
+.weekNow .weekBar span {
+  background: var(--color-action);
+}
+
+.weekAmount {
+  text-align: right;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.weekReceipt {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7593;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.weekReceipt:hover {
+  background: #f1f5fd;
+  color: var(--color-action);
+}
+
+.weekReceipt:focus-visible,
+.lineAction:focus-visible {
+  outline: 3px solid var(--color-action-tint);
+  outline-offset: 1px;
+}
+
+/* ---------- Objection form ---------- */
+
+.form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  margin-bottom: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid #e3e9f7;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.option:has(input:checked) {
+  border-color: var(--color-action);
+  background: #f3f6ff;
+}
+
+.option input {
+  accent-color: var(--color-action);
+}
+
+.error {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #c81e1e;
+}
+
+/* Short laptop screens: drop the step captions so the week still fits. */
+@media (max-height: 700px) and (min-width: 721px) {
+  .timeline small {
+    display: none;
+  }
+
+  .week {
+    gap: 0.7rem;
+  }
+
+  .side {
+    gap: 0.75rem;
+  }
+
+  .weeks li {
+    padding: 0.12rem 0;
+  }
+
+  .lines li {
+    padding: 0.36rem 0;
+  }
+}
+
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (max-width: 720px) {
+  .fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .timeline small {
+    display: none;
+  }
+
+  .lines li {
+    grid-template-columns: 34px minmax(0, 1fr) 62px;
+  }
+
+  .lineState {
+    grid-column: 2 / -1;
+    order: 4;
+  }
+
+  .lineAction {
+    grid-column: 2 / -1;
+    order: 5;
+    justify-self: start;
+    padding: 0 0.8rem;
+  }
+
+  .lines li > span:empty {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timelineFill,
+  .segment,
+  .weekBar span,
+  .stepNow .node {
+    animation: none;
+  }
+}

@@ -1,0 +1,18 @@
+.main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.readOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #dce5f8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #4b5576;
+}

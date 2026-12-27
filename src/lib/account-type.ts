@@ -15,6 +15,11 @@ export function typesOf({ is_creator, brands }: Me): AccountType[] {
   return types;
 }
 
+/** Where the account works. Without a type yet, /login asks for it. */
+export function workspacePath([type]: AccountType[]) {
+  return type ? `/app/${type}` : "/login";
+}
+
 /** The role to store in `profiles`, or undefined when the stored one is already right. */
 export function roleToSave(types: AccountType[], saved: AccountType | null) {
   return saved && types.includes(saved) ? undefined : types[0];

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { getAmplifyBrowserClient } from "@/lib/amplify-client";
-import { callApi } from "@/lib/api-client";
+import { callApi, meQuery } from "@/lib/api-client";
 import { useAccount } from "@/lib/use-account";
 
 type Terms = { template_version_id: string; version: number; content: string };
@@ -16,9 +17,9 @@ export function AccountGate() {
   return account.kind === "signed-in" ? <Gate key={account.id} userId={account.id} /> : null;
 }
 
-async function pendingTerms(userId: string): Promise<Terms | null> {
+async function pendingTerms(queryClient: QueryClient, userId: string): Promise<Terms | null> {
   const client = getAmplifyBrowserClient();
-  const me = await callApi("/api/v1/me");
+  const me = await queryClient.fetchQuery(meQuery(userId));
   if (me.code === "unauthenticated") {
     await client?.auth.signOut();
     return null;
@@ -31,6 +32,7 @@ async function pendingTerms(userId: string): Promise<Terms | null> {
 }
 
 function Gate({ userId }: { userId: string }) {
+  const queryClient = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const [terms, setTerms] = useState<Terms | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -40,9 +42,9 @@ function Gate({ userId }: { userId: string }) {
   useEffect(() => {
     let current = true;
     // Without an answer the page still works: the API and the row policies hold the block.
-    pendingTerms(userId).then((found) => { if (current) setTerms(found); }, () => {});
+    pendingTerms(queryClient, userId).then((found) => { if (current) setTerms(found); }, () => {});
     return () => { current = false; };
-  }, [userId]);
+  }, [queryClient, userId]);
 
   useEffect(() => {
     if (terms && !dialog.current?.open) dialog.current?.showModal();
@@ -62,7 +64,7 @@ function Gate({ userId }: { userId: string }) {
       }
       if (saved.code === "terms_outdated") {
         setAgreed(false);
-        setTerms(await pendingTerms(userId));
+        setTerms(await pendingTerms(queryClient, userId));
         setError("The terms have changed. Read the new version to continue.");
       } else setError("Could not save your acceptance. Please try again.");
     } catch {

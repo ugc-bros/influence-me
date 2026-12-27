@@ -142,9 +142,9 @@ The browser does write to these, under their own policies.
 
 ## Starting data
 
-The migrations insert `breakdown_line_types`, `add_on_types`, `plans` with the first version of each one and its prices, `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` template and its version 1, which is fictional.
+The migrations insert `breakdown_line_types`, `add_on_types`, `plans` with the first version of each one and its prices, version 1 of the [Rate card](catalog.md#rate_cards-), `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` template and its version 1, which is fictional.
 
-There are no rows in `rate_cards`: an Admin will publish them, as well as the next Plan versions. There are none in `staff_role_permissions` either: which permissions each Staff role gets is still undefined.
+An Admin will publish the next versions of the Rate card and of the Plans. There are no rows in `staff_role_permissions`: which permissions each Staff role gets is still undefined.
 
 ## Without a table yet
 

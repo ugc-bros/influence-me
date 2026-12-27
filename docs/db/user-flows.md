@@ -17,7 +17,7 @@ The tables of the three journeys exist. With the API you can already:
 - sign in and accept the terms (step 1 of all three);
 - create and edit the Creator's profile, with their niches, social accounts, onboarding answers and private details (step 2, without portfolio or test videos);
 - save and read their Tax data (step 3, without the Payout account);
-- create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers (part of the Brand's step 2);
+- create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers, and propose and create its first Campaign as a draft (part of the Brand's step 2);
 - read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
@@ -92,7 +92,7 @@ flowchart TD
 
 ### The 7 steps of the Brand onboarding
 
-The API already saves the step, the Brand's data and the answers, which go in [`brand_onboarding_answers`](identity.md#brand_onboarding_answers). Reading the link, `plan` and `build` are pending. The routes are in [endpoints.md](../api/endpoints.md#brand-onboarding).
+The API already saves the step, the Brand's data and the answers, which go in [`brand_onboarding_answers`](identity.md#brand_onboarding_answers). It also proposes the first Campaign and creates it. Reading the link is pending. The routes are in [endpoints.md](../api/endpoints.md#brand-onboarding).
 
 | Step | What it asks or shows | Fields | Required | Route |
 | --- | --- | --- | --- | --- |
@@ -106,7 +106,7 @@ The API already saves the step, the Brand's data and the answers, which go in [`
 
 The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Subscription, which is chosen in step 3 of the journey.
 
-**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. Until `plan` and `build` exist, it ends in a summary of the answers. Without a session, the same address is a demo that saves nothing.
+**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. It does not use `plan` and `build` yet: it ends in a summary of the answers. Without a session, the same address is a demo that saves nothing.
 
 **Reading the link.** The AI proposes a category from the `sectors` catalog; the Brand can write another. Nothing is saved until the Brand confirms it. The API only opens public addresses, also after a redirect, and limits the size and the time of the reading. The logo waits until files can be uploaded.
 
@@ -118,16 +118,25 @@ The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Su
 | `slots` | 1 Creator with `none`, 3 with `some` and 5 with `regular`. In Canvas, more if they are needed to reach the [Campaign minimum](catalog.md#rate_cards-). |
 | `min_level` | `bronze`. |
 | `add_on_keys` | `paid_ads_3m`, the right to use the video in paid ads for 3 months, if `goal` is `paid_ads`; none otherwise. |
-| Budget | The Level's standard price times `slots`, plus Add-ons, the Brand's Fee and Processing. It counts one video per Creator in Classic UGC and one month in Canvas. The Brand does not edit it: it is recalculated. |
+| Budget | For each Creator, the Level's standard price, plus Add-ons, the Fixed fee, the Brand's Fee and Processing; all of it times `slots`. It counts one video per Creator in Classic UGC and one month in Canvas. In MXN, without VAT. The Brand does not edit it: it is recalculated. |
 
-It needs a current Rate card.
+It needs a current Rate card, and only accepts the Add-ons that have a percentage in it. The Brand can ask for 1 to 100 Creators.
+
+- **Fixed fee.** Charged once per Creator when the Rate card charges it at the Level for a Contract of one video. The Brand's Fee is not calculated on it.
+- **Processing.** 4.5% of everything else in the budget, Fixed fee included, plus MXN 3 per charge. A Creator has one charge in Classic UGC and 5 in a month of Canvas, [one per week](contracts.md#contract_canvas_terms).
+
+For example, one Bronze Creator in Classic UGC without Add-ons, with a standard price of 600.00, a Fixed fee of 49.00 and a Fee of 10%:
+
+| Base pay | Fixed fee | Brand's Fee | Processing | Budget |
+| --- | --- | --- | --- | --- |
+| 600.00 | 49.00 | 60.00 | 34.91 (4.5% of 709.00, plus 3.00) | 743.91 |
 
 **Moving between steps.** `onboarding_step` is a bookmark: it says where to resume.
 
 - The Brand can go back to any step without losing its answers. If it changes one, the proposal is calculated again. It cannot leave an answer empty again.
 - It can skip `website` and `research`. The API does not watch each move: `plan` and `build` check that the three answers of `goal`, `experience` and `target` are there.
 
-**Finishing.** `build` does everything together or nothing: it creates the Campaign, saves its `campaign_id` with the answers, sets `onboarding_step` to null and moves `brands.status` to `active`. If the AI fails, the title and the brief come from a template with the answers. The onboarding is not repeated: the answers are kept, but no longer edited. Being `active` is not enough to publish the Campaign: the card is still needed.
+**Finishing.** `build` does everything together or nothing: it creates the Campaign, saves its `campaign_id` with the answers, sets `onboarding_step` to null and moves `brands.status` to `active`. The Campaign is `open`. If the AI fails, takes more than 20 seconds or is not configured, the title and the brief come from a template with the answers; the local stack always uses the template. A suspended Brand can finish, but stays suspended. The onboarding is not repeated: the answers are kept, but no longer edited. Being `active` is not enough to publish the Campaign: the card is still needed.
 
 ## Admin
 

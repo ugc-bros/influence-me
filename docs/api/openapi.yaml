@@ -641,6 +641,101 @@ paths:
         "404": { $ref: "#/components/responses/BrandNotFound" }
         "409": { $ref: "#/components/responses/OnboardingFinished" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/onboarding/plan:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Propose the first Campaign
+      description: Needs the `brand.manage` permission, which the owner has. Fixed rules calculate the proposal from the onboarding answers and the current Rate card. Each parameter changes a part of it. Saves nothing.
+      operationId: getBrandOnboardingPlan
+      parameters:
+        - name: kind
+          in: query
+          schema: { $ref: "#/components/schemas/CampaignKind" }
+        - name: slots
+          in: query
+          description: How many Creators it is looking for.
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: min_level
+          in: query
+          schema: { $ref: "#/components/schemas/Level" }
+        - name: add_on_keys
+          in: query
+          description: Separated by commas. An empty one asks for none. Each one needs a percentage in the current Rate card.
+          allowEmptyValue: true
+          style: form
+          explode: false
+          schema: { type: array, items: { type: string } }
+          example: [paid_ads_3m, raw_footage]
+      responses:
+        "200":
+          description: The proposal, with its estimated budget.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CampaignProposal" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member. `rate_card_not_published`: there is no current Rate card."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`onboarding_incomplete`: an answer is missing. `onboarding_finished`: the Brand already finished its onboarding."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/onboarding/build:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Create the first Campaign
+      description: Needs the `brand.manage` permission, which the owner has. Creates the Campaign as a draft and finishes the onboarding, all or nothing. The API calculates the amounts again and ignores the ones that arrive. The AI writes the title and the brief, 20 seconds at most; if it fails, they come from a template.
+      operationId: buildBrandOnboardingCampaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CampaignChoices" }
+            example: { kind: classic, slots: 3, min_level: bronze, add_on_keys: [paid_ads_3m] }
+      responses:
+        "201":
+          description: The Campaign.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FirstCampaign" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member. `rate_card_not_published`: there is no current Rate card."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`onboarding_incomplete`: an answer is missing. `onboarding_finished`: the Brand already finished its onboarding."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/brands/{brandId}/creators:
     parameters:
       - name: brandId
@@ -1104,4 +1199,48 @@ components:
           items: { $ref: "#/components/schemas/AgeRange" }
         target_description: { type: [string, "null"] }
         campaign_id: { type: [string, "null"], format: uuid, description: The draft Campaign that the onboarding created. Null until it finishes. }
+    CampaignKind: { type: string, enum: [classic, canvas] }
+    Level: { type: string, enum: [bronze, silver, gold] }
+    CampaignChoices:
+      type: object
+      required: [kind, slots, min_level, add_on_keys]
+      properties:
+        kind: { $ref: "#/components/schemas/CampaignKind" }
+        slots: { type: integer, minimum: 1, maximum: 100, description: How many Creators it is looking for. }
+        min_level: { $ref: "#/components/schemas/Level" }
+        add_on_keys:
+          type: array
+          description: Each one needs a percentage in the current Rate card.
+          items: { type: string }
+    CampaignProposal:
+      allOf:
+        - $ref: "#/components/schemas/CampaignChoices"
+        - type: object
+          required: [offered_amount_cents, budget]
+          properties:
+            offered_amount_cents: { type: integer, description: "In MXN, per Creator: for a video, or for a month in Canvas." }
+            budget:
+              type: object
+              description: The estimate for all the Creators, in MXN without VAT. One video each in Classic UGC and one month in Canvas.
+              required: [base_pay_cents, add_ons_cents, fixed_fee_cents, brand_fee_cents, processing_fee_cents, total_cents]
+              properties:
+                base_pay_cents: { type: integer }
+                add_ons_cents: { type: integer }
+                fixed_fee_cents: { type: integer }
+                brand_fee_cents: { type: integer }
+                processing_fee_cents: { type: integer }
+                total_cents: { type: integer }
+    FirstCampaign:
+      allOf:
+        - $ref: "#/components/schemas/CampaignChoices"
+        - type: object
+          required: [id, title, brief, visibility, status, rate_card_id, offered_amount_cents]
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string }
+            brief: { type: string }
+            visibility: { type: string, enum: [open] }
+            status: { type: string, enum: [draft] }
+            rate_card_id: { type: string, format: uuid }
+            offered_amount_cents: { type: integer, description: "In MXN, per Creator: for a video, or for a month in Canvas." }
     AgeRange: { type: string, enum: ["18_24", "25_34", "35_44", "45_54", "55_plus"] }

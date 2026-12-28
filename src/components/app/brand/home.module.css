@@ -290,6 +290,16 @@
   object-fit: cover;
 }
 
+.campaignIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #e8edff;
+  color: #1f36b5;
+}
+
 .campaignName {
   display: grid;
   gap: 0.05rem;

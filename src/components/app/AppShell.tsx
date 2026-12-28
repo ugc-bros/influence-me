@@ -30,6 +30,9 @@ import { OnsetMark } from "@/components/ui";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useLocale } from "@/lib/i18n";
 import { DEMO_CAMPAIGNS, reviewQueue } from "@/lib/brand-demo";
+import { useAccount, type Account } from "@/lib/use-account";
+import { useBrands } from "./brand/BrandProfileCard";
+import { marketplace, useMarketCampaigns } from "./brand/MarketCampaigns";
 import { useBrandDemo } from "@/lib/use-brand-demo";
 import {
   DEFAULT_WORKSPACE_PROFILE,
@@ -56,6 +59,9 @@ interface NavSection {
   labelEs: string;
   items: readonly NavItem[];
 }
+
+// Outside the Brand Hub nobody asks for the brand.
+const NO_ACCOUNT: Account = { kind: "loading" };
 
 const BRAND_SECTIONS: readonly NavSection[] = [
   {
@@ -231,7 +237,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     () => DEFAULT_WORKSPACE_PROFILE,
   );
   const brandDemo = useBrandDemo();
-  const badges = { reviews: reviewQueue(brandDemo).length };
+  const account = useAccount();
+  // The sample campaigns are only for the demo. A real account gets its own from the API.
+  const demo = account.kind === "demo" || account.kind === "signed-out";
+  const inBrand = !pathname.startsWith("/app/creator");
+  const { brand } = useBrands(inBrand ? account : NO_ACCOUNT);
+  const published = useMarketCampaigns(brand?.id).data?.data?.campaigns?.filter(({ status }) => status === "published") ?? [];
+  const badges = { reviews: demo ? reviewQueue(brandDemo).length : 0 };
 
   // Full-bleed campaign builder wizard owns its own 3-column stepper + Copilot rail.
   if (pathname === "/app/brand/campaigns/new") {
@@ -242,10 +254,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ? "creator"
     : "brand";
   const isCreator = activeRole === "creator";
-  const navSections = isCreator ? CREATOR_SECTIONS : BRAND_SECTIONS;
+  const navSections = isCreator ? CREATOR_SECTIONS : demo ? BRAND_SECTIONS : BRAND_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.map((item) => item.children ? {
+      ...item,
+      children: published.map(({ id, title }) => ({ href: `${marketplace}/${id}`, labelEn: title, labelEs: title })),
+    } : item),
+  }));
   const publicHomeHref = isCreator ? "/for-creators" : "/";
   const setupHref = isCreator ? "/onboarding?role=creator" : "/onboarding";
-  const workspaceName = isCreator ? profile.creatorName : profile.brandName;
+  const workspaceName = isCreator ? profile.creatorName : demo ? profile.brandName : brand?.name ?? "";
 
   const activeCreatorProfile =
     profile.creatorProfiles.find(
@@ -666,7 +684,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className={styles.syncPill}>
                   <span className={styles.syncDot} aria-hidden="true" />
                   <span>
-                    {DEMO_CAMPAIGNS.length} {es ? "activas" : "active"}
+                    {demo ? DEMO_CAMPAIGNS.length : published.length} {es ? "activas" : "active"}
                   </span>
                 </span>
               </div>

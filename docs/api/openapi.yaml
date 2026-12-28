@@ -27,6 +27,8 @@ tags:
     description: The data of a Brand that the caller is a Member of.
   - name: Campaigns
     description: What a Brand publishes to find Creators, and its prices.
+  - name: Files
+    description: Private files and their upload.
   - name: Candidacies
     description: Invitations and Applications, and their answers before a Contract.
   - name: System
@@ -1352,6 +1354,136 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/uploads:
+    post:
+      tags: [Files]
+      summary: Start an upload
+      description: "Answers with a URL that takes this file once, for 2 minutes: send it with `PUT`, the same `Content-Type` and `If-None-Match: *`. Then complete the upload."
+      operationId: startUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Upload" }
+      responses:
+        "201":
+          description: Where to send the file.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [upload_id, upload_url]
+                properties:
+                  upload_id: { type: string, format: uuid }
+                  upload_url: { type: string, format: uri }
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: a logo needs `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`, `contract_not_found` or `deliverable_not_found`: it does not exist or the caller cannot upload to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`contract_not_active`: the Contract of the evidence is not active. `deliverable_not_open`: it is Canvas, its Contract is not active or it is not waiting for a video."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/uploads/{uploadId}/complete:
+    parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Files]
+      summary: Complete an upload
+      description: Takes the same body that started it. Checks the size, the checksum and the content of the file, and stores it for good. Repeating the call gives the same answer.
+      operationId: completeUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Upload" }
+      responses:
+        "200":
+          description: The key of the file, for the route that saves it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file_key]
+                properties:
+                  file_key: { type: string }
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules. `invalid_body`: the body is invalid. `invalid_file`: the file is not the one described, or its content is not of that type."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: a logo needs `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`, `contract_not_found` or `deliverable_not_found`: it does not exist or the caller cannot upload to it. `upload_not_found`: no file was uploaded with that identifier."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`contract_not_active`: the Contract of the evidence is not active. `deliverable_not_open`: it is Canvas, its Contract is not active or it is not waiting for a video. `upload_in_progress`: another call is completing it; try again."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverable-versions/{versionId}/video:
+    parameters:
+      - name: versionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: part
+        in: query
+        description: Which part to read, of 4 MiB each.
+        schema: { type: integer, minimum: 0, default: 0 }
+    get:
+      tags: [Files]
+      summary: Read the video of a Version
+      description: Only for the Creator of the Contract and the Members of its Brand. Ask for the parts in order until `X-Video-Bytes` is complete.
+      operationId: readVersionVideo
+      responses:
+        "200":
+          description: A part of the video.
+          headers:
+            X-Video-Bytes:
+              description: The size of the whole video.
+              schema: { type: integer }
+          content:
+            video/*:
+              schema: { type: string, format: binary }
+        "400":
+          description: "`invalid_part`: the video has no such part."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`version_not_found`: it does not exist or the caller is not a party to its Contract. `video_not_found`: its file is not available."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
 
 components:
   securitySchemes:
@@ -1816,6 +1948,21 @@ components:
             rate_card_id: { type: string, format: uuid, description: The Rate card it was built with. }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    Upload:
+      type: object
+      description: The file, and what it is for.
+      required: [purpose, content_type, size, checksum]
+      properties:
+        purpose: { type: string, enum: [logo, evidence, deliverable_video] }
+        brand_id: { type: string, format: uuid, description: Required for a `logo`. }
+        contract_id: { type: string, format: uuid, description: Required for `evidence`. }
+        deliverable_id: { type: string, format: uuid, description: Required for a `deliverable_video`. }
+        content_type:
+          type: string
+          enum: [image/png, image/jpeg, image/webp, application/pdf, video/mp4, video/quicktime, video/webm, video/x-m4v]
+          description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video`, a video."
+        size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for a `deliverable_video`." }
+        checksum: { type: string, description: The SHA-256 of the file in Base64. }
     Candidacy:
       type: object
       required: [id, campaign_id, creator_id, origin, status, proposed_amount_cents, responded_at, created_at, updated_at]

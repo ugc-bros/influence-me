@@ -240,7 +240,7 @@ A Canvas Contract always lasts whole months.
 | `contract_id` | `uuid` | → `contracts`. Unique together with `day`. |
 | `day` | `date` | |
 | `reason` | `text` | |
-| `evidence_file_key` | `text?` | Required for more than 2 days in a row. |
+| `evidence_file_key` | `text?` | Required for more than 2 days in a row. For example, `onset/contracts/<id>/evidence/<upload>`. |
 | `status` | `text` | `reported`, `accepted`, `rejected`. |
 | `reviewed_by` | `text?` | → `users`. The Admin who reviewed it. Null if it was accepted on its own. |
 
@@ -290,7 +290,7 @@ Classic UGC only. Round `0` is the original.
 | --- | --- | --- |
 | `deliverable_id` | `uuid` | → `deliverables`. Unique together with `round`. |
 | `round` | `int` | 0 to 3. |
-| `video_asset_id` | `text` | Identifier in the video service. |
+| `video_asset_id` | `text` | Key of the video in [file storage](../api/endpoints.md#files-), for example `onset/contracts/<id>/deliverables/<id>/<upload>`. |
 | `submitted_at` | `timestamptz` | |
 | `decision` | `text?` | `approved`, `changes_requested` or `auto_approved`. |
 | `decision_comment` | `text?` | |

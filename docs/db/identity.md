@@ -82,7 +82,7 @@ The use of each Admin session, to apply its limits. It does not store tokens, an
 | `website_url` | `text?` | |
 | `category` | `text?` | Filled in from its link during onboarding. |
 | `description` | `text?` | What the Brand is and what it sells, up to 500 characters (`CHECK`). |
-| `logo_file_key` | `text?` | Key of the logo in file storage, for example `brands/<id>/logo.png`. |
+| `logo_file_key` | `text?` | Key of the logo in file storage, for example `onset/brands/<id>/logo/<upload>`. |
 | `country` | `text` | ISO 3166-1 alpha-2 code, such as `MX`. |
 | `charge_currency` | `text` | `MXN` if the country is `MX`, `USD` otherwise (`CHECK`). Copied to each Contract when signing. |
 | `stripe_customer_id` | `text?` | Unique. The saved card lives in Stripe. |
@@ -188,7 +188,7 @@ Test videos that the Creator records when signing up, with a sample brief. They 
 | --- | --- | --- |
 | `creator_id` | `uuid` | → `creators`. Unique together with `position`. |
 | `position` | `int` | `1` or `2`. The first is required; the second is optional, for anyone who wants to start with a better evaluation. |
-| `video_asset_id` | `text` | Identifier in the video service. |
+| `video_asset_id` | `text` | Key of the video in file storage. |
 | `reviewed_by` | `text?` | → `users`. The Admin who evaluated it. Null until someone does. |
 | `reviewed_at` | `timestamptz?` | |
 | `review_note` | `text?` | What the reviewer saw. |

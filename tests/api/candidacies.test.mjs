@@ -215,13 +215,11 @@ test("two answers at once leave only one", async () => {
   const [won, other] = await outcomes(twice, [ana, "respond"], [ana, "respond"]);
   assert.deepEqual([won, other], [200, 409]);
 
-  // The creator answers while the brand withdraws: whichever is second finds another state.
+  // The creator declines while the brand withdraws. Each one ends it, so in any order the second is refused.
   const raced = await b.invited(await b.campaign(), ana);
-  const [answer, withdrawal] = await Promise.all([
-    act(ana, raced, "respond", { proposed_amount_cents: 50000 }), act(b.user, raced, "withdraw"),
-  ]);
-  assert.deepEqual([answer.status, withdrawal.status].sort(), answer.status === 200 ? [200, 409] : [204, 409]);
-  assert.equal(await statusOf(raced), answer.status === 200 ? "pending" : "withdrawn");
+  const [decline, withdrawal] = await Promise.all([act(ana, raced, "decline"), act(b.user, raced, "withdraw")]);
+  assert.deepEqual([decline.status, withdrawal.status].sort(), [204, 409]);
+  assert.equal(await statusOf(raced), decline.status === 204 ? "declined" : "withdrawn");
 
   // The state changed between the check of the route and the write.
   const stale = await b.invited(await b.campaign(), ana);

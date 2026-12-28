@@ -32,6 +32,7 @@ import { useLocale } from "@/lib/i18n";
 import { DEMO_CAMPAIGNS, reviewQueue } from "@/lib/brand-demo";
 import { useAccount, type Account } from "@/lib/use-account";
 import { useBrands } from "./brand/BrandProfileCard";
+import { useCreator } from "./CreatorProfileCard";
 import { marketplace, useMarketCampaigns } from "./brand/MarketCampaigns";
 import { useBrandDemo } from "@/lib/use-brand-demo";
 import {
@@ -60,7 +61,7 @@ interface NavSection {
   items: readonly NavItem[];
 }
 
-// Outside the Brand Hub nobody asks for the brand.
+// Outside its hub nobody asks for the brand or the creator.
 const NO_ACCOUNT: Account = { kind: "loading" };
 
 const BRAND_SECTIONS: readonly NavSection[] = [
@@ -242,6 +243,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const demo = account.kind === "demo" || account.kind === "signed-out";
   const inBrand = !pathname.startsWith("/app/creator");
   const { brand } = useBrands(inBrand ? account : NO_ACCOUNT);
+  const { creator } = useCreator(inBrand ? NO_ACCOUNT : account);
   const published = useMarketCampaigns(brand?.id).data?.data?.campaigns?.filter(({ status }) => status === "published") ?? [];
   const badges = { reviews: demo ? reviewQueue(brandDemo).length : 0 };
 
@@ -263,7 +265,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }));
   const publicHomeHref = isCreator ? "/for-creators" : "/";
   const setupHref = isCreator ? "/onboarding?role=creator" : "/onboarding";
-  const workspaceName = isCreator ? profile.creatorName : demo ? profile.brandName : brand?.name ?? "";
+  const workspaceName = isCreator
+    ? demo ? profile.creatorName : creator?.display_name ?? ""
+    : demo ? profile.brandName : brand?.name ?? "";
 
   const activeCreatorProfile =
     profile.creatorProfiles.find(
@@ -344,8 +348,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        {/* Brand Workspace Identity Card */}
-        {!isCreator && (
+        {/* Identity card of a brand or of a real creator, who has one profile */}
+        {(!isCreator || !demo) && (
           <div className={styles.profileSwitchWrap}>
             <div className={styles.profileSwitchBtn} style={{ cursor: "default" }}>
               <span className={styles.profileAvatar} aria-hidden="true">
@@ -353,14 +357,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
               <div className={styles.profileSwitchMeta}>
                 <strong>{workspaceName}</strong>
-                <span>{es ? "Brand Hub · Activo" : "Brand Hub · Active"}</span>
+                <span>
+                  {isCreator ? creator && `@${creator.username}` : es ? "Brand Hub · Activo" : "Brand Hub · Active"}
+                </span>
               </div>
             </div>
           </div>
         )}
 
         {/* Creator active social profile switcher (clean card + animated open/close) */}
-        {isCreator && activeCreatorProfile && (
+        {isCreator && demo && activeCreatorProfile && (
           <div ref={profileMenuRef} className={styles.profileSwitchWrap}>
             <button
               type="button"
@@ -474,7 +480,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ? pathname === href
                     : !childActive &&
                       (pathname === href || pathname.startsWith(`${href}/`));
-                  const count = badgeKey ? String(badges[badgeKey] || "") : badge;
+                  const count = badgeKey ? String(badges[badgeKey] || "") : demo ? badge : undefined;
                   return (
                     <div key={href} className={styles.navGroup}>
                       <Link
@@ -653,7 +659,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Menu size={18} aria-hidden="true" />
             </button>
 
-            {isCreator && activeCreatorProfile ? (
+            {isCreator && demo && activeCreatorProfile ? (
               <div className={styles.breadcrumb}>
                 <span className={styles.crumbMuted}>
                   {activeCreatorProfile.name}
@@ -681,18 +687,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-hidden="true"
                 />
                 <span className={styles.topBarTitle}>{topTitle}</span>
-                <span className={styles.syncPill}>
-                  <span className={styles.syncDot} aria-hidden="true" />
-                  <span>
-                    {demo ? DEMO_CAMPAIGNS.length : published.length} {es ? "activas" : "active"}
+                {!isCreator && (
+                  <span className={styles.syncPill}>
+                    <span className={styles.syncDot} aria-hidden="true" />
+                    <span>
+                      {demo ? DEMO_CAMPAIGNS.length : published.length} {es ? "activas" : "active"}
+                    </span>
                   </span>
-                </span>
+                )}
               </div>
             )}
           </div>
 
           <div className={styles.topBarRight}>
-            {isCreator ? (
+            {isCreator ? demo && (
               <Link
                 href="/app/creator/settings"
                 className={styles.trialBadgeLink}

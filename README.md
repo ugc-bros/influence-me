@@ -156,7 +156,6 @@ pnpm build
 ### Full Local AWS Amplify Gen 3 Stack (PostgreSQL 17 + Better Auth + RLS)
 ```bash
 pnpm install --frozen-lockfile
-# First put GOOGLE_CLIENT_SECRET in .secrets/client_secrets.env (see Sign-in)
 aws amplifygen3 local run
 # In a second terminal, load sample creators into local PostgreSQL:
 aws amplifygen3 local backend seed
@@ -209,15 +208,15 @@ Every pull request runs `test:local`, `test:api`, `test:video` and `test:terms`,
 
 ### Sign-in
 
-People enter with Google, Apple or a 6-digit code sent by email that lasts 10 minutes. There are no passwords. Each method opens the same account when the verified email is the same. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.
+People enter with a 6-digit code sent by email that lasts 10 minutes. Google and Apple are supported but off for now. There are no passwords. Each method opens the same account when the verified email is the same. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.
 
 Locally the email code works without credentials, and Mailpit receives it. `aws amplifygen3 local status` prints its address. The login screen shows Google and Apple when the backend has them.
 
-Google is on in the root `backend.auth` block of `amplify.jsonc`, so `local run` and `deploy` need `GOOGLE_CLIENT_SECRET` and stop without it. For Apple and Amazon SES, add a whole `backend.auth` block under `env.preview` and `env.production`. It replaces the root one, so repeat its settings.
+Google and Apple are off, so `local run` and `deploy` need no secrets. `deploy` stops if a configured provider has no secret, so store it first. For Google, Apple and Amazon SES, add a whole `backend.auth` block under `env.preview` and `env.production`. It replaces the root one, so repeat its settings.
 
 ```jsonc
 "socialProviders": {
-  "google": { "clientId": "<id>", "clientSecret": "${env:GOOGLE_CLIENT_SECRET}" },
+  "google": { "clientId": "714018095642-hlecpmpgcr1ss099sb8a205se5ibtirp.apps.googleusercontent.com", "clientSecret": "${env:GOOGLE_CLIENT_SECRET}" },
   "apple": { "clientId": "<services id>", "clientSecret": "${env:APPLE_CLIENT_SECRET}" }
 },
 "platform": {
@@ -233,7 +232,7 @@ Google is on in the root `backend.auth` block of `amplify.jsonc`, so `local run`
 
 Store each secret with `printf %s "$VALUE" | aws amplifygen3 var set <NAME> --secret --scope BACKEND --env <env>` before deploying. Register `<backend URL>/auth/callback/google` and `<backend URL>/auth/callback/apple` with each provider.
 
-Before the first `aws amplifygen3 local run`, put `GOOGLE_CLIENT_SECRET=<secret>` in `.secrets/client_secrets.env`, which Git ignores. Without the real secret, any placeholder value lets the stack start; the email code still works and Google does not. Google sign-in also needs `http://localhost:<backend port>/auth/callback/google` registered in the Google client. Apple does not accept `localhost`.
+To try Google locally, add it to the root `backend.auth` block and put `GOOGLE_CLIENT_SECRET=<secret>` in `.secrets/client_secrets.env`, which Git ignores. Without the real secret, any placeholder value lets the stack start; the email code still works and Google does not. Google sign-in also needs `http://localhost:<backend port>/auth/callback/google` registered in the Google client. Apple does not accept `localhost`.
 
 ### Check the Amplify build locally
 

@@ -161,7 +161,11 @@ aws amplifygen3 local run
 aws amplifygen3 local backend seed
 # Optional: 12 sample creators that a brand can send a brief to:
 pnpm seed:creators
+# Optional: a sample brand and a sample creator with campaigns, assignments and submissions:
+pnpm seed:demo
 ```
+
+`pnpm seed:demo` creates `orbit-notes@example.com` (brand) and `daniela-ugc@example.com` (creator). Sign in with the code that arrives in the local Mailpit; `aws amplifygen3 local status` shows its address. Both accounts accept the current terms. The current screens read the saved briefs, assignments and submissions. It also fills the marketplace tables, from `campaigns` to `money_movements`, which no screen reads yet, and adds a **fictional** Rate card with version 0. The dates count from the day of the first run. Once either account has data, running it again changes nothing, so the dates are not renewed. The seeds only write to the local stack of the folder they run in.
 
 ### Verify local sessions and row access
 

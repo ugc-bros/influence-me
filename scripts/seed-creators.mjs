@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { local } from "./local-stack.mjs";
 
 // Fictional creators with a complete profile, so a brand has someone to choose. It only writes
 // to the local stack of this folder, and running it again changes nothing.
@@ -21,10 +21,6 @@ const creators = [
   referral_code: `SEED-${username.toUpperCase()}`,
   bio: `${tagline}. Sample profile for local development.`,
 }));
-
-const local = (args, input = "") => JSON.parse(execFileSync("aws", ["amplifygen3", "local", ...args, "--output", "json"], {
-  input, encoding: "utf8", stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, AWS_PAGER: "" },
-}) || "null");
 
 const existing = new Set(local(["db", "query", `select email from auth."user" where email like '%@example.com'`]).map(({ email }) => email));
 for (const { email, display_name } of creators) {

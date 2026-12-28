@@ -6,7 +6,7 @@ import { checkAddOns, currentRateCard } from "@/lib/rate-card";
 
 // The campaigns of the marketplace. The saved briefs of the current screens are in campaigns.ts.
 
-const fields =
+export const campaignFields =
   "id,brand_id,kind,title,brief,requirements,min_level,visibility,status,slots,half_time," +
   "offered_amount_cents,brand_bonus_cents,rate_card_id,created_at,updated_at,campaign_add_ons(add_on_key)";
 
@@ -19,11 +19,11 @@ type Row = Terms & {
   offered_amount_cents: number;
   campaign_add_ons: { add_on_key: string }[];
 };
-type Database = Awaited<ReturnType<typeof requireSession>>["db"];
+export type Database = Awaited<ReturnType<typeof requireSession>>["db"];
 
 export type CampaignContext = { params: Promise<{ campaignId: string }> };
 
-function campaignOf({ campaign_add_ons, ...campaign }: Row) {
+export function campaignOf({ campaign_add_ons, ...campaign }: Row) {
   return { ...campaign, add_on_keys: campaign_add_ons.map((row) => row.add_on_key).sort() };
 }
 
@@ -36,7 +36,7 @@ export const campaignNotDraft = () =>
 /** One campaign as the caller sees it. The row policies hide the ones they cannot read. */
 export async function readCampaign(db: Database, id: string) {
   const row = isUuid(id)
-    ? queryData(await db.from("campaigns").select(fields).eq("id", id).maybeSingle())
+    ? queryData(await db.from("campaigns").select(campaignFields).eq("id", id).maybeSingle())
     : null;
   if (!row) throw campaignNotFound();
   return campaignOf(row as unknown as Row);
@@ -46,9 +46,26 @@ export async function readCampaign(db: Database, id: string) {
 export async function listCampaigns(db: Database, brandId: string) {
   const rows = await db
     .from("campaigns")
-    .select(fields)
+    .select(campaignFields)
     .eq("brand_id", brandId)
     .order("created_at", { ascending: false })
+    .order("id");
+  return (queryData(rows) as unknown as Row[]).map(campaignOf);
+}
+
+/** The open campaigns that a creator can apply to, the last published first. */
+export async function listOpenCampaigns(db: Database, { level, status }: { level: string; status: string }) {
+  // Until Verification exists, everyone who is not suspended or banned looks for work.
+  if (status === "suspended" || status === "banned") return [];
+  const levels = ["bronze", "silver", "gold"];
+  // The row policy has the same rule, but it also shows a member the campaigns of their brand.
+  const rows = await db
+    .from("campaigns")
+    .select(campaignFields)
+    .eq("status", "published")
+    .eq("visibility", "open")
+    .in("min_level", levels.slice(0, levels.indexOf(level) + 1))
+    .order("updated_at", { ascending: false })
     .order("id");
   return (queryData(rows) as unknown as Row[]).map(campaignOf);
 }

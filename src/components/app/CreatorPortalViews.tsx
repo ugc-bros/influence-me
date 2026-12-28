@@ -4,6 +4,7 @@ import { CreatorDashboard } from "./CreatorDashboard";
 import { CreatorCalendar } from "./CreatorCalendar";
 import { CreatorAnalytics } from "./CreatorAnalytics";
 import { CreatorOpportunities } from "./CreatorOpportunities";
+import { LiveOpportunities } from "./LiveOpportunities";
 import { CreatorSubmissions } from "./CreatorSubmissions";
 import { CreatorMediaKit } from "./CreatorMediaKit";
 import { CreatorPayouts } from "./CreatorPayouts";
@@ -22,7 +23,13 @@ export function CreatorAnalyticsView() {
   return <CreatorAnalytics />;
 }
 
+// Signed-in creators see the real open campaigns; the demo keeps the sample deals.
 export function CreatorOpportunitiesView() {
+  const account = useAccount();
+  if (account.kind === "signed-in") return <LiveOpportunities account={account} />;
+  if (account.kind === "loading") {
+    return <p role="status" className="text-sm text-ink-muted py-10">Loading campaigns...</p>;
+  }
   return <CreatorOpportunities />;
 }
 

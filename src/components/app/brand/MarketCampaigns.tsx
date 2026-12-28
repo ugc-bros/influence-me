@@ -21,7 +21,7 @@ const chips: Record<Status, string> = {
   draft: hub.chip_planned, published: hub.chip_approved, closed: hub.chip_scheduled, archived: hub.chip_planned,
 };
 
-function StatusChip({ status }: { status: Status }) {
+export function StatusChip({ status }: { status: Status }) {
   const lang = useLocale()[0] === "es" ? 1 : 0;
   return <span className={`${hub.chip} ${chips[status]}`}>{statuses[status][lang]}</span>;
 }

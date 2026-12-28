@@ -5,11 +5,11 @@ import { countries } from "./brand-input.ts";
 // every field, and rules, which say what a field accepts and how it is stored.
 // Rules run in the order they are written, and the first that fails is the one reported.
 
-const states = [
+export const states = [
   "AGU", "BCN", "BCS", "CAM", "CHH", "CHP", "CMX", "COA", "COL", "DUR", "GRO", "GUA", "HID", "JAL", "MEX", "MIC",
   "MOR", "NAY", "NLE", "OAX", "PUE", "QUE", "ROO", "SIN", "SLP", "SON", "TAB", "TAM", "TLA", "VER", "YUC", "ZAC",
 ];
-const languages = ["es", "en", "fr", "pt", "de", "it", "ja", "ko", "zh"];
+export const languages = ["es", "en", "fr", "pt", "de", "it", "ja", "ko", "zh"];
 const platforms = ["tiktok", "instagram", "youtube", "facebook"];
 
 // Rules for a field that must arrive need a transform before the refine: Zod ignores the

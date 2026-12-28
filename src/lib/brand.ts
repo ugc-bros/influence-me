@@ -4,7 +4,7 @@ export const brandFields =
   "id,name,website_url,category,description,logo_file_key,country,charge_currency,onboarding_step,status";
 
 export type BrandContext = { params: Promise<{ brandId: string }> };
-type Permission =
+export type Permission =
   | "brand.manage"
   | "tax_profile.manage"
   | "members.manage"
@@ -32,15 +32,20 @@ export async function requireBrandMember(
     throw new ApiError(404, "brand_not_found", "No encontramos esa Marca.");
   }
 
-  const granted = member.brand_roles.brand_role_permissions.map((row) => row.permission_key);
-  if (permission && !granted.includes(permission)) {
-    throw new ApiError(403, "permission_required", "Tu Rol en la Marca no permite esta acción.");
-  }
+  if (permission) requirePermission(member, permission);
 
   return { ...session, brandId };
 }
 
-async function findMember(db: Database, brandId: string, userId: string) {
+/** Refuses whoever is not a member, or whose role does not grant the permission. */
+export function requirePermission(member: Member | null, permission: Permission) {
+  const granted = member?.brand_roles.brand_role_permissions.map((row) => row.permission_key);
+  if (!granted?.includes(permission)) {
+    throw new ApiError(403, "permission_required", "Tu Rol en la Marca no permite esta acción.");
+  }
+}
+
+export async function findMember(db: Database, brandId: string, userId: string) {
   const member = await db
     .from("brand_members")
     .select("brand_roles(brand_role_permissions(permission_key))")
@@ -54,7 +59,7 @@ async function findMember(db: Database, brandId: string, userId: string) {
 export const onboardingFinished = () =>
   new ApiError(409, "onboarding_finished", "La Marca ya terminó su onboarding.");
 
-const isUuid = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+export const isUuid = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
 type Result<T> = { data: T; error: { code?: string; message: string } | null };
 

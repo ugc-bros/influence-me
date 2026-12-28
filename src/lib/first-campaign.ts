@@ -17,11 +17,17 @@ export type Answers = {
 
 export type RateCard = {
   id: string;
+  version: number;
+  valid_from: string;
   canvas_campaign_min_cents: number;
   level_rates: {
     level: CreatorTier;
     contract_kind: Kind;
     standard_cents: number;
+    band_min_cents: number;
+    band_max_cents: number;
+    floor_cents: number | null;
+    half_time_cents: number | null;
     brand_fee_rate: number;
     fixed_fee_cents: number | null;
     fixed_fee_below_videos: number | null;

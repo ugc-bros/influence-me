@@ -37,15 +37,19 @@ erDiagram
 | `kind` | `text` | `classic` or `canvas`. |
 | `title` | `text` | |
 | `brief` | `text` | |
-| `requirements` | `jsonb` | Casting filters: niche, language, state, device. They do not feed charges. |
+| `requirements` | `jsonb` | Casting filters, each one a list: `niche_ids`, `languages`, `states` and `devices` (`ios`, `android`). A missing one asks for nothing. They do not feed charges. |
 | `min_level` | `text` | Minimum Level to enter. |
 | `visibility` | `text` | `open` (accepts Applications) or `invite_only`. |
 | `status` | `text` | `draft`, `published`, `closed`, `archived`. |
 | `slots` | `int` | How many Creators it is looking for. |
-| `rate_card_id` | `uuid` | → `rate_cards`. The Rate card used to build the Campaign. |
+| `rate_card_id` | `uuid` | → `rate_cards`. The Rate card used to build the Campaign. Editing the kind, the Level, half time, the Offered rate or the Add-ons of a draft checks them against the current one and moves the draft to it. |
 | `half_time` | `boolean` | Canvas only: the Campaign asks for half time, 15 videos a month instead of 30. Only allowed if the Campaign's minimum Level has half time in the Rate card. The rate is prefilled with `half_time_cents`, and the Campaign minimum is halved for the comparison. |
 | `offered_amount_cents` | `bigint` | The Campaign's Offered rate, in MXN: per video, or the monthly base in Canvas. Prefilled with the standard price of the Campaign's minimum Level. The Brand cannot go below the Rate card's floor (`floor_cents`; in Canvas, `band_min_cents`) and only goes up with the Brand bonus. It is a reference: what the Creator sees when applying and what the Brand uses to estimate its total. What is charged is the amount of each Candidacy (`candidacies.proposed_amount_cents`). In Canvas, the rate times `slots` also cannot go below the Campaign minimum (see [catalog.md](catalog.md#rate_cards-)). |
 | `brand_bonus_cents` | `bigint` | Brand bonus, in MXN, visible to the Creators. Added to what each Creator in the Campaign chose. |
+
+The API accepts an Offered rate from the lower limit to the standard price of the minimum Level. In half time both are `half_time_cents`, so the rate is fixed. The Canvas minimum is only checked when publishing.
+
+Only a draft can be edited. A draft belongs to its Brand: a Creator with a Candidacy reads the Campaign only once it is published.
 
 An open Campaign has `visibility = 'open'` and `status = 'published'`.
 

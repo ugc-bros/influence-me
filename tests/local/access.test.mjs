@@ -158,6 +158,8 @@ test("only the server runs its functions", async () => {
       built_brand_id: randomUUID(), account_id: id, new_kind: "classic", new_slots: 1, new_min_level: "bronze", new_add_on_keys: [],
       used_rate_card_id: randomUUID(), new_offered_amount_cents: 1, new_title: "A", new_brief: "B",
     }],
+    ["create_campaign", { new_campaign: {}, new_add_on_keys: [] }],
+    ["update_draft_campaign", { edited_id: randomUUID(), changes: {}, new_add_on_keys: null }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

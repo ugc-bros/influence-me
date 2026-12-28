@@ -4,7 +4,7 @@ import { payoutStateOf, payoutTexts } from "../src/lib/payout-state.ts";
 
 const ready = {
   details_submitted: true, transfers_status: "active", payouts_enabled: true,
-  requirements_currently_due: [], requirements_past_due: [], requirements_deadline: null,
+  requirements_currently_due: [], requirements_past_due: [], requirements_deadline: null, synced_at: "2026-12-28T12:00:00Z",
 };
 
 test("each payout account has one state, and only the ones that wait for the creator have a button", () => {

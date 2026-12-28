@@ -1,0 +1,105 @@
+.account {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.icon {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: #e8edff;
+  color: #1f36b5;
+}
+
+.ready .icon {
+  background: #ecfdf3;
+  color: #166534;
+}
+
+.incomplete .icon,
+.action .icon {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+/* The ring is the colour of the card, so the check reads as a separate piece. */
+.check {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 0 0 2.5px #ffffff;
+}
+
+/* Only on the way back from Stripe, which happens once. */
+.arrived .check {
+  transition:
+    opacity 200ms ease 150ms,
+    transform 280ms cubic-bezier(0.23, 1, 0.32, 1) 150ms;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrived .check {
+    transition: opacity 200ms ease;
+  }
+}
+
+.text {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.55rem;
+}
+
+.title h2 {
+  font-size: 1rem;
+  font-weight: 640;
+  letter-spacing: -0.012em;
+}
+
+.text p {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #5b6583;
+}
+
+.text .checked {
+  font-size: 0.76rem;
+  color: #6b7593;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .account {
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .account > button {
+    grid-column: 1 / -1;
+    margin-top: 0.5rem;
+    justify-content: center;
+  }
+}

@@ -8,6 +8,7 @@ export type PayoutAccount = {
   requirements_currently_due: string[];
   requirements_past_due: string[];
   requirements_deadline: string | null;
+  synced_at: string;
 };
 
 export type PayoutState = "missing" | "incomplete" | "action" | "review" | "ready";
@@ -20,8 +21,8 @@ export function payoutStateOf(account: PayoutAccount | null): PayoutState {
   return account.transfers_status === "active" && account.payouts_enabled ? "ready" : "review";
 }
 
-/** Each state: its title, what it means and, if the creator has something to do, the button. */
-export const payoutTexts: Record<PayoutState, { title: Text; body: Text; action?: Text }> = {
+/** Each state: its title, its label, what it means and, if the creator has something to do, the button. */
+export const payoutTexts: Record<PayoutState, { title: Text; label?: Text; body: Text; action?: Text }> = {
   missing: {
     title: ["Set up your payout account", "Configura tu cuenta de pago"],
     body: ["You need it to sign contracts and get paid. Stripe asks for your details and keeps them.",
@@ -30,20 +31,24 @@ export const payoutTexts: Record<PayoutState, { title: Text; body: Text; action?
   },
   incomplete: {
     title: ["Finish your payout account", "Termina tu cuenta de pago"],
+    label: ["Incomplete", "Incompleta"],
     body: ["You started the setup in Stripe but did not finish it.", "Empezaste el registro en Stripe, pero no lo terminaste."],
     action: ["Continue in Stripe", "Continuar en Stripe"],
   },
   action: {
     title: ["Stripe needs more information", "Stripe necesita más datos"],
+    label: ["Action needed", "Faltan datos"],
     body: ["Complete it so that you can keep getting paid.", "Complétalos para poder seguir cobrando."],
     action: ["Complete in Stripe", "Completar en Stripe"],
   },
   review: {
     title: ["Stripe is reviewing your account", "Stripe está revisando tu cuenta"],
+    label: ["In review", "En revisión"],
     body: ["You do not have to do anything for now.", "Por ahora no tienes que hacer nada."],
   },
   ready: {
-    title: ["Your payout account is ready", "Tu cuenta de pago está lista"],
-    body: ["You can receive payments in your bank account.", "Ya puedes recibir pagos en tu cuenta de banco."],
+    title: ["Stripe account connected", "Cuenta de Stripe conectada"],
+    label: ["Active", "Activa"],
+    body: ["Your payouts will go to the bank account you gave Stripe.", "Tus pagos llegarán a la cuenta de banco que diste en Stripe."],
   },
 };

@@ -92,11 +92,11 @@ Values of `status`. While the Candidacy is waiting, the state says whose turn it
 | --- | --- | --- |
 | `invited` | Invitations only: the Brand invited and the Creator has not answered. There is no Price yet. | The Creator |
 | `pending` | It has a Price. An Application starts here; an Invitation gets here when the Creator answers with their Price. | The Brand |
-| `accepted` | The Brand accepted the Price. The Contract is drawn up. | |
+| `accepted` | The Brand accepted the Price. The Contract is drawn up and waits for signatures. | |
 | `declined` | Whoever had the turn declined: the Creator the Invitation, or the Brand the Price. | |
 | `expired` | It expired without an answer, or its Campaign was archived. | |
 | `withdrawn` | Whoever started it withdrew it. | |
-| `contracted` | It has a Contract. | |
+| `contracted` | Both sides signed its Contract. | |
 
 Applying. A Creator applies to an open Campaign that they can read, once, and the Candidacy starts as `pending` with their Price:
 
@@ -121,9 +121,9 @@ Answers. Each one is written only if the Candidacy is still in the state that th
 Which amount is charged. The Creator's price is charged, not the Campaign's rate:
 
 - The Creator chooses an amount inside the band of their Level. The Brand sees it and accepts the Candidacy or not. There is no counteroffer.
-- When signing, the Contract copies that amount plus the Brand bonus (`price_per_video_cents` or `monthly_base_cents`). That sum is the Base pay.
+- When the Brand accepts, the Contract copies that amount plus the Brand bonus (`price_per_video_cents` or `monthly_base_cents`). That sum is the Base pay.
 - Nobody is paid less than the lowest point of their Level's band, even if the Campaign is for a lower Level.
-- In half-time Canvas there is no band: `half_time_cents` is paid.
+- In half-time Canvas there is no band: `half_time_cents` is paid, plus the Brand bonus if there is one.
 
 Example: a Campaign with a rate of 1,000. Ana chooses 1,100 and Luz, from a higher Level, chooses 1,500. If the Brand accepts both, it signs one Contract at 1,100 per video and another at 1,500.
 
@@ -131,7 +131,40 @@ Example: a Campaign with a rate of 1,000. Ana chooses 1,100 and Luz, from a high
 
 ### `contracts`
 
-What both types have in common. The agreed values are copied here when signing and are never read from the Rate card again.
+What both types have in common. The agreed values are copied here when the Contract is drawn up, because they are what both sides sign, and are never read from the Rate card again.
+
+#### Drawing up and signing
+
+When the Brand accepts a Candidacy, `accept_candidacy` creates the Contract in `pending_signature`, its terms, its Add-ons, its Periods, its Deliverables and its [document](compliance.md#contract-documents), or nothing. The Candidacy becomes `accepted`. The rates come from the Rate card of the Campaign, in the row of the Creator's Level.
+
+A Campaign does not say how many videos or months it asks of each Creator, so for now these are fixed:
+
+| Term | Value |
+| --- | --- |
+| `video_count`, `months` | 1, as in the [onboarding budget](user-flows.md#the-7-steps-of-the-brand-onboarding). |
+| `delivery_days` | 7, or 3 with the `rush_72h` Add-on. |
+| `max_revision_rounds` | 1 |
+| `usage_license_months` | 12 |
+| `bonus_validation_days` | 7 |
+| `processing_fee_rate`, `processing_fee_fixed_cents` | 4.5% and MXN 3 per charge. |
+| `vat_rate` | 16% |
+
+`contract_add_ons.expires_on` stays null: from which day a license or an exclusivity counts is still undefined.
+
+`sign_contract` records one signature per side, the Brand's and the Creator's. With both, in the same transaction, the Contract becomes `active`, the document `completed` and the Candidacy `contracted`. The dates of a Contract in `pending_signature` are provisional; the last signature moves them:
+
+- A Classic UGC Contract starts that day, and a Canvas one the next day.
+- `due_at` counts whole days from the instant of that signature.
+
+Each signature checks that the Contract could start, so either side can be refused for something that belongs to the other:
+
+- `brands.status` is `active` and the Subscription is `trialing` or `active` and does not end before the Contract. Temporary, as when publishing: a Brand that never had a Subscription signs with the limit of the current Basic Plan.
+- The Brand and the Creator are below their [limits](#which-contracts-count-as-active).
+- The Creator is not suspended or banned, nor in the two weeks without new Contracts of a step 2 [Warning](compliance.md#warnings).
+
+The Creator's own signature also needs [their Verification and a working Payout account](identity.md#creator_payout_accounts).
+
+The charge is pending: nothing charges the Brand yet. The Periods of an `active` Contract stay `scheduled`, which means "not charged yet", and there is no Breakdown or Movement until there is a real charge.
 
 | Column | Type | Note |
 | --- | --- | --- |
@@ -148,7 +181,7 @@ What both types have in common. The agreed values are copied here when signing a
 | `processing_fee_rate` | `numeric(9,6)` | |
 | `processing_fee_fixed_cents` | `bigint` | |
 | `vat_rate` | `numeric(9,6)` | |
-| `holdback_rate` | `numeric(9,6)` | Holdback rate: `0.10` in the Creator's first 3 Contracts; `0` afterwards. |
+| `holdback_rate` | `numeric(9,6)` | Holdback rate: `0.10` in the Creator's first 3 Contracts; `0` afterwards. They count in the order they are drawn up, without the `cancelled` ones. |
 | `starts_on`, `ends_on` | `date` | `ends_on` moves with the Justified days. |
 | `signed_at` | `timestamptz?` | |
 | `replaces_contract_id` | `uuid?` | → `contracts`. Filled in by a Replacement. |
@@ -160,7 +193,7 @@ Values of `status`:
 | State | Meaning |
 | --- | --- |
 | `pending_signature` | Drawn up; a signature is missing. |
-| `active` | Signed and in progress. |
+| `active` | Signed by both sides and in progress. |
 | `paused` | A charge to the Brand failed and 24 hours went by without a fix. The Creator is free for other work. |
 | `completed` | It reached its end with all its Periods closed. |
 | `terminated` | It started and ended early. The reason is in `termination_reason`. |
@@ -201,7 +234,7 @@ Primary key: `contract_id`. Exists only if `kind = 'canvas'`.
 | Column | Type | Note |
 | --- | --- | --- |
 | `months` | `int` | Length in Canvas months, of 30 days each. See below. |
-| `monthly_base_cents` | `bigint` | Base pay of one month: what the Creator chose plus the Brand bonus; in half time, `half_time_cents`. |
+| `monthly_base_cents` | `bigint` | Base pay of one month: what the Creator chose, or `half_time_cents` in half time, plus the Brand bonus. |
 | `videos_per_month` | `int` | 30, or 15 in half time. |
 | `cpm_cents` | `bigint` | |
 | `bonus_cap_cents` | `bigint` | Cap of the bonus, already calculated. |

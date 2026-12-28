@@ -1,5 +1,5 @@
 import { ApiError, callServer, queryData, type requireSession } from "@/lib/api";
-import { findMember, isUuid, requirePermission } from "@/lib/brand";
+import { findMember, isUuid, type Permission, requirePermission } from "@/lib/brand";
 
 const fields =
   "id,campaign_id,creator_id,origin,status,proposed_amount_cents,responded_at,created_at,updated_at";
@@ -20,7 +20,7 @@ export type CandidacyContext = { params: Promise<{ candidacyId: string }> };
 export const notYourTurn = () =>
   new ApiError(409, "not_your_turn", "Esta Candidatura espera la respuesta de la otra parte.");
 
-const candidacyChanged = () =>
+export const candidacyChanged = () =>
   new ApiError(409, "candidacy_changed", "La Candidatura cambió mientras respondías. Revísala e intenta de nuevo.");
 
 /** One candidacy as the caller sees it. The row policies hide the ones they cannot read. */
@@ -41,13 +41,14 @@ export function requireWaiting({ status }: Candidacy) {
 
 /**
  * Refuses whoever is not on that side of the candidacy. On the Brand's side, the role must also
- * grant campaigns.manage.
+ * grant the permission.
  */
 export async function requireSide(
   { db, userId }: Session,
   candidacy: Candidacy,
   side: Side,
   refusal: () => ApiError,
+  permission: Permission = "campaigns.manage",
 ) {
   if (side === "creator") {
     const creator = queryData(await db.from("creators").select("id").eq("user_id", userId).maybeSingle());
@@ -59,7 +60,7 @@ export async function requireSide(
   );
   const member = campaign && (await findMember(db, campaign.brand_id as string, userId));
   if (!member) throw refusal();
-  requirePermission(member, "campaigns.manage");
+  requirePermission(member, permission);
 }
 
 /** Runs a database function that writes only if the candidacy is still as the caller saw it. */

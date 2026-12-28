@@ -17,8 +17,10 @@ test("the sample brand and creator can sign in, and a second seed changes nothin
   t.after(() => Promise.all(accounts.map(({ client }) => ok(client.auth.signOut()))));
 
   // Each account reads only its own rows, so the other files of the suite do not change the result.
+  // The exception is the campaigns: a creator also reads the open ones of every brand.
   const rows = () => Promise.all(accounts.flatMap(({ client }) => tables.map(async (table) => {
-    const found = await ok(client.from(table).select("id,created_at").order("id"));
+    const query = client.from(table).select("id,created_at").order("id");
+    const found = await ok(table === "campaigns" ? query.eq("created_by", accounts[0].id) : query);
     assert.ok(found.length > 0, table);
     return found;
   })));

@@ -2,7 +2,7 @@
 
 Part of the [database design](README.md). Conventions and notation are in the README.
 
-Nothing in this area is implemented outside the database yet: the charges, the transfers and the routes that read them are missing.
+Outside the database, only the Periods exist: they are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. The charges, the transfers and the routes that read them are missing.
 
 Three pieces, from what was agreed to what really moved:
 
@@ -146,7 +146,7 @@ A subtype of Obligation: a stretch of a Contract with its own cycle of validatio
 | `sequence` | `int` | |
 | `starts_on`, `ends_on` | `date` | The Period's month, for the Ambassador discount, comes from `starts_on`. |
 | `status` | `text` | See the cycle below. |
-| `agreed_pay_cents` | `bigint` | Agreed pay of this Period, in MXN. In Canvas, the days of the week times the base divided by 30: an incomplete week is paid in proportion (see [contracts.md](contracts.md#contract_canvas_terms)). It includes this Period's share of the Add-ons. |
+| `agreed_pay_cents` | `bigint` | Agreed pay of this Period, in MXN. In Canvas, the days of the week times the base divided by 30: an incomplete week is paid in proportion (see [contracts.md](contracts.md#contract_canvas_terms)). It includes this Period's share of the Add-ons. In a `bonus` Period it is 0: the bonus is known when the views are validated. |
 | `validated_pay_cents` | `bigint?` | Filled in when validating. |
 | `validated_at` | `timestamptz?` | |
 | `objection_deadline` | `timestamptz?` | Validation plus 48 hours. It applies to all three types of Period, `bonus` included. |

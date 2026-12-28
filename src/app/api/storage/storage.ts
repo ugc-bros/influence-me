@@ -92,11 +92,22 @@ export async function finishUpload<Type extends string>(
   if (body.byteLength !== file.size || createHash("sha256").update(body).digest("base64") !== file.checksum
     || !await isValid(body, file.contentType)) throw new MediaError(422);
 
-  // Only the server can create a final object. Staging URLs can never mutate it.
+  await saveFile(key, body, file);
+}
+
+/** Only the server can create a final object, once. Staging URLs can never mutate it. */
+export async function saveFile(key: string, body: Uint8Array, { contentType, checksum }: Omit<UploadedFile, "size">) {
+  const { bucket, s3 } = privateBucket();
   await s3.send(new PutObjectCommand({
     Bucket: bucket, Key: key, Body: body, ContentLength: body.byteLength,
-    ContentType: file.contentType, ChecksumSHA256: file.checksum, IfNoneMatch: "*",
+    ContentType: contentType, ChecksumSHA256: checksum, IfNoneMatch: "*",
   }));
+}
+
+/** A URL that reads one file for 2 minutes. */
+export function signDownload(key: string) {
+  const { bucket, s3 } = privateBucket();
+  return getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 120 });
 }
 
 /** One bounded chunk of a video. No reusable read URL or bucket credentials reach the browser. */

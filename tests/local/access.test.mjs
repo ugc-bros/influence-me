@@ -88,7 +88,7 @@ test("each table shows a person only the rows of their own brand or creator prof
 
   await t.test("internal columns stay on the server", async () => {
     for (const [who, table, column] of [
-      [owner, "brands", "stripe_customer_id"], [owner, "rate_cards", "notes"], [owner, "document_signers", "ip"],
+      [owner, "brands", "stripe_customer_id"], [owner, "rate_cards", "notes"], [owner, "document_signers", "ip"], [owner, "document_signers", "user_agent"],
       [owner, "objections", "resolved_by"], [creator, "creator_payout_accounts", "disabled_reason"],
       [creator, "creator_test_videos", "review_note"], [creator, "warnings", "issued_by"],
     ]) await denied(who.from(table).select(column));
@@ -171,6 +171,13 @@ test("only the server runs its functions", async () => {
     ["close_campaign", { closed_id: randomUUID() }],
     ["archive_campaign", { archived_id: randomUUID() }],
     ["apply_to_campaign", { applicant_id: randomUUID(), applied_id: randomUUID(), amount: 1 }],
+    ["contract_draft", { drafted_id: randomUUID() }],
+    ["accept_candidacy", {
+      accepted_id: randomUUID(), seen_draft: {}, new_contract_id: randomUUID(), document_id: randomUUID(), document_key: "", document_sha256: "",
+    }],
+    ["sign_contract", {
+      signed_id: randomUUID(), signer_id: id, signer_party: "creator", signer_method: "click", client_ip: "203.0.113.7", client_agent: "",
+    }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

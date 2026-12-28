@@ -44,6 +44,7 @@
 }
 
 .headerText h1 {
+  overflow-wrap: anywhere;
   font-size: clamp(1.82rem, 2.45vw, 2.2rem);
   font-weight: 600;
   letter-spacing: -0.044em;

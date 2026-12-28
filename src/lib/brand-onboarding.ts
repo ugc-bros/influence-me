@@ -162,7 +162,7 @@ const fallback: Text = ["We could not save this step. Please try again.", "No pu
 // The proposal of the first campaign, which `plan` calculates and `build` creates.
 
 export type Proposal = ReturnType<typeof proposeCampaign> & { available_add_ons: RateCard["add_ons"] };
-export type FirstCampaign = Choices & { title: string; brief: string; offered_amount_cents: number };
+export type FirstCampaign = Choices & { id: string; title: string; brief: string; offered_amount_cents: number };
 /** Only what the brand changed: the API keeps proposing the rest. */
 export type Changes = Partial<Choices>;
 

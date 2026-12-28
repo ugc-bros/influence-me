@@ -199,7 +199,7 @@ begin
           from (select now() - (version->>'hours_ago')::int * interval '1 hour' as sent) x;
     end loop;
 
-    -- The same campaign in the marketplace tables, which no screen reads yet.
+    -- The same campaign in the marketplace tables.
     insert into campaigns (brand_id, created_by, kind, title, brief, min_level, visibility, status, slots, rate_card_id, offered_amount_cents, created_at)
       values (brand, owner, item->>'kind', item->'brief'->>'campaignTitle', item->'brief'->>'valueProp', item->'brief'->>'recommendedTier',
         case item->>'origin' when 'invitation' then 'invite_only' else 'open' end, 'published', 1, card, (item->>'offered')::int,

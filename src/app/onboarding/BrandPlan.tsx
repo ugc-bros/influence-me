@@ -226,7 +226,7 @@ function Choice({ label, hint, children }: { label: string; hint: string; childr
   );
 }
 
-/** What `build` created. No other route reads it yet, so it shows only once. */
+/** What `build` created. */
 export function DraftCampaign({ campaign }: { campaign: FirstCampaign }) {
   const es = useLocale()[0] === "es";
   const lang = es ? 1 : 0;
@@ -246,8 +246,8 @@ export function DraftCampaign({ campaign }: { campaign: FirstCampaign }) {
         <p>{es ? "Tu marca ya está configurada y guardamos tu primera campaña." : "Your brand is set up and we saved your first campaign."}</p>
       </header>
       <p className="rounded-md bg-action-tint px-3 py-2 text-sm">
-        {es ? "Para publicarla falta registrar una tarjeta. Mientras tanto, los creadores no la ven."
-          : "To publish it, you still need to add a card. Until then, creators cannot see it."}
+        {es ? "Los creadores no la ven hasta que la publiques. Antes puedes revisarla y cambiarla."
+          : "Creators cannot see it until you publish it. You can check it and change it first."}
       </p>
       <article aria-labelledby="draft-title" className={card}>
         <span className="inline-block rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold">{es ? "Borrador" : "Draft"}</span>
@@ -262,14 +262,10 @@ export function DraftCampaign({ campaign }: { campaign: FirstCampaign }) {
           ))}
         </dl>
       </article>
-      <p className="text-sm text-ink-muted">
-        {es ? "Tu borrador todavía no aparece en Brand Hub. Si quieres conservar el brief, cópialo antes de salir."
-          : "Your draft does not appear in Brand Hub yet. If you want to keep the brief, copy it before you leave."}
-      </p>
       <footer className={styles.actions}>
-        <span />
-        <OnsetButtonLink href="/app/brand" size="lg">
-          <span>{es ? "Ir a Brand Hub" : "Go to Brand Hub"}</span>
+        <OnsetButtonLink href="/app/brand" variant="secondary" size="lg">{es ? "Ir a Brand Hub" : "Go to Brand Hub"}</OnsetButtonLink>
+        <OnsetButtonLink href={`/app/brand/campaigns/marketplace/${campaign.id}`} size="lg">
+          <span>{es ? "Revisar y publicar" : "Review and publish"}</span>
           <ButtonAccentIcon><ArrowRight size={17} /></ButtonAccentIcon>
         </OnsetButtonLink>
       </footer>

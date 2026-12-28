@@ -165,7 +165,7 @@ pnpm seed:creators
 pnpm seed:demo
 ```
 
-`pnpm seed:demo` creates `orbit-notes@example.com` (brand) and `daniela-ugc@example.com` (creator). Sign in with the code that arrives in the local Mailpit; `aws amplifygen3 local status` shows its address. Both accounts accept the current terms. The current screens read the saved briefs, assignments and submissions. It also fills the marketplace tables, from `campaigns` to `money_movements`, which no screen reads yet, and adds a **fictional** Rate card with version 0. The dates count from the day of the first run. Once either account has data, running it again changes nothing, so the dates are not renewed. The seeds only write to the local stack of the folder they run in.
+`pnpm seed:demo` creates `orbit-notes@example.com` (brand) and `daniela-ugc@example.com` (creator). Sign in with the code that arrives in the local Mailpit; `aws amplifygen3 local status` shows its address. Both accounts accept the current terms. The current screens read the saved briefs, assignments and submissions. It also fills the marketplace tables, from `campaigns` to `money_movements`; of these, the screens only read `campaigns`. It also adds a **fictional** Rate card with version 0. The dates count from the day of the first run. Once either account has data, running it again changes nothing, so the dates are not renewed. The seeds only write to the local stack of the folder they run in.
 
 ### Verify local sessions and row access
 
@@ -181,7 +181,7 @@ Two more files cover the marketplace tables. `access.test.mjs` builds two comple
 - People reach a brand through `brand_members`. Their role's permissions say what they can do; editing the brand takes `brand.manage`, which only the owner has.
 - The browser can only read the marketplace tables, limited to the caller's own rows. Writes belong to the server. Tables without a grant are internal.
 - Every table the browser reaches has a restrictive `can_use_app` policy. It hides everything from a suspended person and from anyone who has not accepted the current terms, except what they need to read and accept them.
-- `workspace_campaigns` and `workspace_deliverables` store the briefs and submissions of the current screens. `campaigns` and `deliverables` belong to contracts. Only the onboarding shows a row of `campaigns`.
+- `workspace_campaigns` and `workspace_deliverables` store the briefs and submissions of the current screens. `campaigns` and `deliverables` belong to contracts. The Campaigns screen of a signed-in brand lists both: `campaigns` under "Campaigns for creators" and the saved briefs below.
 
 ### API
 

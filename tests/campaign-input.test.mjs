@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseInput } from "../src/lib/api.ts";
-import { campaignRules, newCampaignRules, offeredRange } from "../src/lib/campaign-input.ts";
+import { campaignRules, newCampaignRules, offeredRange, reachesMinimum } from "../src/lib/campaign-input.ts";
 
 const campaign = { kind: "classic", title: " Café ", brief: "Graba", min_level: "bronze", slots: 2 };
 const refuses = (rules, input, field) => assert.throws(() => parseInput(rules, input),
@@ -41,4 +41,15 @@ test("the Offered rate goes from the floor to the standard price", () => {
   assert.deepEqual(range("canvas", "bronze", true), { min: 50, standard: 50 });
   assert.equal(range("canvas", "gold", true), null, "the Level has no half time");
   assert.equal(range("classic", "bronze", true), null, "only Canvas has half time");
+});
+
+test("a Canvas campaign reaches the minimum with all its creators, and half time with half", () => {
+  const reaches = (offered_amount_cents, slots, more) =>
+    reachesMinimum({ canvas_campaign_min_cents: 501 }, { kind: "canvas", half_time: false, offered_amount_cents, slots, ...more });
+  assert.equal(reaches(501, 1), true);
+  assert.equal(reaches(500, 1), false);
+  assert.equal(reaches(400, 2), true);
+  assert.equal(reaches(251, 1, { half_time: true }), true);
+  assert.equal(reaches(250, 1, { half_time: true }), false);
+  assert.equal(reaches(1, 1, { kind: "classic" }), true);
 });

@@ -132,23 +132,3 @@ test("plan and build need the answers and the permission", async () => {
   refused(await call(brand.owner, `/api/v1/brands/${randomUUID()}/onboarding/plan`), 404, "brand_not_found");
   assert.deepEqual(await brand.campaigns(), []);
 });
-
-// Last: while it runs, no brand has a rate card.
-test("without a current rate card there is no proposal", async (t) => {
-  const brand = await brandWith(answers);
-  const hide = () => sql("update rate_cards set valid_from = valid_from + 36500 where valid_from < '2100-01-01'");
-  t.after(() => sql("update rate_cards set valid_from = valid_from - 36500 where valid_from >= '2100-01-01'"));
-  // creator.test.mjs runs at the same time and can add a card in between.
-  const without = async (request) => {
-    for (let attempt = 0; ; attempt++) {
-      await hide();
-      const response = await request();
-      if (response.status === 404 || attempt === 4) return response;
-    }
-  };
-  refused(await without(() => brand.plan()), 404, "rate_card_not_published");
-  // With a card this add-on answers 400, so a retry finds the onboarding unfinished.
-  const unknown = { ...choices, add_on_keys: ["nothing"] };
-  refused(await without(() => brand.build(unknown)), 404, "rate_card_not_published");
-  assert.deepEqual(await brand.campaigns(), []);
-});

@@ -18,7 +18,7 @@ The tables of the three journeys exist. With the API you can already:
 - create and edit the Creator's profile, with their niches, social accounts, onboarding answers and private details (step 2, without portfolio or test videos);
 - save and read their Tax data (step 3, without the Payout account);
 - create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers, and propose and create its first Campaign as a draft (part of the Brand's step 2);
-- create more Campaigns as drafts, list, read and edit them, and read the current Rate card (part of the Brand's step 5, without publishing);
+- create more Campaigns as drafts, list, read and edit them, read the current Rate card, and publish, close and archive Campaigns (the Brand's step 5; publishing [does not need a Subscription or a card yet](contracts.md#status-of-a-campaign));
 - read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
@@ -107,7 +107,7 @@ The API already saves the step, the Brand's data and the answers, which go in [`
 
 The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Subscription, which is chosen in step 3 of the journey.
 
-**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. `plan` and `build` are one place: the Brand changes the proposal, the API recalculates the budget, and one button creates the draft. The answers stay there, folded, to go back and change them. A new `goal` or `experience` discards what the Brand had changed in the proposal; the other answers do not. Then it shows the draft, with a notice that a card is still needed to publish it. The screens do not read that Campaign yet, so after a reload the page only says that the Brand is already set up. Without a session, the same address is a demo that saves nothing.
+**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. `plan` and `build` are one place: the Brand changes the proposal, the API recalculates the budget, and one button creates the draft. The answers stay there, folded, to go back and change them. A new `goal` or `experience` discards what the Brand had changed in the proposal; the other answers do not. Then it shows the draft, with a link to check it and publish it in the Campaigns screen. After a reload the page only says that the Brand is already set up. Without a session, the same address is a demo that saves nothing.
 
 **Reading the link.** The AI proposes a category from the `sectors` catalog; the Brand can write another. Nothing is saved until the Brand confirms it. The API only opens public addresses, also after a redirect, and limits the size and the time of the reading. The logo waits until files can be uploaded.
 
@@ -137,7 +137,7 @@ For example, one Bronze Creator in Classic UGC without Add-ons, with a standard 
 - The Brand can go back to any step without losing its answers. If it changes one, the proposal is calculated again. It cannot leave an answer empty again.
 - It can skip `website` and `research`. The API does not watch each move: `plan` and `build` check that the three answers of `goal`, `experience` and `target` are there.
 
-**Finishing.** `build` does everything together or nothing: it creates the Campaign, saves its `campaign_id` with the answers, sets `onboarding_step` to null and moves `brands.status` to `active`. The Campaign is `open`. If the AI fails, takes more than 20 seconds or is not configured, the title and the brief come from a template with the answers; the local stack always uses the template. A suspended Brand can finish, but stays suspended. The onboarding is not repeated: the answers are kept, but no longer edited. Being `active` is not enough to publish the Campaign: the card is still needed.
+**Finishing.** `build` does everything together or nothing: it creates the Campaign, saves its `campaign_id` with the answers, sets `onboarding_step` to null and moves `brands.status` to `active`. The Campaign is `open`. If the AI fails, takes more than 20 seconds or is not configured, the title and the brief come from a template with the answers; the local stack always uses the template. A suspended Brand can finish, but stays suspended. The onboarding is not repeated: the answers are kept, but no longer edited. Being `active` is not enough to publish the Campaign: the card is still needed, although [the API does not check it yet](contracts.md#status-of-a-campaign).
 
 ## Admin
 

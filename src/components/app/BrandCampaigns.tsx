@@ -31,7 +31,9 @@ import {
 import { SegmentedControl } from "@/components/ui";
 import { PlatformMark, type SocialPlatform } from "@/components/ui/PlatformIcons";
 import { TierBadge } from "@/components/UiBadges";
+import { useAccount } from "@/lib/use-account";
 import { PageHeader } from "./brand/bits";
+import { MarketCampaigns } from "./brand/MarketCampaigns";
 import hub from "./brand/hub.module.css";
 import styles from "./BrandCampaigns.module.css";
 
@@ -170,6 +172,7 @@ export function BrandCampaigns() {
   const state = useBrandDemo();
   const today = useToday();
   const { state: saved, retry } = useSavedCampaigns();
+  const account = useAccount();
   const [filter, setFilter] = useState<Filter>("all");
   const payDay = fmtDay(dayDate(today, DAY9), es);
 
@@ -226,10 +229,16 @@ export function BrandCampaigns() {
         actions={
           <Link href="/app/brand/campaigns/new" className={hub.primaryBtn}>
             <Plus size={16} strokeWidth={2.4} className={hub.limeAccent} />
-            <span>{es ? "Nueva campaña" : "New campaign"}</span>
+            <span>
+              {account.kind === "signed-in"
+                ? es ? "Nuevo brief" : "New brief"
+                : es ? "Nueva campaña" : "New campaign"}
+            </span>
           </Link>
         }
       />
+
+      {account.kind === "signed-in" && <MarketCampaigns key={account.id} account={account} />}
 
       <section className={styles.kpis} aria-label={es ? "Resumen de campañas" : "Campaign summary"}>
         <div className={styles.kpi}>

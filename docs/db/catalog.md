@@ -32,7 +32,7 @@ Whoever has already paid keeps their version until they renew.
 | `plan_id` | `uuid` | → `plans` |
 | `valid_from` | `date` | The current one has the most recent date that is not in the future; with the same date, the last one created. `current_plans()` returns it. |
 | `max_active_contracts` | `int?` | The Plan's "active campaigns". Null means unlimited. The Brand's `active` and `paused` Contracts count (see [contracts.md](contracts.md#which-contracts-count-as-active)). |
-| `max_open_campaigns` | `int?` | |
+| `max_open_campaigns` | `int?` | How many [open Campaigns](contracts.md#status-of-a-campaign) the Brand can have. Null means unlimited. Checked when publishing. |
 | `max_members` | `int?` | |
 | `max_daily_invitations` | `int` | |
 | `report_tier` | `text` | `basic`, `advanced`, `custom`. |
@@ -67,9 +67,9 @@ Values of `status`:
 | --- | --- |
 | `trialing` | A free trial of 1 month. During the trial, Contracts last at most 1 month. The Brand can skip it and pay its first Subscription charge. |
 | `active` | Paid and current. |
-| `paused` | Monthly only, and only if the Brand has no active Contracts. |
+| `paused` | Monthly only, and only if the Brand has no active Contracts. The Brand cannot publish Campaigns. |
 | `past_due` | The Subscription charge failed and 24 hours went by without a fix. The Brand cannot publish Campaigns or sign new Contracts until it pays. Its active Contracts are not touched. |
-| `ended` | It ended and was not renewed. |
+| `ended` | It ended and was not renewed. The Brand cannot publish Campaigns. |
 
 A month without a charge. If a Creator fails and there is no Replacement within 72 hours, that month of the Subscription is not charged. It is recorded by moving `paid_through` one month forward, without creating a Subscription charge.
 

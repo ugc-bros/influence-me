@@ -153,3 +153,177 @@ test("each person reads and edits what they should", async () => {
   assert.equal((await read(creator, id)).body.id, id);
   refused(await edit(creator, id, { slots: 4 }), 403, "permission_required");
 });
+
+const move = (user, id, action) => call(user, `/api/v1/campaigns/${id}/${action}`, { method: "POST" });
+const set = (id, changes) => sql(`update campaigns set ${changes} where id = '${id}'`);
+const setBrand = (id, status) => sql(`update brands set status = '${status}' where id = '${id}'`);
+
+/** A brand that can publish. It has no subscription, so the limit of the Basic plan applies: 1. */
+async function publisher() {
+  const brand = await brandOwner();
+  await setBrand(brand.id, "active");
+  const draft = async (changes) => {
+    const { status, body } = await brand.create(changes);
+    assert.equal(status, 201, JSON.stringify(body));
+    return body;
+  };
+  const refuses = async (action, id, status, code) => {
+    const before = await read(brand.user, id);
+    refused(await move(brand.user, id, action), status, code);
+    assert.deepEqual((await read(brand.user, id)).body, before.body, "a refused change modifies nothing");
+  };
+  const moves = async (action, id, status) => {
+    const { status: http, body } = await move(brand.user, id, action);
+    assert.equal(http, 200, JSON.stringify(body));
+    assert.equal(body.status, status);
+    assert.deepEqual((await read(brand.user, id)).body, body);
+    return body;
+  };
+  return { ...brand, draft, refuses, moves };
+}
+
+const subscribe = (brandId, plan, status) => sql(`insert into subscriptions (brand_id, plan_version_id, term_months, currency, status, current_term_starts_on, paid_through)
+  select '${brandId}', (version->>'id')::uuid, 1, 'MXN', '${status}', current_date, current_date + 30 from current_plans() where key = '${plan}'`);
+
+test("a campaign is published, closed and archived, in that order", async () => {
+  const { draft, moves, refuses } = await publisher();
+  const { updated_at, ...before } = await draft({ add_on_keys: ["raw_footage"] });
+  const { id } = before;
+  await refuses("close", id, 409, "campaign_not_published");
+  const published = await moves("publish", id, "published");
+  assert.notEqual(published.updated_at, updated_at);
+  assert.deepEqual({ ...published, updated_at }, { ...before, status: "published", updated_at });
+  await refuses("publish", id, 409, "campaign_not_draft");
+  await refuses("archive", id, 409, "campaign_not_archivable");
+  await moves("close", id, "closed");
+  await refuses("publish", id, 409, "campaign_not_draft");
+  await refuses("close", id, 409, "campaign_not_published");
+  await moves("archive", id, "archived");
+  await refuses("publish", id, 409, "campaign_not_draft");
+  await refuses("close", id, 409, "campaign_not_published");
+  await refuses("archive", id, 409, "campaign_not_archivable");
+  await moves("archive", (await draft()).id, "archived");
+});
+
+test("only members with the permission change the status", async () => {
+  const brand = await publisher();
+  const { id } = await brand.draft();
+  const [manager, reader, other] = await Promise.all([memberOf(brand.id, "campaigns.manage"), memberOf(brand.id, ""), register()]);
+  for (const action of ["publish", "close", "archive"]) {
+    refused(await move(null, id, action), 401, "unauthenticated");
+    refused(await move(reader, id, action), 403, "permission_required");
+    refused(await move(other, id, action), 404, "campaign_not_found");
+    for (const missing of ["x", randomUUID()]) refused(await move(brand.user, missing, action), 404, "campaign_not_found");
+  }
+  assert.equal((await read(brand.user, id)).body.status, "draft");
+  for (const action of ["publish", "close", "archive"]) assert.equal((await move(manager, id, action)).status, 200, action);
+});
+
+test("only an active brand publishes, and any brand closes and archives", async () => {
+  const brand = await publisher();
+  const { id } = await brand.draft();
+  for (const status of ["onboarding", "suspended", "closed"]) {
+    await setBrand(brand.id, status);
+    await brand.refuses("publish", id, 409, "brand_not_active");
+  }
+  await set(id, "status = 'published'");
+  await brand.moves("close", id, "closed");
+  await brand.moves("archive", id, "archived");
+});
+
+test("the plan limits the open campaigns", async () => {
+  const brand = await publisher();
+  const [first, second, third, fourth] = [await brand.draft(), await brand.draft(), await brand.draft(), await brand.draft()];
+  await brand.moves("publish", first.id, "published");
+  await brand.refuses("publish", second.id, 409, "open_campaign_limit_reached");
+  await brand.moves("publish", (await brand.draft({ visibility: "invite_only" })).id, "published");
+  await brand.moves("close", first.id, "closed");
+  await brand.moves("publish", second.id, "published");
+
+  // Growth allows 3. An ended subscription does not replace the one that is current.
+  await subscribe(brand.id, "growth", "active");
+  await subscribe(brand.id, "basic", "ended");
+  const extra = await brand.draft();
+  await brand.moves("publish", third.id, "published");
+  await brand.moves("publish", fourth.id, "published");
+  await brand.refuses("publish", extra.id, 409, "open_campaign_limit_reached");
+  const setPlan = (changes) => sql(`update subscriptions set ${changes} where brand_id = '${brand.id}' and status <> 'ended'`);
+  await setPlan("plan_version_id = (select (version->>'id')::uuid from current_plans() where key = 'scale')");
+  for (const status of ["past_due", "paused"]) {
+    await setPlan(`status = '${status}'`);
+    await brand.refuses("publish", extra.id, 409, "subscription_not_current");
+  }
+  await setPlan("status = 'trialing'");
+  await brand.moves("publish", extra.id, "published");
+
+  await setPlan("status = 'ended'");
+  await brand.refuses("publish", (await brand.draft({ visibility: "invite_only" })).id, 409, "subscription_not_current");
+});
+
+test("a draft is checked against the current rate card when published", async () => {
+  const brand = await publisher();
+  const { body: card } = await call(brand.user, "/api/v1/rate-cards/current");
+  // An older card, so that the current one stays the same for the other tests.
+  const [{ id: old }] = await sql(`insert into rate_cards (version, valid_from, ambassador_discount_cap_cents, referral_bonus_cents, canvas_campaign_min_cents, published_by)
+    values (-floor(1000 + random() * 1000000000)::int, '2020-01-01', 0, 0, 0, '${brand.user.id}') returning id`);
+  const { id } = await brand.draft();
+  for (const cents of [44999, 60001]) {
+    await set(id, `rate_card_id = '${old}', offered_amount_cents = ${cents}`);
+    await brand.refuses("publish", id, 400, "invalid_offered_amount_cents");
+  }
+  await set(id, "offered_amount_cents = 45000");
+  await sql(`insert into campaign_add_ons (campaign_id, add_on_key) values ('${id}', 'scarce_niche')`);
+  await brand.refuses("publish", id, 400, "invalid_add_on_keys");
+  await sql(`delete from campaign_add_ons where campaign_id = '${id}'`);
+  const published = await brand.moves("publish", id, "published");
+  assert.equal(published.rate_card_id, card.id);
+  assert.equal(published.offered_amount_cents, 45000);
+});
+
+test("a Canvas campaign reaches the minimum to be published", async () => {
+  const brand = await publisher();
+  const canvas = { kind: "canvas", visibility: "invite_only", slots: 1 };
+  const { id } = await brand.draft({ ...canvas, offered_amount_cents: 480000 });
+  await brand.refuses("publish", id, 409, "canvas_minimum_not_met");
+  assert.equal((await edit(brand.user, id, { slots: 2 })).status, 200);
+  await brand.moves("publish", id, "published");
+  await brand.moves("publish", (await brand.draft({ ...canvas, half_time: true })).id, "published");
+});
+
+test("simultaneous requests change the status once", async () => {
+  const brand = await publisher();
+  const codes = async (...requests) => (await Promise.all(requests.map(([id, action]) => move(brand.user, id, action))))
+    .map(({ status, body }) => (status === 200 ? "ok" : body.error.code)).sort();
+  const [a, b] = [await brand.draft(), await brand.draft()];
+  assert.deepEqual(await codes([a.id, "publish"], [b.id, "publish"]), ["ok", "open_campaign_limit_reached"]);
+  const { body: { campaigns } } = await call(brand.user, brand.path);
+  const open = campaigns.find((campaign) => campaign.status === "published").id;
+  assert.deepEqual(await codes([open, "close"], [open, "close"]), ["campaign_not_published", "ok"]);
+  assert.deepEqual(await codes([open, "archive"], [open, "archive"]), ["campaign_not_archivable", "ok"]);
+  const { id } = await brand.draft();
+  assert.deepEqual(await codes([id, "publish"], [id, "publish"]), ["campaign_not_draft", "ok"]);
+
+  // It was edited between the check of the route and the write.
+  const { id: edited } = await brand.draft({ visibility: "invite_only" });
+  assert.deepEqual(await sql(`select outcome from publish_campaign('${edited}', now(), (select id from current_rate_card()))`), [{ outcome: "changed" }]);
+  assert.equal((await read(brand.user, edited)).body.status, "draft");
+});
+
+test("closing keeps the candidacies and archiving expires the ones that wait", async () => {
+  const brand = await publisher();
+  const { id } = await brand.draft();
+  await brand.moves("publish", id, "published");
+  const statuses = ["invited", "pending", "accepted", "declined", "withdrawn", "contracted"];
+  for (const status of statuses) {
+    const profile = await call(await register(), "/api/v1/me/creator", {
+      method: "POST", body: { username: "t" + randomUUID().replaceAll("-", "").slice(0, 19), display_name: "Ana" },
+    });
+    await sql(`insert into candidacies (campaign_id, creator_id, origin, status, initiated_by)
+      values ('${id}', '${profile.body.id}', 'invitation', '${status}', '${brand.user.id}')`);
+  }
+  const saved = async () => (await sql(`select status from candidacies where campaign_id = '${id}' order by created_at`)).map((row) => row.status);
+  await brand.moves("close", id, "closed");
+  assert.deepEqual(await saved(), statuses);
+  await brand.moves("archive", id, "archived");
+  assert.deepEqual(await saved(), ["expired", "expired", ...statuses.slice(2)]);
+});

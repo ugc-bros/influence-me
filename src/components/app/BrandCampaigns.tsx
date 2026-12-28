@@ -175,9 +175,11 @@ export function BrandCampaigns() {
   const account = useAccount();
   const [filter, setFilter] = useState<Filter>("all");
   const payDay = fmtDay(dayDate(today, DAY9), es);
+  // The sample campaigns and their numbers are only for the demo.
+  const demo = account.kind === "demo" || account.kind === "signed-out";
 
   // Campaigns launched before briefs were saved live only in the preview profile.
-  const running: RunningCampaign[] = [
+  const running: RunningCampaign[] = !demo ? [] : [
     ...profile.createdCampaigns.map((c) => ({
       id: c.id,
       title: c.title,
@@ -223,7 +225,7 @@ export function BrandCampaigns() {
       <PageHeader
         title={es ? "Campañas" : "Campaigns"}
         meta={[
-          es ? `${counts.running} en curso` : `${counts.running} running`,
+          ...(demo ? [es ? `${counts.running} en curso` : `${counts.running} running`] : []),
           es ? `${counts.saved} briefs guardados` : `${counts.saved} saved briefs`,
         ]}
         actions={
@@ -240,7 +242,7 @@ export function BrandCampaigns() {
 
       {account.kind === "signed-in" && <MarketCampaigns key={account.id} account={account} />}
 
-      <section className={styles.kpis} aria-label={es ? "Resumen de campañas" : "Campaign summary"}>
+      {demo && <section className={styles.kpis} aria-label={es ? "Resumen de campañas" : "Campaign summary"}>
         <div className={styles.kpi}>
           <span>{es ? "Campañas en curso" : "Running campaigns"}</span>
           <strong>{counts.running}</strong>
@@ -266,9 +268,9 @@ export function BrandCampaigns() {
           <strong>{money(charge.total)}</strong>
           <small>{es ? `Protegido hasta el ${payDay}` : `Protected until ${payDay}`}</small>
         </Link>
-      </section>
+      </section>}
 
-      <div className={styles.toolbar}>
+      {demo && <div className={styles.toolbar}>
         <SegmentedControl
           label={es ? "Filtrar campañas" : "Filter campaigns"}
           variant="studio"
@@ -285,7 +287,7 @@ export function BrandCampaigns() {
         <span className={styles.sampleNote}>
           {es ? "Campañas en curso de ejemplo" : "Running campaigns are sample data"}
         </span>
-      </div>
+      </div>}
 
       <div className={styles.grid}>
         {showRunning &&

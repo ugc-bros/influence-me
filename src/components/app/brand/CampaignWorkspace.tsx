@@ -50,6 +50,7 @@ import {
   useHash,
   useToday,
 } from "@/lib/use-brand-demo";
+import { useAccount } from "@/lib/use-account";
 import { useSavedCampaign } from "@/lib/use-saved-campaigns";
 import { AssignCreator } from "../AssignCreator";
 import { Face, StatusChip, creatorName } from "./bits";
@@ -75,8 +76,10 @@ function useTab(): [Tab, (tab: Tab) => void] {
 }
 
 export function CampaignWorkspace({ id }: { id: string }) {
+  const { kind } = useAccount();
   const sample = campaignById(id);
-  if (sample) return <SampleWorkspace campaign={sample} />;
+  // A real account has no sample campaigns: the id is looked up among its saved briefs.
+  if (sample && (kind === "demo" || kind === "signed-out")) return <SampleWorkspace campaign={sample} />;
   return <SavedWorkspace id={id} />;
 }
 

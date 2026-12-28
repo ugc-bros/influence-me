@@ -13,6 +13,7 @@ type Common = Choices & { title: string; brief: string; visibility: "open" | "in
 export type Status = "draft" | "published" | "closed" | "archived";
 export type Campaign = Common & {
   id: string;
+  brand_id: string;
   status: Status;
   requirements: Partial<Requirements>;
   offered_amount_cents: number;

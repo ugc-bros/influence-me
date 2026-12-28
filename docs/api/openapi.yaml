@@ -29,6 +29,8 @@ tags:
     description: What a Brand publishes to find Creators, and its prices.
   - name: Files
     description: Private files and their upload.
+  - name: Candidacies
+    description: Invitations and Applications, and their answers before a Contract.
   - name: System
 security:
   - session: []
@@ -800,6 +802,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/campaigns:
+    get:
+      tags: [Campaigns]
+      summary: List the open Campaigns for a Creator
+      description: The published Campaigns that accept Applications and whose minimum Level the Creator meets. Until Verification exists, every Creator who is not suspended or banned looks for work; those two get an empty list.
+      operationId: listOpenCampaigns
+      responses:
+        "200":
+          description: The Campaigns, the last published first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [campaigns]
+                properties:
+                  campaigns:
+                    type: array
+                    items: { $ref: "#/components/schemas/Campaign" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/campaigns/{campaignId}:
     parameters:
       - name: campaignId
@@ -809,7 +832,7 @@ paths:
     get:
       tags: [Campaigns]
       summary: Read a Campaign
-      description: For the Members of its Brand and, once it is not a draft, for the Creators with a Candidacy in it.
+      description: For the Members of its Brand, for the Creators who meet the minimum Level of an open Campaign and, once it is not a draft, for the Creators with a Candidacy in it.
       operationId: getCampaign
       responses:
         "200":
@@ -963,6 +986,260 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
           description: "`campaign_not_archivable`: it is published, and has to be closed first, or it was already archived."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/campaigns/{campaignId}/invitations:
+    parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Candidacies]
+      summary: Invite a Creator to a published Campaign
+      description: Needs the `campaigns.manage` permission. Counts towards the daily limit of the Plan, by business day and for all the Campaigns of the Brand, even if it is withdrawn later. A Brand that never had a Subscription has the limit of the current Basic Plan.
+      operationId: inviteCreator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [creator_id]
+              properties:
+                creator_id: { type: string, format: uuid, description: One of the Creators that the Brand can choose. }
+      responses:
+        "201":
+          description: The Invitation, with `status = invited`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Candidacy" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller cannot read it. `creator_not_found`: the Creator does not exist or cannot be chosen."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`campaign_not_published`: it is a draft, or it was closed or archived. `brand_not_active`. `subscription_not_current`. `creator_below_min_level`: the Creator does not reach the minimum Level. `candidacy_exists`: the Creator already has a Candidacy in the Campaign, in any state. `daily_invitation_limit_reached`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/campaigns/{campaignId}/candidacies:
+    parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Candidacies]
+      summary: List the Candidacies of a Campaign
+      description: For the Members of its Brand. The newest first, each with the Price that its Creator chose.
+      operationId: listCampaignCandidacies
+      responses:
+        "200":
+          description: The Candidacies.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidacies]
+                properties:
+                  candidacies:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Candidacy"
+                        - type: object
+                          required: [creator]
+                          properties:
+                            creator:
+                              type: object
+                              required: [id, username, display_name, level]
+                              properties:
+                                id: { type: string, format: uuid }
+                                username: { type: string }
+                                display_name: { type: string }
+                                level: { $ref: "#/components/schemas/Level" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member of its Brand."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Campaigns]
+      summary: Apply to an open Campaign
+      description: For a Creator who meets its minimum Level. The Price is what they get paid if the Brand accepts them; there is no counteroffer. It goes inside the band of the Creator's own Level (`band_min_cents` to `band_max_cents`) in the Campaign's Rate card. In a half-time Campaign there is no band, and the Price is the `half_time_cents` of the Campaign's minimum Level. One Candidacy per Creator and Campaign.
+      operationId: applyToCampaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [proposed_amount_cents]
+              properties:
+                proposed_amount_cents: { type: integer, description: "The Creator's Price, in MXN." }
+            example: { proposed_amount_cents: 60000 }
+      responses:
+        "201":
+          description: The Application, with `status = pending`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyCandidacy" }
+        "400":
+          description: "`invalid_proposed_amount_cents`: it is missing, is not an integer or is outside the band, which the message gives. `invalid_body`: the body is not valid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_creator`: the User has no Creator profile. `terms_pending`: the terms are not accepted yet. `level_not_met` or `creator_suspended`: the Creator changed while applying."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller cannot read it: it is not open, or they do not meet its minimum Level."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`candidacy_exists`: the Creator already applied or was invited. `campaign_not_open`: it stopped accepting Applications while applying."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/me/candidacies:
+    get:
+      tags: [Campaigns]
+      summary: List the Creator's Candidacies
+      description: Their Applications and the Invitations they received, in any status. Not the ones of a Campaign that is still a draft.
+      operationId: listMyCandidacies
+      responses:
+        "200":
+          description: The Candidacies, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidacies]
+                properties:
+                  candidacies:
+                    type: array
+                    items: { $ref: "#/components/schemas/MyCandidacy" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/candidacies/{candidacyId}/respond:
+    parameters:
+      - name: candidacyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Candidacies]
+      summary: Answer an Invitation with a Price
+      description: For the invited Creator. The Price is inside the band of their Level in the Rate card of the Campaign. In half time it is the half-time rate of the Campaign's minimum Level. Then the turn is the Brand's.
+      operationId: respondToInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [proposed_amount_cents]
+              properties:
+                proposed_amount_cents: { type: integer, example: 60000 }
+      responses:
+        "200":
+          description: The Invitation, with `status = pending` and the Price.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Candidacy" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`candidacy_not_found`: it does not exist, its identifier is not a UUID or the caller is on neither side of it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`candidacy_not_waiting`: it was already declined, withdrawn, expired or accepted. `not_your_turn`: it already has a Price, or the caller is not its Creator. `candidacy_changed`: it was answered or withdrawn meanwhile."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/candidacies/{candidacyId}/decline:
+    parameters:
+      - name: candidacyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Candidacies]
+      summary: Decline a Candidacy
+      description: For whoever has the turn. The Creator declines an Invitation that is `invited`. A Member with `campaigns.manage` declines the Price of one that is `pending`.
+      operationId: declineCandidacy
+      responses:
+        "204":
+          description: Declined.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`candidacy_not_found`: it does not exist, its identifier is not a UUID or the caller is on neither side of it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`candidacy_not_waiting`: it is no longer `invited` or `pending`. `not_your_turn`: it waits for the other side. `candidacy_changed`: it was answered or withdrawn meanwhile."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/candidacies/{candidacyId}/withdraw:
+    parameters:
+      - name: candidacyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Candidacies]
+      summary: Withdraw a Candidacy
+      description: For whoever started it, while it is `invited` or `pending`. A Member with `campaigns.manage` withdraws an Invitation, and the Creator their Application.
+      operationId: withdrawCandidacy
+      responses:
+        "204":
+          description: Withdrawn.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_initiator`: the other side started it. `permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`candidacy_not_found`: it does not exist, its identifier is not a UUID or the caller is on neither side of it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`candidacy_not_waiting`: it is no longer `invited` or `pending`. `candidacy_changed`: it was answered or declined meanwhile."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1686,6 +1963,37 @@ components:
           description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video`, a video."
         size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for a `deliverable_video`." }
         checksum: { type: string, description: The SHA-256 of the file in Base64. }
+    Candidacy:
+      type: object
+      required: [id, campaign_id, creator_id, origin, status, proposed_amount_cents, responded_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        creator_id: { type: string, format: uuid }
+        origin: { type: string, enum: [application, invitation] }
+        status:
+          type: string
+          enum: [invited, pending, accepted, declined, expired, withdrawn, contracted]
+          description: While it waits, it says whose turn it is. `invited` is the Creator's and `pending` is the Brand's.
+        proposed_amount_cents: { type: [integer, "null"], description: The Creator's Price. Null until they answer an Invitation. }
+        responded_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MyCandidacy:
+      description: A Candidacy as its Creator reads it, with its Campaign.
+      type: object
+      required: [id, campaign_id, creator_id, origin, status, proposed_amount_cents, responded_at, created_at, updated_at, campaign]
+      properties:
+        id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        creator_id: { type: string, format: uuid }
+        origin: { type: string, enum: [application, invitation] }
+        status: { type: string, enum: [invited, pending, accepted, declined, expired, withdrawn, contracted], description: "`invited`: the Creator's turn. `pending`: it has a Price, the Brand's turn." }
+        proposed_amount_cents: { type: [integer, "null"], description: "The Creator's Price, in MXN. Null until they answer an Invitation." }
+        responded_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        campaign: { $ref: "#/components/schemas/Campaign" }
     RateCard:
       type: object
       required: [id, version, valid_from, canvas_campaign_min_cents, level_rates, add_ons]

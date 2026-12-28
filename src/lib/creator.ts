@@ -35,9 +35,9 @@ export function sortAccounts(accounts: SocialAccount[]) {
 export async function requireCreator(request: Request) {
   const session = await requireSession(request);
   // Read as the caller, so a session that has ended is refused before writing.
-  const creator = queryData(await session.db.from("creators").select("id").eq("user_id", session.userId).maybeSingle());
+  const creator = queryData(await session.db.from("creators").select("id,level,status").eq("user_id", session.userId).maybeSingle());
   if (!creator) throw new ApiError(403, "not_creator", "Crea tu perfil de Creadora para continuar.");
-  return { ...session, creatorId: creator.id as string };
+  return { ...session, creatorId: creator.id as string, creator: creator as { id: string; level: string; status: string } };
 }
 
 /** The row of a saved profile, or the reason it could not be saved. */

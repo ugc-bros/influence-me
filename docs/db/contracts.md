@@ -51,7 +51,7 @@ The API accepts an Offered rate from the lower limit to the standard price of th
 
 Only a draft can be edited. A draft belongs to its Brand: a Creator with a Candidacy reads the Campaign only once it is published.
 
-An open Campaign has `visibility = 'open'` and `status = 'published'`.
+An open Campaign has `visibility = 'open'` and `status = 'published'`. Besides its Brand, the Creators whose Level reaches `min_level` read it, unless they are suspended or banned. Temporary, until Verification exists: a Creator who is not `active` yet reads them and applies too.
 
 #### Status of a Campaign
 
@@ -98,7 +98,25 @@ Values of `status`. While the Candidacy is waiting, the state says whose turn it
 | `withdrawn` | Whoever started it withdrew it. | |
 | `contracted` | It has a Contract. | |
 
+Applying. A Creator applies to an open Campaign that they can read, once, and the Candidacy starts as `pending` with their Price:
+
+- The band is the one of the Creator's own Level and the Campaign's kind, in the Campaign's Rate card (`campaigns.rate_card_id`), not in the current one.
+- A half-time Campaign takes only the `half_time_cents` of its minimum Level, whatever the Level of the Creator.
+- A Creator who was invited does not apply: they answer the Invitation.
+- Temporary: `band_max_cents` also limits a Gold Creator with a verified price, until there are Contracts to count.
+
 Fair distribution and the daily limit of invitations are counted over the rows with `origin = 'invitation'`.
+
+Rules of an Invitation, checked by `invite_creator`:
+
+- The Campaign is `published`, its Brand is `active` and its Subscription is `trialing` or `active`. Temporary, as when publishing: a Brand that never had a Subscription invites with the limit of the current Basic Plan.
+- The Creator is one that the Brand can choose (`listed_creators`), reaches the Campaign's minimum Level and has no Candidacy in the Campaign, whatever its state.
+- The Brand's Invitations of the business day (`business_date`), in all its Campaigns, are below the Plan's `max_daily_invitations`. A withdrawn, declined or expired Invitation still counts.
+
+Answers. Each one is written only if the Candidacy is still in the state that the caller saw, so of two answers at once only one is saved:
+
+- The Creator answers an `invited` Invitation with their Price (`answer_invitation`), which the database checks against the Rate card of the Campaign: the band of the Creator's Level and the Campaign's `kind`. In half time the Price is the `half_time_cents` of the Campaign's minimum Level. The verified price of Gold is not applied yet.
+- Whoever has the turn declines (`declined`), and whoever started it withdraws it (`withdrawn`), only while it is `invited` or `pending`. For the Brand, that is a member with `campaigns.manage`. `responded_at` is when the Creator answered with their Price or when it was declined.
 
 Which amount is charged. The Creator's price is charged, not the Campaign's rate:
 

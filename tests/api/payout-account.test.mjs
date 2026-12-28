@@ -78,7 +78,7 @@ test("a creator opens their payout account, resumes its setup and ends up able t
   const { form } = accounts.get(id);
   assert.deepEqual([form.country, form["settings[payouts][schedule][interval]"], form["metadata[creator_id]"]],
     ["MX", "manual", ana.creatorId]);
-  assert.deepEqual([form["capabilities[card_payments][requested]"], form["capabilities[transfers][requested]"]], ["true", "true"]);
+  assert.deepEqual(Object.keys(form).filter((name) => name.startsWith("capabilities")), ["capabilities[transfers][requested]"]);
   const { body } = await call(ana, path);
   assert.deepEqual({ ...body, synced_at: null }, {
     details_submitted: false, transfers_status: "inactive", payouts_enabled: false, requirements_currently_due: ["external_account"],

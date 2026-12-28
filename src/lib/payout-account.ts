@@ -55,8 +55,8 @@ export async function openPayoutAccount(creatorId: string, origin: string) {
         stripe_dashboard: { type: "express" }, fees: { payer: "application" },
         losses: { payments: "application" }, requirement_collection: "stripe",
       },
-      // In Mexico, Stripe only gives transfers together with card_payments, which we do not use.
-      capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+      // Asking for card_payments too would make Stripe ask the creator for much more.
+      capabilities: { transfers: { requested: true } },
       settings: { payouts: { schedule: { interval: "manual" } } },
       metadata: { creator_id: creatorId },
     }, { idempotencyKey: `payout-account-${creatorId}` });

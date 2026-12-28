@@ -13,7 +13,7 @@ export async function call(user, path, { method = "GET", body, headers } = {}) {
     headers: { ...headers, ...(user && { Authorization: "Bearer " + await tokenOf(user) }) },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
-  return { status: response.status, headers: response.headers, body: await response.json() };
+  return { status: response.status, headers: response.headers, body: response.status === 204 ? null : await response.json() };
 }
 
 export function refused(response, status, code) {

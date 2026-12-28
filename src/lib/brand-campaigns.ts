@@ -27,7 +27,7 @@ function campaignOf({ campaign_add_ons, ...campaign }: Row) {
   return { ...campaign, add_on_keys: campaign_add_ons.map((row) => row.add_on_key).sort() };
 }
 
-const campaignNotFound = () =>
+export const campaignNotFound = () =>
   new ApiError(404, "campaign_not_found", "No encontramos esa Campaña.");
 
 export const campaignNotDraft = () =>

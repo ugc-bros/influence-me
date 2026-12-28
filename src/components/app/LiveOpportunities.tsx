@@ -24,6 +24,7 @@ type Campaign = Saved & { rate_card_id: string };
 type Candidacy = {
   id: string;
   campaign_id: string;
+  origin: "application" | "invitation";
   status: keyof typeof statuses;
   proposed_amount_cents: number | null;
   campaign: Campaign;
@@ -46,8 +47,22 @@ const refusals: Record<string, Text> = {
   campaign_not_open: ["This campaign no longer takes applications.", "Esta campaña ya no acepta postulaciones."],
   campaign_not_found: ["We could not find this campaign.", "No encontramos esta campaña."],
   level_not_met: ["Your level does not reach the minimum of this campaign.", "Tu nivel no alcanza el mínimo de esta campaña."],
+  not_your_turn: ["You already answered this invitation.", "Ya respondiste esta invitación."],
+  candidacy_not_waiting: ["This one no longer waits for an answer.", "Esta ya no espera respuesta."],
+  candidacy_changed: ["It changed while you answered. Check it and try again.", "Cambió mientras respondías. Revísala e intenta de nuevo."],
   creator_suspended: ["Your profile is suspended and cannot apply.", "Tu perfil está suspendido y no puede postularse."],
 };
+
+const endings = {
+  decline: {
+    label: ["Decline invitation", "Rechazar invitación"], done: ["Invitation declined", "Invitación rechazada"],
+    ask: ["Decline this invitation? You cannot join this campaign later.", "¿Rechazar esta invitación? Después no podrás entrar a esta campaña."],
+  },
+  withdraw: {
+    label: ["Withdraw application", "Retirar postulación"], done: ["Application withdrawn", "Postulación retirada"],
+    ask: ["Withdraw your application? You cannot apply to this campaign again.", "¿Retirar tu postulación? No podrás postularte de nuevo a esta campaña."],
+  },
+} satisfies Record<string, Record<"label" | "done" | "ask", Text>>;
 
 const failed = () => ({ data: undefined, code: "internal" });
 
@@ -97,6 +112,7 @@ export function LiveOpportunities({ account }: { account: Account }) {
   const mine = new Map(loaded?.candidacies.map((candidacy) => [candidacy.campaign_id, candidacy]));
   const rows = tab === "open" ? (loaded?.campaigns ?? []) : (loaded?.candidacies.map(({ campaign }) => campaign) ?? []);
   const shown = openId ? (loaded?.campaigns.find(({ id }) => id === openId) ?? mine.get(openId)?.campaign) : undefined;
+  const chosen = shown && mine.get(shown.id);
 
   return (
     <div className={styles.page}>
@@ -174,9 +190,9 @@ export function LiveOpportunities({ account }: { account: Account }) {
                   <div className={styles.dealFoot}>
                     <span />
                     <div className={styles.footBtns}>
-                      <button type="button" className={candidacy ? styles.inspectBtn : styles.applyBtn} onClick={() => setOpenId(campaign.id)}>
-                        <span>{candidacy ? (es ? "Ver brief" : "View brief") : es ? "Postularme" : "Apply"}</span>
-                        {!candidacy && <ArrowRight size={13} className={styles.limeArrow} aria-hidden="true" />}
+                      <button type="button" className={candidacy && candidacy.status !== "invited" ? styles.inspectBtn : styles.applyBtn} onClick={() => setOpenId(campaign.id)}>
+                        <span>{!candidacy ? (es ? "Postularme" : "Apply") : candidacy.status === "invited" ? (es ? "Responder" : "Answer") : es ? "Ver brief" : "View brief"}</span>
+                        {(!candidacy || candidacy.status === "invited") && <ArrowRight size={13} className={styles.limeArrow} aria-hidden="true" />}
                       </button>
                     </div>
                   </div>
@@ -205,29 +221,31 @@ export function LiveOpportunities({ account }: { account: Account }) {
               <CloseButton onClick={() => setOpenId(null)} label={es ? "Cerrar" : "Close"} />
             </div>
             <div className={styles.drawerBody}>
-              <Pay campaign={shown} candidacy={mine.get(shown.id)} />
+              <Pay campaign={shown} candidacy={chosen} />
               <div className={styles.drawerSection}>
                 <span className={styles.drawerOverline}>Brief</span>
                 <p className={`${styles.drawerParagraph} whitespace-pre-line`}>{shown.brief}</p>
               </div>
             </div>
-            {mine.has(shown.id) ? (
+            {chosen && chosen.status !== "invited" ? (
               <div className={styles.drawerFoot}>
                 <div className={styles.appliedBanner}>
                   <Check size={18} aria-hidden="true" />
-                  <strong>{es ? "Tu candidatura" : "Your candidacy"}: {statuses[mine.get(shown.id)!.status][lang]}</strong>
+                  <strong>{es ? "Tu candidatura" : "Your candidacy"}: {statuses[chosen.status][lang]}</strong>
                 </div>
+                {chosen.origin === "application" && chosen.status === "pending" && <End id={chosen.id} action="withdraw" onAnswer={refetch} />}
               </div>
             ) : (
               <Apply
                 key={shown.id}
                 campaign={shown}
                 band={bandOf(loaded, shown)}
+                invitation={chosen}
                 onAnswer={(saved) => {
                   refetch();
                   if (!saved) return;
                   setOpenId(null);
-                  toast.success(es ? "Postulación enviada" : "Application sent");
+                  toast.success(chosen ? (es ? "Respuesta enviada" : "Answer sent") : es ? "Postulación enviada" : "Application sent");
                 }}
               />
             )}
@@ -264,7 +282,39 @@ function Pay({ campaign, candidacy }: { campaign: Campaign; candidacy?: Candidac
   );
 }
 
-function Apply({ campaign, band, onAnswer }: { campaign: Campaign; band: Band; onAnswer: (saved: boolean) => void }) {
+/** Declines an invitation or withdraws an application, which cannot be undone. */
+function End({ id, action, onAnswer }: { id: string; action: keyof typeof endings; onAnswer: () => void }) {
+  const lang = useLocale()[0] === "es" ? 1 : 0;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Text>();
+  const { label, ask, done } = endings[action];
+
+  async function end() {
+    if (busy || !window.confirm(ask[lang])) return;
+    setBusy(true);
+    setError(undefined);
+    const { code } = await callApi(`/api/v1/candidacies/${id}/${action}`, undefined, "POST").catch(failed);
+    setBusy(false);
+    if (code) setError(refusals[code] ?? ["We could not save the change. Please try again.", "No pudimos guardar el cambio. Inténtalo de nuevo."]);
+    else toast.success(done[lang]);
+    if (!code || code in refusals) onAnswer();
+  }
+
+  return (
+    <>
+      {error && <p role="alert" className="text-sm text-error">{error[lang]}</p>}
+      <button type="button" className={hub.quietBtn} disabled={busy} onClick={end}>{label[lang]}</button>
+    </>
+  );
+}
+
+/** Applies with the creator's price or, with an invitation, answers it. */
+function Apply({ campaign, band, invitation, onAnswer }: {
+  campaign: Campaign;
+  band: Band;
+  invitation?: Candidacy;
+  onAnswer: (saved: boolean) => void;
+}) {
   const lang = useLocale()[0] === "es" ? 1 : 0;
   const [price, setPrice] = useState("");
   const [error, setError] = useState<Text>();
@@ -282,14 +332,14 @@ function Apply({ campaign, band, onAnswer }: { campaign: Campaign; band: Band; o
     if (!(cents > 0) || (band && (cents < band.min || cents > band.max))) return setError(outside);
 
     setBusy(true);
-    const answer = await callApi(`/api/v1/campaigns/${campaign.id}/candidacies`, { proposed_amount_cents: cents }).catch(failed);
+    const answer = await callApi(invitation ? `/api/v1/candidacies/${invitation.id}/respond` : `/api/v1/campaigns/${campaign.id}/candidacies`, { proposed_amount_cents: cents }).catch(failed);
     setBusy(false);
     if (answer.data) return onAnswer(true);
     const code = answer.code ?? "internal";
     setError(
       code === "invalid_proposed_amount_cents"
         ? outside
-        : (refusals[code] ?? ["We could not send your application. Please try again.", "No pudimos enviar tu postulación. Inténtalo de nuevo."]),
+        : (refusals[code] ?? ["We could not send your price. Please try again.", "No pudimos enviar tu Precio. Inténtalo de nuevo."]),
     );
     // The lists are out of date when the campaign closed or the candidacy already exists.
     if (code in refusals) onAnswer(false);
@@ -317,9 +367,10 @@ function Apply({ campaign, band, onAnswer }: { campaign: Campaign; band: Band; o
         </>
       )}
       <button type="submit" className={styles.drawerSubmitBtn} disabled={busy}>
-        <span>{busy ? ["Sending...", "Enviando..."][lang] : ["Send application", "Enviar postulación"][lang]}</span>
+        <span>{busy ? ["Sending...", "Enviando..."][lang] : (invitation ? ["Send my price", "Enviar mi Precio"] : ["Send application", "Enviar postulación"])[lang]}</span>
         <ArrowRight size={15} className={styles.limeArrow} aria-hidden="true" />
       </button>
+      {invitation && <End id={invitation.id} action="decline" onAnswer={() => onAnswer(false)} />}
     </form>
   );
 }

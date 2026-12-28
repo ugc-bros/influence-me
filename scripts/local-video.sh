@@ -14,5 +14,8 @@ trap 'docker stop "$server" >/dev/null' EXIT
 trap 'exit 130' INT TERM
 ONSET_LOCAL_S3_ENDPOINT="http://$(docker port "$server" 8333/tcp)"
 export ONSET_LOCAL_S3_ENDPOINT
+# The tests stand in for Stripe on this port (tests/api/payout-account.test.mjs). Never uses the real account.
+export ONSET_LOCAL_STRIPE_URL=http://127.0.0.1:12112 STRIPE_SECRET_KEY=sk_test_local
+export STRIPE_WEBHOOK_SECRET=whsec_onset_local STRIPE_CONNECT_WEBHOOK_SECRET=whsec_onset_local_connect
 echo "Temporary local video storage. Stopping this command discards the test clips."
 aws amplifygen3 local run

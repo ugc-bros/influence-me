@@ -51,23 +51,29 @@ export function parseInput<T extends z.ZodType>(schema: T, value: unknown): z.ou
   throw new ApiError(400, `invalid_${String(path[0])}`, message);
 }
 
-export async function readBody<T extends z.ZodType>(request: Request, schema: T) {
+/** The body as it arrived, which is what a signature covers. */
+export async function readText(request: Request, limit = maxBody) {
   const reader = request.body?.getReader();
   const decoder = new TextDecoder();
   let size = 0;
   let text = "";
-  let value: unknown;
   // Stop reading at the limit. Content-Length may be missing or wrong.
   for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
     size += part.value.byteLength;
-    if (size > maxBody) {
+    if (size > limit) {
       await reader?.cancel();
       throw invalidBody();
     }
     text += decoder.decode(part.value, { stream: true });
   }
+  return text + decoder.decode();
+}
+
+export async function readBody<T extends z.ZodType>(request: Request, schema: T) {
+  const text = await readText(request);
+  let value: unknown;
   try {
-    value = JSON.parse(text + decoder.decode());
+    value = JSON.parse(text);
   } catch {
     throw invalidBody();
   }

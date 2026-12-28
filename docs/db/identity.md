@@ -249,9 +249,11 @@ It is separate from `creators` for three reasons:
 
 Each state column copies a field of Stripe's Account object: `details_submitted`, `capabilities.transfers`, `payouts_enabled` and the `requirements` ones.
 
-How it stays up to date. When the Creator comes back from the Stripe setup, and every time Stripe sends the `account.updated` event, the account is read from the API and the whole row is overwritten. Coming back from the setup does not mean that they finished it; Stripe's documentation warns about this. The history of events is in `stripe_webhook_events`.
+How it stays up to date. When the Creator comes back from the Stripe setup, and every time Stripe sends the `account.updated` event, the account is read from the API and the whole row is overwritten, unless a read that started later already did (`synced_at` is when the read started). Coming back from the setup does not mean that they finished it; Stripe's documentation warns about this. The history of events is in `stripe_webhook_events`.
 
 A rule that the application applies, not the database: a Creator can sign a Contract if `creators.status = 'active'`, `transfers_status = 'active'` and `payouts_enabled` is true.
+
+The account is Express, in Mexico, with the `transfers` capability and manual payouts. The Stripe key that creates it is idempotent per Creator, so two simultaneous calls open only one.
 
 - **Why `transfers_status` and not `charges_enabled`.** Stripe calculates `charges_enabled` from `card_payments` or `transfers`. With [separate charges and transfers](money.md#how-it-fits-stripe-connect), what matters is `transfers`.
 - **Why the account is read instead of applying the event.** Stripe does not guarantee the order of its events. If each one triggers a read and the row is overwritten with the answer, the order of arrival stops mattering.

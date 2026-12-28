@@ -65,9 +65,9 @@ Steps 2, 3 and 4 of their journey. The `/api/v1/me/...` routes that say "Creator
 | `GET` ✅ | `/api/v1/niches`, `/api/v1/sectors`, `/api/v1/formats` | Everyone | | The active catalogs, to build a profile and a Campaign: `{"niches": [{"id", "key", "name"}]}`, or `sectors` or `formats`. They come complete, without pages | [identity.md](../db/identity.md), Portfolio |
 | `PUT` ✅ | `/api/v1/me/tax-profile` | Creator | `rfc`, `legal_name`, `tax_regime`, `zip_code` and `consent` set to `true`; optional, `curp`. All of them go every time: if `curp` does not arrive, it is erased | `200`. The Tax data, as in `GET`. Sets `creators.has_rfc`. `400` `invalid_` plus the field (`invalid_rfc`, `invalid_consent`...) if one breaks its rules; `409` `rfc_taken` if another Creator already uses that RFC | [identity.md](../db/identity.md), `creator_tax_profiles` |
 | `GET` ✅ | `/api/v1/me/tax-profile` | Creator | | Their Tax data: `rfc`, `curp`, `legal_name`, `tax_regime`, `zip_code` and `consented_at`. `404` `tax_profile_not_found` if they have not given it | [identity.md](../db/identity.md), `creator_tax_profiles` |
-| `POST` | `/api/v1/me/payout-account` | Creator | | `201`. Opens their connected Stripe account and returns the link to complete its setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
-| `GET` | `/api/v1/me/payout-account` | Creator | | The state of the account: `details_submitted`, `transfers_status`, `payouts_enabled` and what Stripe asks for | [identity.md](../db/identity.md), `creator_payout_accounts` |
-| `POST` | `/api/v1/me/payout-account/sync` | Creator | | The state of the account, after asking Stripe. Called on the way back from the setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` ✅ | `/api/v1/me/payout-account` | Creator | | `201`. Opens their connected Stripe account, unless they have one, and returns `url`, the link to complete its setup, and `expires_at`. The link works once: call again for another. Stripe sends them back to `/app/creator/earnings` with `payout_account` set to `return`, or to `refresh` if the link no longer works. `409` `country_not_supported` if their `country` is not Mexico | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `GET` ✅ | `/api/v1/me/payout-account` | Creator | | The state of the account: `details_submitted`, `transfers_status`, `payouts_enabled`, what Stripe asks for (`requirements_currently_due`, `requirements_past_due`, `requirements_deadline`) and `synced_at`. `404` `payout_account_not_found` if they have not opened it | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` ✅ | `/api/v1/me/payout-account/sync` | Creator | | `200`. The state of the account, as in `GET`, after asking Stripe. Called on the way back from the setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
 | `POST` | `/api/v1/me/creator/submit-for-review` | Creator | | The Creator with `status = in_review`. Requires a complete profile, a validated identity and video `1` or the academy certificate | [user-flows.md](../db/user-flows.md#creator), step 4; [identity.md](../db/identity.md), `creators.status` |
 
 Verification, which belongs to the Admin, is under [Admin](#admin).
@@ -235,12 +235,12 @@ The work queues of the platform's team. Every action is recorded in `admin_audit
 
 ## Stripe webhooks
 
-Stripe calls them, not a client. They store the event and update the state of what already exists; they never create Periods or Breakdowns.
+Stripe calls them, not a client. They store the event and update the state of what already exists; they never create Periods or Breakdowns. An event that arrives again changes nothing, and one that fails answers `500` so that Stripe sends it again. `400` `invalid_signature` if the signature is not valid or is more than 5 minutes old. Events of the other mode (test or live) answer `200` and are not stored.
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and updates the `status` of its Movement | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
-| `POST` | `/api/v1/webhooks/stripe/connect` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and refreshes the Creator's Payout account | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` ✅ | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, if it is about a charge or a refund, updates the `status` of its Movement while it is `pending` | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
+| `POST` ✅ | `/api/v1/webhooks/stripe/connect` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, with `account.updated`, refreshes the Creator's Payout account | [identity.md](../db/identity.md), `creator_payout_accounts` |
 
 ## Files †
 

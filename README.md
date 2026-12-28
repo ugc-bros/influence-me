@@ -207,6 +207,19 @@ The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays out
 
 Every pull request runs `test:local`, `test:api`, `test:video` and `test:terms`, one after another, against a new local stack started with `pnpm dev:video`. It needs no AWS credentials or repository secrets.
 
+### Stripe
+
+The server talks to Stripe with these values. Set them only on the server.
+
+| Setting | Purpose |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | The key of the platform's account, with [Connect](https://dashboard.stripe.com/connect) on. Use a test key outside production. |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe`, for events of your account: `charge.succeeded`, `charge.failed`, `refund.updated` and `refund.failed`. |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe/connect`, for events of connected accounts: `account.updated`. |
+| `ONSET_APP_ORIGIN` | Public origin of the app, such as `https://example.com`, where Stripe sends a Creator back. Without it, the origin of the request. |
+
+`pnpm dev:video` replaces them and points the app at a stand-in for Stripe that `tests/api/payout-account.test.mjs` starts, so the tests never reach a real account. To try a Stripe test account, put the key in `.env`, which Git ignores, and use `aws amplifygen3 local run`.
+
 ### Sign-in
 
 People enter with Google, Apple or a 6-digit code sent by email that lasts 10 minutes. There are no passwords. Each method opens the same account when the verified email is the same. A session lasts 30 days. An Admin session ends after 30 minutes without use or 8 hours, whichever comes first; signing in again starts a new one. That limit lives in `requireSession`, because Postgres cannot tell one session of a person from another.

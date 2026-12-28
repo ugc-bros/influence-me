@@ -2,7 +2,7 @@
 
 Part of the [database design](README.md). Conventions and notation are in the README.
 
-Outside the database, only the Periods exist: they are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. The charges, the transfers and the routes that read them are missing.
+Outside the database, only the Periods exist: they are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. Stripe's events are received and move a Movement to its final state, but nothing creates Movements: the charges, the transfers and the routes that read them are missing.
 
 Three pieces, from what was agreed to what really moved:
 

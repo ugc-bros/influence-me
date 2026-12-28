@@ -33,6 +33,8 @@ tags:
     description: Invitations and Applications, and their answers before a Contract.
   - name: Contracts
     description: What a Brand and a Creator agreed, and its signature.
+  - name: Stripe
+    description: What Stripe calls.
   - name: System
 security:
   - session: []
@@ -492,6 +494,139 @@ paths:
         "403": { $ref: "#/components/responses/CreatorForbidden" }
         "409":
           description: "`rfc_taken`: another Creator already uses that RFC."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/payout-account:
+    get:
+      tags: [Creator]
+      summary: Read the Payout account
+      operationId: getPayoutAccount
+      responses:
+        "200":
+          description: The state of the Payout account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayoutAccount" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`payout_account_not_found`: the Creator has not opened it yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Creator]
+      summary: Open the Payout account
+      description: Opens the Creator's Stripe account, unless they have one, and returns a link to complete its setup.
+      operationId: openPayoutAccount
+      responses:
+        "201":
+          description: The link. It works once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`country_not_supported`: the Creator does not live in Mexico."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/payout-account/sync:
+    post:
+      tags: [Creator]
+      summary: Refresh the Payout account
+      description: Asks Stripe for the account. Called on the way back from the setup, which does not mean that it is complete.
+      operationId: syncPayoutAccount
+      responses:
+        "200":
+          description: The state of the Payout account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayoutAccount" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`payout_account_not_found`: the Creator has not opened it yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/webhooks/stripe:
+    post:
+      tags: [Stripe]
+      summary: Receive the events of the platform
+      description: "Stores the event and moves the Movement of a charge or a refund to its final state."
+      operationId: receiveStripeEvent
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: "A Stripe event, up to 1 MiB." }
+      responses:
+        "200":
+          description: Received. Also if the event had already arrived.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: { type: boolean, const: true }
+        "400":
+          description: "`invalid_signature`: the signature is not valid or is too old. `invalid_body`: the event is too large."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/webhooks/stripe/connect:
+    post:
+      tags: [Stripe]
+      summary: Receive the events of the connected accounts
+      description: "Stores the event and, with `account.updated`, refreshes the Creator's Payout account."
+      operationId: receiveStripeConnectEvent
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: "A Stripe event, up to 1 MiB." }
+      responses:
+        "200":
+          description: Received. Also if the event had already arrived.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: { type: boolean, const: true }
+        "400":
+          description: "`invalid_signature`: the signature is not valid or is too old. `invalid_body`: the event is too large."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -2238,6 +2373,17 @@ components:
           description: The sides that have signed.
           type: array
           items: { type: string, enum: [brand, creator] }
+    PayoutAccount:
+      type: object
+      required: [details_submitted, transfers_status, payouts_enabled, requirements_currently_due, requirements_past_due, requirements_deadline, synced_at]
+      properties:
+        details_submitted: { type: boolean, description: Whether the Creator finished the setup. }
+        transfers_status: { type: string, enum: [active, inactive, pending] }
+        payouts_enabled: { type: boolean, description: Whether they can be paid to their bank. }
+        requirements_currently_due: { type: array, items: { type: string }, description: What Stripe still asks for. }
+        requirements_past_due: { type: array, items: { type: string } }
+        requirements_deadline: { type: [string, "null"], format: date-time }
+        synced_at: { type: string, format: date-time }
     ContractDocument:
       type: object
       required: [status, sha256, completed_at, template_version_id, signers, url]

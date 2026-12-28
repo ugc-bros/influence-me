@@ -147,8 +147,9 @@ test("each person reads and edits what they should", async () => {
   await sql(`insert into candidacies (campaign_id, creator_id, origin, status, initiated_by)
     values ('${id}', '${profile.body.id}', 'invitation', 'invited', '${brand.user.id}')`);
   refused(await read(creator, id), 404, "campaign_not_found");
-  assert.deepEqual(await ok(creator.client.from("campaigns").select("id")), []);
-  assert.deepEqual(await ok(creator.client.from("campaign_add_ons").select("add_on_key")), []);
+  // Of this brand, because a creator reads the open campaigns of every brand.
+  assert.deepEqual(await ok(creator.client.from("campaigns").select("id").eq("brand_id", brand.id)), []);
+  assert.deepEqual(await ok(creator.client.from("campaign_add_ons").select("add_on_key").eq("campaign_id", id)), []);
   await sql(`update campaigns set status = 'published' where id = '${id}'`);
   assert.equal((await read(creator, id)).body.id, id);
   refused(await edit(creator, id, { slots: 4 }), 403, "permission_required");

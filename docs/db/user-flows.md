@@ -18,6 +18,7 @@ The tables of the three journeys exist. With the API you can already:
 - create and edit the Creator's profile, with their niches, social accounts, onboarding answers and private details (step 2, without portfolio or test videos);
 - save and read their Tax data (step 3, without the Payout account);
 - create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers, and propose and create its first Campaign as a draft (part of the Brand's step 2);
+- create more Campaigns as drafts, list, read and edit them, and read the current Rate card (part of the Brand's step 5, without publishing);
 - read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
@@ -106,7 +107,7 @@ The API already saves the step, the Brand's data and the answers, which go in [`
 
 The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Subscription, which is chosen in step 3 of the journey.
 
-**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. `plan` and `build` are one place: the Brand changes the proposal, the API recalculates the budget, and one button creates the draft. The answers stay there, folded, to go back and change them. A new `goal` or `experience` discards what the Brand had changed in the proposal; the other answers do not. Then it shows the draft, with a notice that a card is still needed to publish it. No route reads that Campaign yet, so after a reload the page only says that the Brand is already set up. Without a session, the same address is a demo that saves nothing.
+**The screen.** `/onboarding?role=brand` asks for these steps once signed in. It first creates the Brand with its name, its country and, optionally, a referral code, because every answer belongs to a Brand. `plan` and `build` are one place: the Brand changes the proposal, the API recalculates the budget, and one button creates the draft. The answers stay there, folded, to go back and change them. A new `goal` or `experience` discards what the Brand had changed in the proposal; the other answers do not. Then it shows the draft, with a notice that a card is still needed to publish it. The screens do not read that Campaign yet, so after a reload the page only says that the Brand is already set up. Without a session, the same address is a demo that saves nothing.
 
 **Reading the link.** The AI proposes a category from the `sectors` catalog; the Brand can write another. Nothing is saved until the Brand confirms it. The API only opens public addresses, also after a redirect, and limits the size and the time of the reading. The logo waits until files can be uploaded.
 

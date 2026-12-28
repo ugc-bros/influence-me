@@ -25,6 +25,8 @@ tags:
     description: The calling Creator's profile and data.
   - name: Brand
     description: The data of a Brand that the caller is a Member of.
+  - name: Campaigns
+    description: What a Brand publishes to find Creators, and its prices.
   - name: System
 security:
   - session: []
@@ -736,6 +738,146 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/campaigns:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Campaigns]
+      summary: List the Campaigns of a Brand
+      description: For any Member. Drafts included.
+      operationId: listBrandCampaigns
+      responses:
+        "200":
+          description: The Campaigns, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [campaigns]
+                properties:
+                  campaigns:
+                    type: array
+                    items: { $ref: "#/components/schemas/Campaign" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Campaigns]
+      summary: Create a Campaign as a draft
+      description: Needs the `campaigns.manage` permission. The amounts are checked against the current Rate card.
+      operationId: createCampaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CampaignFields"
+                - required: [kind, title, brief, min_level, slots]
+            example: { kind: classic, title: Café de olla, brief: Muestra la taza., min_level: bronze, slots: 3, add_on_keys: [raw_footage] }
+      responses:
+        "201":
+          description: The Campaign.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member. `rate_card_not_published`: there is no current Rate card."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/campaigns/{campaignId}:
+    parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Campaigns]
+      summary: Read a Campaign
+      description: For the Members of its Brand and, once it is not a draft, for the Creators with a Candidacy in it.
+      operationId: getCampaign
+      responses:
+        "200":
+          description: The Campaign.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller cannot read it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    patch:
+      tags: [Campaigns]
+      summary: Edit a draft Campaign
+      description: Needs the `campaigns.manage` permission. A field that does not arrive, or arrives null, does not change. `requirements` and `add_on_keys` are replaced whole. A new `kind`, `min_level` or `half_time` without `offered_amount_cents` goes back to the standard price. A change to any of those four or to `add_on_keys` is checked against the current Rate card.
+      operationId: updateCampaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CampaignFields" }
+            example: { slots: 5 }
+      responses:
+        "200":
+          description: The Campaign.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller cannot read it. `rate_card_not_published`: there is no current Rate card."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`campaign_not_draft`: it was already published."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/rate-cards/current:
+    get:
+      tags: [Campaigns]
+      summary: Read the current Rate card
+      description: What a Campaign form needs to prefill the Offered rate and check its limits.
+      operationId: getCurrentRateCard
+      responses:
+        "200":
+          description: The Rate card.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RateCard" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`rate_card_not_published`: there is no current Rate card."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/brands/{brandId}/creators:
     parameters:
       - name: brandId
@@ -1252,4 +1394,75 @@ components:
             status: { type: string, enum: [draft] }
             rate_card_id: { type: string, format: uuid }
             offered_amount_cents: { type: integer, description: "In MXN, per Creator: for a video, or for a month in Canvas." }
+    CampaignFields:
+      type: object
+      properties:
+        kind: { $ref: "#/components/schemas/CampaignKind" }
+        title: { type: string, maxLength: 120 }
+        brief: { type: string, maxLength: 3000 }
+        requirements: { $ref: "#/components/schemas/CampaignRequirements" }
+        min_level: { $ref: "#/components/schemas/Level" }
+        visibility: { type: string, enum: [open, invite_only], default: open }
+        slots: { type: integer, minimum: 1, maximum: 100, description: How many Creators it is looking for. }
+        half_time: { type: boolean, default: false, description: "Only for Canvas, and only if the Level has `half_time_cents`." }
+        offered_amount_cents: { type: integer, description: "In MXN, per Creator: for a video, or for a month in Canvas. From `floor_cents`, or `band_min_cents` in Canvas, to `standard_cents`, which is the default. In half time, always `half_time_cents`." }
+        brand_bonus_cents: { type: integer, minimum: 0, default: 0, description: "In MXN, added to the Price of each Creator." }
+        add_on_keys:
+          type: array
+          description: Each one needs a percentage in the current Rate card.
+          items: { type: string }
+    CampaignRequirements:
+      type: object
+      description: Casting filters. A missing one asks for nothing.
+      additionalProperties: false
+      properties:
+        niche_ids: { type: array, items: { type: string, format: uuid } }
+        languages: { type: array, items: { type: string, example: es } }
+        states: { type: array, items: { type: string, example: JAL } }
+        devices: { type: array, items: { type: string, enum: [ios, android] } }
+    Campaign:
+      allOf:
+        - $ref: "#/components/schemas/CampaignFields"
+        - type: object
+          required: [id, brand_id, kind, title, brief, requirements, min_level, visibility, status, slots, half_time, offered_amount_cents, brand_bonus_cents, add_on_keys, rate_card_id, created_at, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            brand_id: { type: string, format: uuid }
+            status: { type: string, enum: [draft, published, closed, archived] }
+            rate_card_id: { type: string, format: uuid, description: The Rate card it was built with. }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    RateCard:
+      type: object
+      required: [id, version, valid_from, canvas_campaign_min_cents, level_rates, add_ons]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        valid_from: { type: string, format: date }
+        canvas_campaign_min_cents: { type: integer, description: "The least a Canvas Campaign offers, for all its Creators. Checked when publishing." }
+        level_rates:
+          type: array
+          description: One per Level and kind of Contract, in MXN without VAT.
+          items:
+            type: object
+            required: [level, contract_kind, standard_cents, band_min_cents, band_max_cents, floor_cents, half_time_cents, brand_fee_rate, fixed_fee_cents, fixed_fee_below_videos]
+            properties:
+              level: { $ref: "#/components/schemas/Level" }
+              contract_kind: { $ref: "#/components/schemas/CampaignKind" }
+              standard_cents: { type: integer }
+              band_min_cents: { type: integer }
+              band_max_cents: { type: integer }
+              floor_cents: { type: [integer, "null"], description: Null in Canvas. }
+              half_time_cents: { type: [integer, "null"], description: Null if the Level has no half time. }
+              brand_fee_rate: { type: number, example: 0.1 }
+              fixed_fee_cents: { type: [integer, "null"] }
+              fixed_fee_below_videos: { type: [integer, "null"], description: The fixed fee is charged to Contracts with fewer videos. }
+        add_ons:
+          type: array
+          items:
+            type: object
+            required: [key, rate]
+            properties:
+              key: { type: string, example: raw_footage }
+              rate: { type: number, example: 0.2 }
     AgeRange: { type: string, enum: ["18_24", "25_34", "35_44", "45_54", "55_plus"] }

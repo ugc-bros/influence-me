@@ -1,8 +1,9 @@
 import type { z } from "zod";
-import { ApiError, callServer, queryData, type requireSession } from "@/lib/api";
+import { ApiError, queryData, type requireSession } from "@/lib/api";
 import { onboardingFinished } from "@/lib/brand";
 import type { planRules } from "@/lib/brand-input";
-import { type Answers, proposeCampaign, type RateCard } from "@/lib/first-campaign";
+import { type Answers, proposeCampaign } from "@/lib/first-campaign";
+import { checkAddOns, currentRateCard } from "@/lib/rate-card";
 
 type Database = Awaited<ReturnType<typeof requireSession>>["db"];
 
@@ -28,13 +29,8 @@ export async function onboardingProposal(
     throw new ApiError(409, "onboarding_incomplete", "Faltan respuestas del onboarding.");
   }
 
-  const [card] = await callServer<RateCard | undefined>("current_rate_card");
-  if (!card) {
-    throw new ApiError(404, "rate_card_not_published", "Todavía no hay una Tabla de tarifas vigente.");
-  }
-  if (changes.add_on_keys?.some((key) => !card.add_ons.some((addOn) => addOn.key === key))) {
-    throw new ApiError(400, "invalid_add_on_keys", "Elige Servicios adicionales de la lista.");
-  }
+  const card = await currentRateCard();
+  checkAddOns(card, changes.add_on_keys ?? []);
 
   const known = answers as Answers;
   return { brand, answers: known, card, proposal: proposeCampaign(known, card, changes) };

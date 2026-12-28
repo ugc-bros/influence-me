@@ -71,6 +71,7 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `current_terms`, `accept_terms` | The current version of the terms and its acceptance. |
 | `current_plans` | The Plans with their [current version](catalog.md#plan_versions-) and its prices. |
 | `current_rate_card` | The [current Rate card](catalog.md#rate_cards-), with its Level rates and its Add-ons. |
+| `create_campaign`, `update_draft_campaign` | Create a Campaign as a draft, or change one that is still a draft, together with its Add-ons. |
 | `build_first_campaign` | Creates the first Campaign as a draft and finishes the onboarding, unless the Brand already finished it. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `listed_creators` | The Creators that a Brand can choose from: complete profile (the state only counts in Mexico), not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |

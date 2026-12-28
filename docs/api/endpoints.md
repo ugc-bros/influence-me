@@ -244,11 +244,25 @@ Stripe calls them, not a client. They store the event and update the state of wh
 
 ## Files †
 
-Files live in object storage and the database only keeps their key ([README](../db/README.md), Conventions). An endpoint is needed to upload them.
+Files live in private object storage and the database only keeps their key ([README](../db/README.md), Conventions). Uploading takes three calls:
+
+1. `POST /api/v1/uploads` describes the file and answers with a signed URL, valid for 2 minutes and for that file only.
+2. The client uploads it to that URL with `PUT`, the same `Content-Type` and `If-None-Match: *`.
+3. `POST /api/v1/uploads/{uploadId}/complete`, with the same body as the first call, checks the file and answers with its `file_key`. That is what the other routes receive, such as `video_asset_id` or `evidence_file_key`.
+
+| `purpose` | Its field | Who | Types | Limit | `file_key` |
+| --- | --- | --- | --- | --- | --- |
+| `logo` | `brand_id` | Brand (`brand.manage`) | PNG, JPEG, WebP | 5 MiB | `onset/brands/{brandId}/logo/{uploadId}` |
+| `evidence` | `contract_id` | The Creator of the Contract, while it is `active` | PNG, JPEG, WebP, PDF | 10 MiB | `onset/contracts/{contractId}/evidence/{uploadId}` |
+| `deliverable_video` | `deliverable_id` | The Creator of the Contract, while it is `active` and the Deliverable is `pending` or `changes_requested`. Classic UGC only | MP4, MOV, M4V, WebM | 100 MiB | `onset/contracts/{contractId}/deliverables/{deliverableId}/{uploadId}` |
+
+A route that receives a key must check, with `isInFolder` from `src/lib/upload-input.ts`, that it belongs to the Brand, Contract or Deliverable it is saved in.
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/uploads` | User | `purpose` (`logo`, `evidence`), `content_type` | `201`. `file_key` and a signed URL to upload the file to | [README](../db/README.md), Conventions |
+| `POST` ✅ | `/api/v1/uploads` | According to `purpose` | `purpose` and its field, `content_type`, `size` in bytes and `checksum`, the SHA-256 in Base64 | `201`. `upload_id` and `upload_url`. `400` `invalid_` plus the field; `403` `permission_required`; `404` `brand_not_found`, `contract_not_found` or `deliverable_not_found`, also if it belongs to someone else; `409` `contract_not_active` or `deliverable_not_open` | [README](../db/README.md), Conventions |
+| `POST` ✅ | `/api/v1/uploads/{uploadId}/complete` | According to `purpose` | The same body | `file_key`. Repeating the call gives the same one. The errors above, plus `400` `invalid_file` if the type, the size, the checksum or the content do not match; `404` `upload_not_found`; `409` `upload_in_progress` if another call is completing it | [README](../db/README.md), Conventions |
+| `GET` ✅ | `/api/v1/deliverable-versions/{versionId}/video` | Creator, Brand | Optional, in the query: `part`, from `0` | Up to 4 MiB of the video; `X-Video-Bytes` says how many it has in total. `400` `invalid_part`; `404` `version_not_found`, also if the caller is not a party to the Contract; `404` `video_not_found` if the file is not available | [contracts.md](../db/contracts.md), `deliverable_versions` |
 
 ## What is not an endpoint
 
@@ -266,5 +280,4 @@ The platform does it on its own, without anyone calling. None of these steps has
 | --- | --- |
 | Lists | How they are paginated (`limit`, cursor). Settle it with the first list that is implemented and write it here. |
 | Inviting Members | `brand_members` needs a `user_id`: today only a User who has already signed in can be added. There is no table of invitations. |
-| File uploads | Which video service provides `video_asset_id` and how uploads are signed. Depends on `POST /api/v1/uploads`. |
 | Undefined permissions | Reviewing Ambassador videos and reviewing Referral bonuses have no staff permission. Publishing a Plan version is assumed to use `rate_card.publish`. |

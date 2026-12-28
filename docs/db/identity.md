@@ -253,7 +253,7 @@ How it stays up to date. When the Creator comes back from the Stripe setup, and 
 
 A rule that the application applies, not the database: a Creator can sign a Contract if `creators.status = 'active'`, `transfers_status = 'active'` and `payouts_enabled` is true.
 
-The account is Express, in Mexico, with the `transfers` capability and manual payouts. The Stripe key that creates it is idempotent per Creator, so two simultaneous calls open only one.
+The account is Express, in Mexico, with manual payouts and the `transfers` and `card_payments` capabilities: in Mexico, Stripe does not give the first without the second, which is not used. The Stripe key that creates it is idempotent per Creator, so two simultaneous calls open only one.
 
 - **Why `transfers_status` and not `charges_enabled`.** Stripe calculates `charges_enabled` from `card_payments` or `transfers`. With [separate charges and transfers](money.md#how-it-fits-stripe-connect), what matters is `transfers`.
 - **Why the account is read instead of applying the event.** Stripe does not guarantee the order of its events. If each one triggers a read and the row is overwritten with the answer, the order of arrival stops mattering.

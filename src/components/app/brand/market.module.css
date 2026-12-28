@@ -1,0 +1,52 @@
+/* Campaigns for creators: the list beside the open one, split by hairlines instead of cards. */
+.layout {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  display: grid;
+  gap: 1.5rem;
+}
+.layout button, .row, .add { transition: transform 140ms var(--ease-out), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.layout button:active, .row:active, .add:active { transform: scale(0.97); }
+
+.side { min-width: 0; display: grid; gap: 0.6rem; align-content: start; }
+.sideHead { display: flex; align-items: center; justify-content: space-between; padding-left: 0.75rem; }
+.sideHead h2 { font-size: 0.95rem; font-weight: 640; letter-spacing: -0.02em; }
+.side > p { padding-left: 0.75rem; }
+.list { display: flex; gap: 0.25rem; overflow-x: auto; }
+.list li { flex: 0 0 auto; max-width: 14rem; }
+.row { display: grid; gap: 0.1rem; padding: 0.6rem 0.75rem; border-radius: 12px; }
+.row:focus-visible { outline: 2px solid var(--color-action); outline-offset: -2px; }
+.row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; font-weight: 580; }
+.row[aria-current] { background: var(--color-action-tint); }
+.more { justify-self: start; padding: 0.4rem 0.75rem; font-size: 0.8rem; color: var(--color-ink-muted); }
+
+.status { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--color-ink-muted); }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a9b2ca; }
+.published::before { background: #16a34a; }
+.draft::before { background: transparent; box-shadow: inset 0 0 0 1.5px #8a93ad; }
+
+.detail { min-width: 0; max-width: 56rem; }
+.detail fieldset { min-width: 0; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; }
+.facts dt { font-size: 0.8rem; color: var(--color-ink-muted); }
+.facts dd { font-weight: 580; font-variant-numeric: tabular-nums; }
+
+.section { display: grid; gap: 1rem; margin-top: 1.6rem; padding-top: 1.6rem; border-top: 1px solid var(--color-line); }
+.section > header h2 { font-size: 1rem; font-weight: 640; letter-spacing: -0.02em; }
+.section > header p { margin-top: 0.15rem; font-size: 0.8rem; color: var(--color-ink-muted); text-wrap: balance; }
+.section > div { min-width: 0; display: grid; gap: 1.1rem; }
+.brief { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; text-wrap: pretty; }
+
+@media (hover: hover) and (pointer: fine) {
+  .row:not([aria-current]):hover { background: #f3f5fc; }
+  .more:hover { color: var(--color-ink); }
+}
+@media (min-width: 1024px) {
+  .layout { grid-template-columns: 14rem minmax(0, 1fr); gap: 2.5rem; }
+  .side { margin-left: -0.75rem; }
+  .list { display: grid; overflow: visible; }
+  .list li { max-width: none; min-width: 0; }
+  .section { grid-template-columns: 8.5rem minmax(0, 1fr); gap: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layout button:active, .row:active, .add:active { transform: none; }
+}

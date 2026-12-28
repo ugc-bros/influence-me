@@ -858,6 +858,113 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/campaigns/{campaignId}/publish:
+    parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Campaigns]
+      summary: Publish a draft Campaign
+      description: Needs the `campaigns.manage` permission. Checks the draft against the current Rate card, which becomes its `rate_card_id`, and never changes its amounts. An `invite_only` Campaign does not count towards the limit of open Campaigns. For now, a Brand that never had a Subscription has the limit of the Basic Plan.
+      operationId: publishCampaign
+      responses:
+        "200":
+          description: The Campaign, with its new `status`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "400":
+          description: "The draft no longer fits the current Rate card: `invalid_offered_amount_cents`, `invalid_half_time` or `invalid_add_on_keys`. Edit it and try again."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller cannot read it. `rate_card_not_published`: there is no current Rate card."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`campaign_not_draft`: it was already published, closed or archived. `campaign_changed`: it was edited while it was being published. `canvas_minimum_not_met`: the Offered rate times `slots` is below the Canvas minimum, or half of it in half time. `brand_not_active`: the Brand is in onboarding, suspended or closed. `subscription_not_current`: the Subscription is past due, paused or ended. `open_campaign_limit_reached`: the Plan does not allow more open Campaigns."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/campaigns/{campaignId}/close:
+    parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Campaigns]
+      summary: Close a published Campaign
+      description: Needs the `campaigns.manage` permission. Its Candidacies do not change. It cannot be reopened.
+      operationId: closeCampaign
+      responses:
+        "200":
+          description: The Campaign, with its new `status`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller cannot read it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`campaign_not_published`: it is a draft, or it was already closed or archived."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/campaigns/{campaignId}/archive:
+    parameters:
+      - name: campaignId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Campaigns]
+      summary: Archive a draft or closed Campaign
+      description: Needs the `campaigns.manage` permission. Its `invited` and `pending` Candidacies become `expired`.
+      operationId: archiveCampaign
+      responses:
+        "200":
+          description: The Campaign, with its new `status`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `campaigns.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`campaign_not_found`: it does not exist, its identifier is not a UUID or the caller cannot read it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`campaign_not_archivable`: it is published, and has to be closed first, or it was already archived."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/rate-cards/current:
     get:
       tags: [Campaigns]

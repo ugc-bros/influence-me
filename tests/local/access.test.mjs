@@ -160,6 +160,9 @@ test("only the server runs its functions", async () => {
     }],
     ["create_campaign", { new_campaign: {}, new_add_on_keys: [] }],
     ["update_draft_campaign", { edited_id: randomUUID(), changes: {}, new_add_on_keys: null }],
+    ["publish_campaign", { published_id: randomUUID(), seen_updated_at: "2026-01-01", used_rate_card_id: randomUUID() }],
+    ["close_campaign", { closed_id: randomUUID() }],
+    ["archive_campaign", { archived_id: randomUUID() }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

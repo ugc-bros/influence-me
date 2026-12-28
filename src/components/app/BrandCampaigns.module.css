@@ -115,6 +115,7 @@
 
 .title {
   display: block;
+  overflow-wrap: anywhere;
   font-size: 0.95rem;
   font-weight: 640;
   letter-spacing: -0.02em;

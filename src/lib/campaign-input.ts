@@ -68,6 +68,15 @@ export const campaignRules = z.object({
 
 export type Terms = Pick<Choices, "kind" | "min_level"> & { half_time: boolean };
 
+/** Whether the Offered rate, for all the creators it looks for, reaches the Canvas minimum. */
+export function reachesMinimum(
+  card: RateCard,
+  { kind, half_time, offered_amount_cents, slots }: Terms & { offered_amount_cents: number; slots: number },
+) {
+  const total = offered_amount_cents * slots * (half_time ? 2 : 1);
+  return kind !== "canvas" || total >= card.canvas_campaign_min_cents;
+}
+
 /**
  * What a brand can offer for these terms, or null if they have no price. It never goes above
  * the standard price, which is also the default: to pay more there is the Brand bonus.

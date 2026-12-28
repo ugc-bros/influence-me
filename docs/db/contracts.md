@@ -53,6 +53,25 @@ Only a draft can be edited. A draft belongs to its Brand: a Creator with a Candi
 
 An open Campaign has `visibility = 'open'` and `status = 'published'`.
 
+#### Status of a Campaign
+
+| From | To | What happens |
+| --- | --- | --- |
+| `draft` | `published` | It is checked first: see below. |
+| `published` | `closed` | It takes no new Applications or Invitations. Its Candidacies do not change, so the ones that wait can still be answered. |
+| `draft`, `closed` | `archived` | Its `invited` and `pending` Candidacies become `expired`. The accepted ones and the Contracts do not change. |
+
+Any other change is refused, and a Campaign is never reopened. Closing and archiving do not depend on the status of the Brand or its Subscription.
+
+To publish:
+
+- `brands.status` is `active`.
+- The Subscription is `trialing` or `active`, and the Brand has fewer open Campaigns than `max_open_campaigns` of its Plan version. An `invite_only` Campaign does not count and is not limited.
+- The Offered rate, half time and the Add-ons are valid in the current Rate card, which becomes the Campaign's. If they are not, the Brand corrects the draft: publishing never changes an amount.
+- A Canvas Campaign reaches the [Campaign minimum](catalog.md#rate_cards-).
+
+Temporary, until the API can start a Subscription and save a card: a Brand that never had a Subscription publishes with the limit of the current Basic Plan, and the card is not checked.
+
 `campaign_add_ons` (`campaign_id`, `add_on_key`) lists the Add-ons that the Campaign asks for; they are copied to the Contract when signing. The Brand defines them once, and they apply equally to every Creator in the Campaign. They are not negotiated with each Creator: the Contract is a template, and negotiating inside the platform would complicate the flow.
 
 ### `candidacies`
@@ -75,7 +94,7 @@ Values of `status`. While the Candidacy is waiting, the state says whose turn it
 | `pending` | It has a Price. An Application starts here; an Invitation gets here when the Creator answers with their Price. | The Brand |
 | `accepted` | The Brand accepted the Price. The Contract is drawn up. | |
 | `declined` | Whoever had the turn declined: the Creator the Invitation, or the Brand the Price. | |
-| `expired` | It expired without an answer. | |
+| `expired` | It expired without an answer, or its Campaign was archived. | |
 | `withdrawn` | Whoever started it withdrew it. | |
 | `contracted` | It has a Contract. | |
 

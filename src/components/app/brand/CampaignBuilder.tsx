@@ -31,6 +31,7 @@ import {
   subscribeWorkspaceProfile,
   type CreatorSocialId,
 } from "@/lib/workspace-preview";
+import { useBrands } from "./BrandProfileCard";
 import hub from "./hub.module.css";
 import styles from "./builder.module.css";
 
@@ -40,13 +41,18 @@ const PLATFORM_LABEL = { tiktok: "TikTok", instagram: "Instagram", youtube: "You
 const TIERS: CreatorTier[] = ["bronze", "silver", "gold"];
 
 // Three steps, one decision each: what to promote, the AI brief, then who,
-// where, how many and how much. Prefilled from the onboarding answers.
+// where, how many and how much. Prefilled from the brand.
 export function CampaignBuilder() {
   const [locale] = useLocale();
   const es = locale === "es";
   const router = useRouter();
   const account = useAccount();
-  const profile = useSyncExternalStore(subscribeWorkspaceProfile, readWorkspaceProfile, () => DEFAULT_WORKSPACE_PROFILE);
+  const sample = useSyncExternalStore(subscribeWorkspaceProfile, readWorkspaceProfile, () => DEFAULT_WORKSPACE_PROFILE);
+  const { brand } = useBrands(account);
+  // The profile saved in this browser is only for the demo. A real account has its own brand.
+  const profile = account.kind === "demo" || account.kind === "signed-out"
+    ? sample
+    : { brandName: brand?.name ?? "", brandWebsite: brand?.website_url ?? "", goal: "paid_ads", plannedCreators: 1 };
 
   const [step, setStep] = useState<Step>(0);
   const [url, setUrl] = useState<string | null>(null);
@@ -60,7 +66,7 @@ export function CampaignBuilder() {
   const [creators, setCreators] = useState<number | null>(null);
   const [launching, setLaunching] = useState(false);
 
-  // Until the brand edits them, the fields follow the onboarding answers.
+  // Until the brand edits them, the fields follow its profile.
   const productUrl = url ?? profile.brandWebsite;
   const chosenFormat: CampaignFormat = format ?? (profile.goal === "organic_canvas" ? "canvas" : "classic_ugc");
   const creatorCount = creators ?? Math.min(4, Math.max(1, profile.plannedCreators));
@@ -82,7 +88,7 @@ export function CampaignBuilder() {
       method: "POST",
       headers: { "content-type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
       body: JSON.stringify({
-        productUrl: productUrl || DEFAULT_WORKSPACE_PROFILE.brandWebsite,
+        productUrl,
         brandName: profile.brandName,
         format: chosenFormat,
         tier,
@@ -128,7 +134,7 @@ export function CampaignBuilder() {
           hooks: brief.hooks.filter((h) => h.script.trim()),
         },
         {
-          productUrl: productUrl || DEFAULT_WORKSPACE_PROFILE.brandWebsite,
+          productUrl,
           goal,
           videoCount: chosenFormat === "canvas" ? 30 : videos,
           weeklyPayoutCents: Math.max(1, Math.round(pay * 100)),
@@ -171,9 +177,8 @@ export function CampaignBuilder() {
             <section className={styles.section} aria-labelledby="builder-step">
               <h1 id="builder-step">{es ? "¿Qué quieres promocionar?" : "What do you want to promote?"}</h1>
               <p className={styles.lead}>
-                {es
-                  ? `Usamos tu onboarding de ${profile.brandName}. Cambia lo que quieras.`
-                  : `We used your ${profile.brandName} onboarding. Change anything you like.`}
+                {profile.brandName && (es ? `Usamos el perfil de ${profile.brandName}. ` : `We used the ${profile.brandName} profile. `)}
+                {es ? "Cambia lo que quieras." : "Change anything you like."}
               </p>
               <label className={hub.field}>
                 <span>{es ? "Link del producto" : "Product link"}</span>

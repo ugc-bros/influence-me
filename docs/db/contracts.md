@@ -51,7 +51,7 @@ The API accepts an Offered rate from the lower limit to the standard price of th
 
 Only a draft can be edited. A draft belongs to its Brand: a Creator with a Candidacy reads the Campaign only once it is published.
 
-An open Campaign has `visibility = 'open'` and `status = 'published'`.
+An open Campaign has `visibility = 'open'` and `status = 'published'`. Besides its Brand, the Creators whose Level reaches `min_level` read it, unless they are suspended or banned. Temporary, until Verification exists: a Creator who is not `active` yet reads them and applies too.
 
 #### Status of a Campaign
 
@@ -97,6 +97,13 @@ Values of `status`. While the Candidacy is waiting, the state says whose turn it
 | `expired` | It expired without an answer, or its Campaign was archived. | |
 | `withdrawn` | Whoever started it withdrew it. | |
 | `contracted` | It has a Contract. | |
+
+Applying. A Creator applies to an open Campaign that they can read, once, and the Candidacy starts as `pending` with their Price:
+
+- The band is the one of the Creator's own Level and the Campaign's kind, in the Campaign's Rate card (`campaigns.rate_card_id`), not in the current one.
+- A half-time Campaign takes only the `half_time_cents` of its minimum Level, whatever the Level of the Creator.
+- A Creator who was invited does not apply: they answer the Invitation.
+- Temporary: `band_max_cents` also limits a Gold Creator with a verified price, until there are Contracts to count.
 
 Fair distribution and the daily limit of invitations are counted over the rows with `origin = 'invitation'`.
 

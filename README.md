@@ -250,18 +250,15 @@ pnpm dlx @aws-amplifygen3/adapter-nextjs@1.1.0
    ```bash
    aws amplifygen3 app list
    ```
-2. Create the Amplify Gen 3 app and connect first-party integrations with least-privilege IAM permissions.
+2. Create the app, add its backend and connect Bedrock and S3. The bucket must already exist ([what it needs](#video-limits-and-retention)).
    ```bash
-   aws amplifygen3 create --name influence-me
-   aws amplifygen3 integration connect bedrock --name influence_ai --app influence-me --env preview
-   aws amplifygen3 var set AI_MODEL_ID us.anthropic.claude-sonnet-4-20250514-v1:0 -e preview
-   # Optional: connect an existing S3 bucket for direct video uploads
-   aws amplifygen3 integration connect s3 --name influence_videos --id <your-bucket-name> --env preview
+   aws amplifygen3 create --name onset
+   aws amplifygen3 app edit --app onset --backend add
+   aws amplifygen3 integration connect bedrock --name onset-ai --app onset --arn arn:aws:bedrock:us-east-1:<account-id>:inference-profile/global.amazon.nova-2-lite-v1:0 --env preview --env production
+   aws amplifygen3 integration connect s3 --name onset-media --app onset --id <your-bucket-name> --env preview --env production
    ```
-3. Deploy to `preview` (applies `migrations/*.sql` automatically):
-   ```bash
-   aws amplifygen3 deploy
-   ```
+3. With the repository connected, push to the branch that `preview` follows. The push creates the database and applies `migrations/*.sql`. A push never adds the backend to an app that has none, so step 2 comes first.
+4. Check that `<preview URL>/health` answers 200.
 
 ---
 

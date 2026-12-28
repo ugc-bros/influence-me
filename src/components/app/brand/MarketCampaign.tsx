@@ -23,6 +23,7 @@ import type { RateCard } from "@/lib/first-campaign";
 import { useLocale } from "@/lib/i18n";
 import { useBrands } from "./BrandProfileCard";
 import { PageHeader } from "./bits";
+import { CampaignCandidacies } from "./CampaignCandidacies";
 import { marketplace } from "./MarketCampaigns";
 import { StatusText, useWorkspace } from "./MarketWorkspace";
 import hub from "./hub.module.css";
@@ -249,13 +250,9 @@ function CampaignFacts({ campaign, niches }: { campaign: Campaign; niches: Catal
   return (
     <>
       <div className="mt-6">{facts(main)}</div>
-      {campaign.status === "published" && (
-        <Section title={es ? "Creadores" : "Creators"}>
-          <p className={hub.muted}>
-            {es ? "Los creadores todavía no pueden postularse: esa parte de Onset aún no está lista." : "Creators cannot apply yet: that part of Onset is not ready."}
-          </p>
-        </Section>
-      )}
+      <Section title={es ? "Creadores" : "Creators"} hint={es ? "Quién se postuló y a quién invitaste." : "Who applied and who you invited."}>
+        <CampaignCandidacies campaign={campaign} />
+      </Section>
       <Section title="Brief"><p className={styles.brief}>{campaign.brief}</p></Section>
       <Section title={es ? "Condiciones" : "Terms"}>{facts(more)}</Section>
     </>

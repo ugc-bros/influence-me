@@ -187,7 +187,7 @@ test("the database refuses what would break money, contracts and records", async
 });
 
 test("a real commit refuses an obligation without its subtype", async () => {
-  await assert.rejects(sql("insert into obligations (obligation_kind) values ('period')"), /23514/);
+  await assert.rejects(sql("insert into obligations (obligation_kind) values ('period')"), { code: "23514" });
 });
 
 test("every kind of obligation has its table, composite key and trigger", async () => {
@@ -215,7 +215,7 @@ test("two simultaneous allocations cannot exceed the movement", async () => {
     select pg_sleep(2); commit;`);
   const results = await Promise.allSettled([allocation("tax"), allocation("processing")]);
   assert.deepEqual(results.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
-  assert.match(results.find((r) => r.status === "rejected").reason.message, /23514/);
+  assert.equal(results.find((r) => r.status === "rejected").reason.code, "23514");
   const [{ total }] = await sql(`select sum(a.amount_cents)::int as total from movement_allocations a
     join money_movements m on m.id = a.movement_id where m.stripe_object_id = 'ch_${tag}'`);
   assert.equal(Number(total), 700);

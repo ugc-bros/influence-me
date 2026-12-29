@@ -1,28 +1,46 @@
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
-import { promisify } from "node:util";
 import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import pg from "pg";
 
 function local(...args) {
   return JSON.parse(execFileSync("aws", ["amplifygen3", "local", ...args, "--output", "json"],
     { encoding: "utf8", env: { ...process.env, AWS_PAGER: "" } })).data;
 }
 
-/** Runs SQL on the local database as its administrator, who skips row policies. */
-async function sql(statement) {
-  const { stdout } = await promisify(execFile)("aws", ["amplifygen3", "local", "db", "query", statement, "--output", "json"],
-    { encoding: "utf8", env: { ...process.env, AWS_PAGER: "" } });
-  return JSON.parse(stdout || "null");
-}
-
 // Always resolve the current project's local stack. Never use hosted env vars.
-const { endpoint, publishable_key: key, mail } = local("status");
+const { endpoint, publishable_key: key, mail, db_url } = local("status");
 assert.match(endpoint, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
 assert.equal(key, "hpk_v1.local");
 assert.match(mail.ui, /^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
+const database = new URL(db_url);
+assert.match(database.hostname, /^(localhost|127\.0\.0\.1)$/);
+const connection = {
+  host: database.hostname, port: Number(database.port), user: decodeURIComponent(database.username),
+  database: database.pathname.slice(1), password: readFileSync(".secrets/db_password", "utf8").trim(),
+  types: { getTypeParser: () => (value) => value }, // Every value stays as the text that Postgres sends.
+};
+
+/**
+ * Runs SQL on the local database as its administrator, who skips row policies.
+ * Returns the rows of the last statement that has any. It connects directly because `aws` takes
+ * almost a second of CPU per query, and each time anew so that no transaction is left open.
+ */
+async function sql(statement) {
+  const client = new pg.Client(connection);
+  await client.connect();
+  try {
+    const results = [await client.query(statement)].flat();
+    return results.findLast((result) => result.fields.length)?.rows ?? [];
+  } finally {
+    await client.end();
+  }
+}
+
 const makeClient = () => createClient(endpoint, key);
 const anon = makeClient();
 const authAdmin = createServerAdmin({ baseUrl: endpoint + "/auth" });

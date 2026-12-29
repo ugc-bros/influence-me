@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, FilePen, Megaphone, Plus } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, FilePen, FileText, Megaphone, Plus } from "lucide-react";
 import { Loading } from "@/app/onboarding/CreatorParts";
+import { callApi } from "@/lib/api-client";
 import { kinds, pesos } from "@/lib/brand-onboarding";
+import { waitsFor, type Contract } from "@/lib/contract-view";
 import { useLocale } from "@/lib/i18n";
 import type { Account } from "@/lib/use-account";
 import { PageHeader } from "./bits";
@@ -18,6 +21,15 @@ export function BrandHomeLive({ account }: { account: Account }) {
   const lang = es ? 1 : 0;
   const { brand, loaded, code: brandCode, onRetry } = useBrands(account);
   const { data, isFetching, refetch } = useMarketCampaigns(brand?.id);
+  const signing = useQuery({
+    queryKey: ["brand-home-contracts", brand?.id],
+    queryFn: () => callApi<{ contracts: Contract[] }>(`/api/v1/brands/${brand?.id}/contracts`).catch(() => ({ data: undefined, code: "internal" })),
+    enabled: brand !== undefined,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const contracts = signing.data?.data?.contracts;
+  const toSign = contracts?.filter((contract) => waitsFor(contract, "brand")).length ?? 0;
   const campaigns = data?.data?.campaigns;
   const drafts = campaigns?.filter(({ status }) => status === "draft") ?? [];
   const published = campaigns?.filter(({ status }) => status === "published") ?? [];
@@ -68,13 +80,32 @@ export function BrandHomeLive({ account }: { account: Account }) {
             <div className={hub.cardHead}>
               <h2 id="home-today">{es ? "Para hoy" : "For today"}</h2>
             </div>
-            {drafts.length === 0 ? (
+            {!contracts && (
+              <Loading code={signing.isFetching ? undefined : signing.data?.code} what={["your contracts", "tus contratos"]} onRetry={() => signing.refetch()} />
+            )}
+            {contracts && drafts.length === 0 && toSign === 0 && (
               <div className={hub.empty}>
                 <strong>{es ? "Todo al día" : "All caught up"}</strong>
-                <p>{es ? "No tienes borradores por publicar." : "You have no drafts to publish."}</p>
+                <p>{es ? "No tienes contratos por firmar ni borradores por publicar." : "You have no contracts to sign or drafts to publish."}</p>
               </div>
-            ) : (
+            )}
+            {(drafts.length > 0 || toSign > 0) && (
               <ul className={styles.tasks}>
+                {toSign > 0 && (
+                  <li className={styles.task}>
+                    <span className={styles.taskIcon} aria-hidden="true"><FileText size={20} /></span>
+                    <div className={styles.taskText}>
+                      <strong>{es ? `${toSign} ${toSign === 1 ? "contrato espera" : "contratos esperan"} tu firma` : `${toSign} ${toSign === 1 ? "contract waits" : "contracts wait"} for your signature`}</strong>
+                      <span>{es ? "Empieza cuando firman las dos partes." : "The work starts when both sides sign."}</span>
+                    </div>
+                    <div className={styles.taskActions}>
+                      <Link href="/app/brand/contracts" className={hub.quietBtn}>
+                        <span>{es ? "Leer y firmar" : "Read and sign"}</span>
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </li>
+                )}
                 {drafts.map(({ id, title, kind, slots }) => (
                   <li key={id} className={styles.task}>
                     <span className={styles.taskIcon} aria-hidden="true"><FilePen size={20} /></span>

@@ -93,6 +93,8 @@ try {
   await check("/app/brand/campaigns/cmp-orbit-ugc", 200, /App Walkthrough/);
   await check("/app/brand/campaigns/new", 200, /What do you want to promote/);
   await check("/app/brand/creators", 200, /8 vetted/);
+  await check("/app/brand/contracts", 200, /Contracts/);
+  await check("/app/creator/contracts", 200, /Contracts/);
   await check("/app/brand/calendar", 200, /from Filming to Published/);
   await check("/app/brand/results", 200, /Share report/);
   await check("/app/brand/payouts", 200, /Object with a reason/);

@@ -1536,7 +1536,7 @@ paths:
       operationId: getContractDocument
       responses:
         "200":
-          description: The document, with a URL to read it.
+          description: The document, with its text and a URL to its file.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ContractDocument" }
@@ -2599,7 +2599,7 @@ components:
                   rejection_reason: { type: [string, "null"], description: Only when `rejected`. }
     ContractDocument:
       type: object
-      required: [status, sha256, completed_at, template_version_id, signers, url]
+      required: [status, sha256, completed_at, template_version_id, signers, text, url]
       properties:
         status: { type: string, enum: [pending, completed, voided, expired] }
         sha256: { type: string, description: The hash of the file, in hexadecimal. }
@@ -2614,7 +2614,8 @@ components:
               party: { type: string, enum: [brand, creator] }
               method: { type: string }
               signed_at: { type: string, format: date-time }
-        url: { type: string, format: uri, description: "Reads the document, as plain text, for 2 minutes." }
+        text: { type: string, description: "What both sides sign, as plain text. The server checks it against `sha256`." }
+        url: { type: string, format: uri, description: "Reads the file of the document for 2 minutes." }
     RateCard:
       type: object
       required: [id, version, valid_from, canvas_campaign_min_cents, level_rates, add_ons]

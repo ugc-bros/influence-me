@@ -233,6 +233,9 @@ export function LiveOpportunities({ account }: { account: Account }) {
                   <Check size={18} aria-hidden="true" />
                   <strong>{es ? "Tu candidatura" : "Your candidacy"}: {statuses[chosen.status][lang]}</strong>
                 </div>
+                {(chosen.status === "accepted" || chosen.status === "contracted") && (
+                  <Link href="/app/creator/contracts" className={hub.textLink}>{es ? "Ver tus contratos" : "See your contracts"}</Link>
+                )}
                 {chosen.origin === "application" && chosen.status === "pending" && <End id={chosen.id} action="withdraw" onAnswer={refetch} />}
               </div>
             ) : (

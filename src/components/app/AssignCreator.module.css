@@ -58,6 +58,15 @@
   border-radius: 12px;
 }
 
+/* The answers go below the name when they do not fit beside it. */
+.answers {
+  flex-wrap: wrap;
+}
+
+.answers .creatorText {
+  flex-basis: 11rem;
+}
+
 .creator:has(input) {
   cursor: pointer;
 }

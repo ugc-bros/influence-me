@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Clapperboard,
+  FileText,
   LayoutDashboard,
   Megaphone,
   Menu,
@@ -102,6 +103,12 @@ const BRAND_SECTIONS: readonly NavSection[] = [
         icon: Users,
       },
       {
+        href: "/app/brand/contracts",
+        labelEn: "Contracts",
+        labelEs: "Contratos",
+        icon: FileText,
+      },
+      {
         href: "/app/brand/calendar",
         labelEn: "Calendar",
         labelEs: "Calendario",
@@ -166,6 +173,12 @@ const CREATOR_SECTIONS: readonly NavSection[] = [
         labelEs: "Campañas",
         icon: Sparkles,
         badge: "3",
+      },
+      {
+        href: "/app/creator/contracts",
+        labelEn: "Contracts",
+        labelEs: "Contratos",
+        icon: FileText,
       },
       {
         href: "/app/creator/submissions",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Problem } from "@/app/onboarding/CreatorFields";
@@ -41,7 +42,8 @@ const refusals: Record<string, Text> = {
   creator_below_min_level: ["That creator does not reach the minimum level of the campaign.", "Ese creador no llega al nivel mínimo de la campaña."],
   candidacy_exists: ["That creator already applied or was invited to this campaign.", "Ese creador ya se postuló o ya fue invitado a esta campaña."],
   daily_invitation_limit_reached: ["You reached the invitations of your plan for today. Try again tomorrow.", "Llegaste a las invitaciones de tu plan por hoy. Intenta de nuevo mañana."],
-  brand_not_active: ["Your brand has to be active to invite.", "Tu marca tiene que estar activa para invitar."],
+  brand_not_active: ["Your brand has to be active to do this.", "Tu marca tiene que estar activa para hacer esto."],
+  creator_suspended: ["That creator is suspended and cannot take contracts.", "Ese creador está suspendido y no puede tomar contratos."],
   subscription_not_current: ["Your subscription is not up to date.", "Tu suscripción no está al corriente."],
   campaign_not_published: ["Only a published campaign takes invitations.", "Solo una campaña publicada recibe invitaciones."],
   permission_required: ["Your role in the brand does not allow this.", "Tu rol en la marca no permite esto."],
@@ -88,6 +90,14 @@ export function CampaignCandidacies({ campaign }: { campaign: Campaign }) {
     setBusy(false);
   }
 
+  function accept({ id, creator, proposed_amount_cents }: Candidacy) {
+    const price = pesos(proposed_amount_cents ?? 0, lang);
+    const question = es
+      ? `¿Aceptar el precio de ${creator.display_name}, ${price}? Se redactará el contrato para que lo firmen las dos partes y no podrás deshacerlo.`
+      : `Accept the price of ${creator.display_name}, ${price}? The contract will be drawn up for both sides to sign, and you cannot undo it.`;
+    if (window.confirm(question)) send(`/api/v1/candidacies/${id}/accept`, undefined, es ? "Contrato listo para firmar" : "Contract ready to sign");
+  }
+
   function answer(action: keyof typeof answers, { id, creator }: Candidacy) {
     const { ask, done } = answers[action];
     const question = `${ask[lang]} ${creator.display_name}?${es ? " No podrás invitarlo de nuevo a esta campaña." : " You cannot invite them to this campaign again."}`;
@@ -109,7 +119,7 @@ export function CampaignCandidacies({ campaign }: { campaign: Campaign }) {
           {candidacies.map((candidacy) => {
             const { id, creator, origin, status, proposed_amount_cents } = candidacy;
             return (
-              <li key={id} className={rows.creator}>
+              <li key={id} className={`${rows.creator} ${rows.answers}`}>
                 <span className={rows.avatar} aria-hidden="true">{initialsOf(creator.display_name)}</span>
                 <span className={rows.creatorText}>
                   <span className={rows.creatorName}><strong>{creator.display_name}</strong><TierBadge tier={creator.level} /></span>
@@ -120,6 +130,15 @@ export function CampaignCandidacies({ campaign }: { campaign: Campaign }) {
                     {proposed_amount_cents !== null && ` · ${es ? "Su precio" : "Their price"}: ${pesos(proposed_amount_cents, lang)}`}
                   </span>
                 </span>
+                {status === "pending" && (
+                  <button type="button" className={hub.blueBtn} disabled={busy} aria-label={`${es ? "Aceptar" : "Accept"} ${creator.display_name}`}
+                    onClick={() => accept(candidacy)}>{es ? "Aceptar" : "Accept"}</button>
+                )}
+                {(status === "accepted" || status === "contracted") && (
+                  <Link href="/app/brand/contracts" className={hub.quietBtn} aria-label={`${es ? "Ver el contrato de" : "See the contract of"} ${creator.display_name}`}>
+                    {es ? "Ver contrato" : "See contract"}
+                  </Link>
+                )}
                 {status === "pending" && (
                   <button type="button" className={hub.quietBtn} disabled={busy} aria-label={`${answers.decline.label[lang]} ${creator.display_name}`}
                     onClick={() => answer("decline", candidacy)}>{answers.decline.label[lang]}</button>

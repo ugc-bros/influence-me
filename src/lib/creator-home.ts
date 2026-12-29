@@ -3,7 +3,6 @@
 import type { Text } from "./creator-onboarding";
 
 /** What the API answers, only with the fields that the screens use. */
-export type Contract = { id: string; candidacy_id: string; status: string };
 export type Deliverable = { id: string; sequence: number; due_at: string; status: string };
 export type Period = { status: string; agreed_pay_cents: number; validated_pay_cents: number | null };
 export type Payout = {

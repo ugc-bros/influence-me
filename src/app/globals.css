@@ -221,6 +221,21 @@
   }
 }
 
+/* Phones and small tablets, shared by every screen. */
+@media (max-width: 960px) {
+  /* Below 16px iOS zooms the page on focus and never zooms back. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [inputmode="numeric"][maxlength="6"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* The page behind a dialog stays still. */
+  body:has([aria-modal="true"]) {
+    overflow: hidden;
+  }
+}
+
 /* Native React 19 / Next.js 16 View Transitions */
 ::view-transition {
   pointer-events: none;

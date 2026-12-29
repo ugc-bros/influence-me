@@ -354,17 +354,51 @@
 }
 
 @media (max-width: 640px) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .search {
+    flex-basis: 100%;
+    height: 44px;
   }
 
   .head {
-    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 0.7rem;
+    align-items: start;
   }
 
-  .price {
-    grid-column: 1 / -1;
-    justify-items: start;
+  .stats {
+    padding-inline: 0.6rem;
+  }
+
+  .stats dt {
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  .stats > div {
+    display: grid;
+    align-content: space-between;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .inviteBtn,
+  .invitedBtn {
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    height: 44px;
+    font-size: 0.86rem;
+  }
+
+  .kitLink {
+    min-height: 44px;
+    padding-right: 0.4rem;
+    font-size: 0.84rem;
+  }
+
+  .inviteOption {
+    min-height: 56px;
   }
 }
 

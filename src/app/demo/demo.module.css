@@ -681,6 +681,15 @@
   .nextStrip {
     padding: 1.05rem 1.15rem;
   }
+
+  .actionRow {
+    width: 100%;
+  }
+
+  .actionRow > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -629,6 +629,45 @@
   .pickerWrap,
   .filterBtn {
     width: 100%;
-    justify-content: space-between;
+  }
+
+  .header,
+  .primaryCta {
+    width: 100%;
+  }
+
+  .primaryCta {
+    justify-content: center;
+  }
+
+  .pickerMenu {
+    left: 0;
+  }
+
+  .chevron {
+    margin-left: auto;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  .identity {
+    align-items: flex-start;
+  }
+
+  /* These rows wrap; the dots would be left hanging. */
+  .dot {
+    display: none;
+  }
+
+  .metaLine {
+    column-gap: 0.6rem;
+  }
+
+  .openKitBtn {
+    width: 100%;
+    height: 44px;
+    justify-content: center;
   }
 }

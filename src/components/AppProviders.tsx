@@ -28,6 +28,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           {children}
           <Toaster
             position="bottom-center"
+            mobileOffset={{ bottom: "calc(var(--tab-bar, env(safe-area-inset-bottom)) + 14px)" }}
             toastOptions={{
               style: {
                 fontFamily: "var(--font-landing)",

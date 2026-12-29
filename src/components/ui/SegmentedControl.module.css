@@ -194,3 +194,29 @@
   background: rgb(221 247 108 / 0.2);
   color: var(--color-lime);
 }
+
+/* ============================================================
+   PHONES: options keep their size and the rail scrolls sideways
+   ============================================================ */
+@media (max-width: 960px) {
+  .railStudio {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .railStudio::-webkit-scrollbar {
+    display: none;
+  }
+  .railStudio.sizeSm {
+    height: 42px;
+  }
+  .railStudio .btn {
+    flex: 1 0 auto;
+  }
+  .railStudio.fullWidth {
+    grid-auto-columns: minmax(max-content, 1fr);
+  }
+  .railPill.sizeSm .btn {
+    min-height: 36px;
+  }
+}

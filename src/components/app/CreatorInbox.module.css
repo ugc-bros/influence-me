@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.05rem;
   font-family: var(--font-landing);
 }
@@ -2378,10 +2379,24 @@
   }
   .mobileThreadOpen .threadPane {
     display: flex;
-    min-height: 540px;
   }
   .mobileBackBtn {
     display: grid;
+  }
+
+  /* An open thread owns the screen: the reply box stays above the tab bar. */
+  .page:has(.mobileThreadOpen) .header {
+    display: none;
+  }
+
+  .mobileThreadOpen {
+    height: calc(100dvh - 56px - var(--tab-bar, 0px) - 2rem);
+    min-height: 420px;
+  }
+
+  .mobileBackBtn {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -2389,12 +2404,12 @@
   .headerActions {
     width: 100%;
   }
-  .channelPickerWrap {
-    width: 100%;
-  }
   .channelPickerBtn {
     width: 100%;
-    justify-content: space-between;
+  }
+
+  .pickerChevron {
+    margin-left: auto;
   }
   .channelPickerMenu {
     left: 0;
@@ -2435,5 +2450,124 @@
   .slimInput {
     width: 100%;
     flex: 1 1 100%;
+  }
+
+  /* The row wraps here, so a separator dot would be left hanging. */
+  .headerSub {
+    column-gap: 0.75rem;
+  }
+
+  .headerSub .metaDot {
+    display: none;
+  }
+
+  /* Filter and main action on one row, the two tabs below. */
+  .channelPickerWrap {
+    flex: 1 1 auto;
+  }
+
+  .channelPickerMenu {
+    right: auto;
+    min-width: min(280px, calc(100vw - 2rem));
+  }
+
+  .channelPickerBtn,
+  .headerActions .primaryBtn {
+    height: 44px;
+    white-space: nowrap;
+  }
+
+  .headerActions > [role="group"] {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
+  .postShowcase {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding: 0.75rem;
+  }
+
+  .showcaseThumb {
+    width: 40px;
+    height: 50px;
+  }
+
+  .showcaseTitle {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 0.94rem;
+    white-space: normal;
+  }
+
+  .showcaseMetaRow .metaDot {
+    display: none;
+  }
+
+  .showcaseActions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .botModeChip {
+    height: 40px;
+  }
+
+  .viewPostIconBtn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .nestedStream {
+    padding: 1rem 0.85rem;
+  }
+
+  .closeBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .modalBackdrop {
+    align-items: end;
+    padding: 0.65rem 0.65rem calc(0.65rem + env(safe-area-inset-bottom));
+  }
+
+  .modalFoot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+
+  .modalFootBtns > * {
+    height: 44px;
+  }
+
+  .modalFootBtns > * {
+    white-space: nowrap;
+  }
+
+  .ghostSmallBtn {
+    white-space: nowrap;
+  }
+
+  .modalFootBtns > :first-child {
+    flex: 0 1 auto;
+  }
+
+  .knowledgeCol,
+  .productList,
+  .productCard,
+  .studioCard,
+  .simCard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studioCardHead {
+    flex-wrap: wrap;
+  }
+
+  .productTitleRow {
+    flex-wrap: wrap;
   }
 }

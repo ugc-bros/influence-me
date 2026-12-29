@@ -1013,7 +1013,8 @@
   box-shadow:
     0 32px 76px -20px rgba(15, 22, 54, 0.38),
     0 4px 14px -4px rgba(15, 22, 54, 0.08);
-  overflow: hidden;
+  max-height: 92dvh;
+  overflow-y: auto;
   display: grid;
   animation: modalIn 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -1485,8 +1486,46 @@
 }
 
 @media (max-width: 720px) {
+
+  /* The lead figure takes the row; the other two share the next one. */
   .kpiCards {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .kpiCard {
+    align-items: stretch;
+    padding: 0.85rem 0.95rem;
+  }
+
+  .kpiCard:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .kpiCard:first-child .kpiIcon {
+    align-self: center;
+  }
+
+  .kpiCard:not(:first-child) .kpiIcon {
+    display: none;
+  }
+
+  .kpiCard:not(:first-child) .kpiBody {
+    align-content: space-between;
+  }
+
+  .kpiCard:not(:first-child) .kpiTopLine,
+  .metricValRow {
+    flex-wrap: wrap;
+  }
+
+  .kpiCard:not(:first-child) .metricValRow strong {
+    font-size: 1.4rem;
+  }
+
+  .metricLabel,
+  .metricSub {
+    white-space: normal;
   }
 }
 
@@ -1502,7 +1541,10 @@
   }
   .channelPickerBtn {
     width: 100%;
-    justify-content: space-between;
+  }
+
+  .pickerChevron {
+    margin-left: auto;
   }
   .channelPickerMenu {
     left: 0;
@@ -1537,7 +1579,7 @@
   }
   .modalBackdrop {
     align-items: end;
-    padding: 0.65rem;
+    padding: 0.65rem 0.65rem calc(0.65rem + env(safe-area-inset-bottom));
   }
   .composerModal {
     max-height: 90dvh;
@@ -1562,6 +1604,50 @@
   .composerFootBtns > * {
     flex: 1;
     justify-content: center;
+  }
+
+  /* The row wraps here, so a separator dot would be left hanging. */
+  .headerSub {
+    column-gap: 0.75rem;
+  }
+
+  .headerSub .metaDot {
+    display: none;
+  }
+
+  .channelPickerBtn,
+  .ghostBtn,
+  .primaryBtn {
+    height: 44px;
+    white-space: nowrap;
+  }
+
+  .ghostBtn {
+    flex: 0 1 auto;
+  }
+
+  .postCard {
+    padding: 0.75rem;
+  }
+
+  .textLink {
+    min-height: 44px;
+  }
+
+  .closeBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .composerFoot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+
+  .scheduleSubmitBtn,
+  .composerFootBtns > * {
+    height: 44px;
   }
 }
 

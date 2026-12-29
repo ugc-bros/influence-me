@@ -1068,7 +1068,7 @@ export function CreatorLandingClient({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-sm font-medium text-ink-muted">
                     {queueChannels.length}{" "}
                     {es

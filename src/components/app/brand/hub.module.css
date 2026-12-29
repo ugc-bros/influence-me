@@ -3,6 +3,7 @@
 
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
   font-family: var(--font-landing);
   color: var(--color-ink);
@@ -438,5 +439,83 @@
   .blueBtn,
   .quietBtn {
     transition: none;
+  }
+}
+
+/* ---------- Phones: thumb-size targets, full-width actions, bottom sheets ---------- */
+
+@media (max-width: 720px) {
+  .page {
+    gap: 1rem;
+  }
+
+  .headerSub {
+    gap: 0.1rem 0.8rem;
+  }
+
+  .metaDot {
+    display: none;
+  }
+
+  .headerActions {
+    width: 100%;
+  }
+
+  .headerActions > .primaryBtn,
+  .headerActions > .ghostBtn {
+    flex: 1 1 auto;
+  }
+
+  .ghostBtn,
+  .primaryBtn,
+  .blueBtn,
+  .quietBtn {
+    height: 44px;
+    font-size: 0.88rem;
+  }
+
+  .iconBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* A taller hit area that does not move the text around it. */
+  .textLink {
+    padding-block: 0.7rem;
+    margin-block: -0.7rem;
+    font-size: 0.86rem;
+  }
+
+  .card {
+    padding: 1rem;
+    border-radius: 18px;
+  }
+
+  .dialogBackdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .dialog {
+    --sheet-end: calc(1rem + env(safe-area-inset-bottom));
+    width: 100%;
+    max-height: 92dvh;
+    padding: 1.1rem 1.1rem var(--sheet-end);
+    border-radius: 22px 22px 0 0;
+    overscroll-behavior: contain;
+  }
+
+  /* The main action stays in reach while the form scrolls. */
+  .dialog .actions {
+    position: sticky;
+    bottom: calc(-1 * var(--sheet-end));
+    margin: 0 -1.1rem calc(-1 * var(--sheet-end));
+    padding: 0.75rem 1.1rem var(--sheet-end);
+    background: #ffffff;
+    border-top: 1px solid #eef2f9;
+  }
+
+  .dialog .actions > * {
+    flex: 1 1 auto;
   }
 }

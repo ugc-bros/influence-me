@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
   font-family: var(--font-landing);
 }
@@ -155,6 +156,7 @@
    ============================================================ */
 .toolbarWrap {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
 }
 
@@ -1440,7 +1442,10 @@
   }
   .filterActionBtn {
     width: 100%;
-    justify-content: space-between;
+  }
+
+  .pickerChevron {
+    margin-left: auto;
   }
   .filterPopover,
   .pickerMenu {
@@ -1455,10 +1460,71 @@
   .drawerPanel {
     border-radius: 20px 20px 0 0;
     margin-top: auto;
-    height: 90dvh;
+    height: auto;
+    max-height: 90dvh;
     width: 100%;
   }
-  .specsGrid {
-    grid-template-columns: minmax(0, 1fr);
+  .aiPitchBtn {
+    white-space: nowrap;
+  }
+
+  /* The row wraps here, so a separator dot would be left hanging. */
+  .headerSub {
+    column-gap: 0.75rem;
+  }
+
+  .headerSub .metaDot {
+    display: none;
+  }
+
+  .ghostBtn,
+  .invitesCtaBtn {
+    height: 44px;
+    white-space: nowrap;
+  }
+
+  /* Both menus open under the pair of buttons, at full width. */
+  .actionGroup {
+    position: relative;
+  }
+
+  .pickerWrap {
+    position: static;
+  }
+
+  .dealCard {
+    padding: 1rem;
+  }
+
+  .dealHead {
+    gap: 0.4rem;
+  }
+
+  .bookmarkBtn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .footLeft .metaDot {
+    display: none;
+  }
+
+  .footBtns {
+    width: 100%;
+  }
+
+  .footBtns > * {
+    flex: 1;
+    justify-content: center;
+    height: 44px;
+  }
+
+  .closeBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .drawerFoot {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 }

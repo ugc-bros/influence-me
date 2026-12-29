@@ -265,6 +265,7 @@
 
 .face {
   position: absolute;
+  display: grid;
   right: 0.3rem;
   top: 0.3rem;
   border-radius: 50%;
@@ -525,27 +526,81 @@
   }
 
   .dayList {
-    flex-direction: row;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    overflow: visible;
     container-type: normal;
   }
 
-  .card {
-    width: 150px;
+  .media {
+    height: 116px;
   }
 
-  .media {
-    height: 110px;
+  /* An empty day is one line, so the week stays short. */
+  .day:has(.free) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .day:has(.free) .dayHead {
+    gap: 0.5rem;
+    padding-block: 0.5rem;
   }
 
   .free {
-    min-height: 44px;
+    place-items: center end;
+    border: 0;
+    padding-right: 0.3rem;
+  }
+
+  .day:has(.free) .dayList {
+    padding-bottom: 0;
   }
 
   .month {
     height: auto;
     grid-template-rows: auto;
     grid-auto-rows: 76px;
+  }
+}
+
+@media (max-width: 560px) {
+  .nav {
+    margin-right: auto;
+  }
+
+  .legend {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .legend::-webkit-scrollbar {
+    display: none;
+  }
+
+  .legend li {
+    flex: none;
+  }
+
+  .weekday {
+    padding: 0.4rem 0;
+    text-align: center;
+    font-size: 0.66rem;
+    letter-spacing: 0;
+  }
+
+  .cell {
+    padding: 2px;
+  }
+
+  .cellDate {
+    left: 4px;
+    top: 4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 0.25rem;
   }
 }
 

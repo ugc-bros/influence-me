@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
   font-family: var(--font-landing);
 }
@@ -1240,7 +1241,10 @@
   }
   .channelPickerBtn {
     width: 100%;
-    justify-content: space-between;
+  }
+
+  .pickerChevron {
+    margin-left: auto;
   }
   .channelPickerMenu {
     left: 0;
@@ -1253,9 +1257,81 @@
     justify-content: center;
   }
   .kpiGrid {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
   }
   .barLabel {
     font-size: 0.62rem;
+  }
+
+  /* The row wraps here, so a separator dot would be left hanging. */
+  .headerSub {
+    column-gap: 0.75rem;
+  }
+
+  .headerSub .metaDot {
+    display: none;
+  }
+
+  .channelPickerBtn,
+  .ghostBtn {
+    height: 44px;
+  }
+
+  .kpiCard {
+    align-items: stretch;
+    padding: 0.85rem 0.9rem;
+  }
+
+  .kpiIcon {
+    display: none;
+  }
+
+  .kpiBody {
+    align-content: space-between;
+  }
+
+  .kpiTopLine,
+  .metricValRow {
+    flex-wrap: wrap;
+  }
+
+  .metricValRow strong {
+    font-size: 1.4rem;
+  }
+
+  .metricLabel,
+  .metricSub {
+    white-space: normal;
+  }
+
+  /* Twelve dates do not fit: keep every other one, plus the selected bar. */
+  .barsRow:has(.barCol:nth-child(9)) .barCol:nth-last-child(even) .barLabel,
+  .barCol:has(+ .barColActive) .barLabel,
+  .barColActive + .barCol .barLabel {
+    visibility: hidden;
+  }
+
+  .barsRow .barCol.barColActive:nth-child(n):nth-child(n) .barLabel {
+    visibility: visible;
+  }
+
+  .clipRow {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+  }
+
+  .clipRank,
+  .clipMeta .metaDot {
+    display: none;
+  }
+
+  .clipMeta {
+    gap: 0.2rem 0.55rem;
+  }
+
+  .clipTitle {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
   }
 }

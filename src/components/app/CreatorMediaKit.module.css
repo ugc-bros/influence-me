@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
   font-family: var(--font-landing);
 }
@@ -970,8 +971,7 @@
 
 @media (max-width: 680px) {
   .fieldRow,
-  .channelGrid,
-  .clipsPickerGrid {
+  .channelGrid {
     grid-template-columns: minmax(0, 1fr);
   }
   .headerActions {
@@ -981,5 +981,28 @@
   .primaryBtn {
     flex: 1;
     justify-content: center;
+  }
+
+  /* The row wraps here, so a separator dot would be left hanging. */
+  .headerSub {
+    column-gap: 0.75rem;
+  }
+
+  .headerSub .metaDot {
+    display: none;
+  }
+
+  .ghostBtn,
+  .primaryBtn {
+    height: 44px;
+    white-space: nowrap;
+  }
+
+  .primaryBtn {
+    flex-basis: 100%;
+  }
+
+  .clipsPickerGrid {
+    gap: 0.55rem;
   }
 }

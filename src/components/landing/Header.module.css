@@ -109,6 +109,10 @@
   .logo { font-size: 1.8rem; gap: 6px; }
   .logo img { width: 28px; height: 28px; }
 }
+/* No room for logo and pill; the open menu carries the same link. */
+@media (max-width: 400px) {
+  .actions:has(.menuButton) .browse { display: none; }
+}
 @media (max-width: 355px) {
   .start svg { display: none; }
   .start { padding-inline: .72rem; }

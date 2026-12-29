@@ -251,7 +251,8 @@ export function CampaignBuilder() {
                 {brief.hooks.slice(0, 4).map((h, i) => (
                   <label key={i} className={styles.hook}>
                     <span aria-hidden="true">{i + 1}</span>
-                    <input
+                    <textarea
+                      rows={1}
                       aria-label={`Hook ${i + 1}`}
                       value={h.script}
                       onChange={(event) =>
@@ -371,7 +372,7 @@ export function CampaignBuilder() {
             {step > 0 ? (
               <button type="button" className={hub.quietBtn} onClick={() => setStep((step - 1) as Step)}>
                 <ArrowLeft size={15} aria-hidden="true" />
-                {es ? "Atrás" : "Back"}
+                <span className={styles.backLabel}>{es ? "Atrás" : "Back"}</span>
               </button>
             ) : (
               <span />

@@ -53,6 +53,8 @@ interface NavItem {
   badge?: string;
   badgeKey?: "reviews";
   exact?: boolean;
+  /** Also shown in the bottom tab bar on phones. */
+  tab?: boolean;
   children?: readonly { href: string; labelEn: string; labelEs: string }[];
 }
 
@@ -76,6 +78,7 @@ const BRAND_SECTIONS: readonly NavSection[] = [
         labelEs: "Inicio",
         icon: LayoutDashboard,
         exact: true,
+        tab: true,
       },
       {
         href: "/app/brand/reviews",
@@ -83,12 +86,14 @@ const BRAND_SECTIONS: readonly NavSection[] = [
         labelEs: "Revisar",
         icon: Clapperboard,
         badgeKey: "reviews",
+        tab: true,
       },
       {
         href: "/app/brand/campaigns",
         labelEn: "Campaigns",
         labelEs: "Campañas",
         icon: Megaphone,
+        tab: true,
         // Active campaigns hang under Campaigns, like channels in Buffer.
         children: DEMO_CAMPAIGNS.map((c) => ({
           href: `/app/brand/campaigns/${c.id}`,
@@ -113,6 +118,7 @@ const BRAND_SECTIONS: readonly NavSection[] = [
         labelEn: "Calendar",
         labelEs: "Calendario",
         icon: CalendarDays,
+        tab: true,
       },
       {
         href: "/app/brand/results",
@@ -141,12 +147,14 @@ const CREATOR_SECTIONS: readonly NavSection[] = [
         labelEs: "Inicio",
         icon: LayoutDashboard,
         exact: true,
+        tab: true,
       },
       {
         href: "/app/creator/calendar",
         labelEn: "Publish",
         labelEs: "Publicar",
         icon: CalendarDays,
+        tab: true,
       },
       {
         href: "/app/creator/inbox",
@@ -154,6 +162,7 @@ const CREATOR_SECTIONS: readonly NavSection[] = [
         labelEs: "Inbox",
         icon: MessageSquareText,
         badge: "3",
+        tab: true,
       },
       {
         href: "/app/creator/analytics",
@@ -173,6 +182,7 @@ const CREATOR_SECTIONS: readonly NavSection[] = [
         labelEs: "Campañas",
         icon: Sparkles,
         badge: "3",
+        tab: true,
       },
       {
         href: "/app/creator/contracts",
@@ -293,6 +303,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? pathname === item.href
       : pathname === item.href || pathname.startsWith(`${item.href}/`),
   );
+  const tabs = allItems.filter((item) => item.tab);
+  const topName =
+    (isCreator && demo && activeCreatorProfile?.name) || workspaceName;
   const topTitle = currentItem
     ? es
       ? currentItem.labelEs
@@ -331,6 +344,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
 
       <aside
+        id="app-sidebar"
         className={[
           styles.sidebar,
           styles.sidebarCreator,
@@ -665,11 +679,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className={styles.topBarLeft}>
             <button
               type="button"
-              aria-label={es ? "Abrir navegación" : "Open navigation"}
+              aria-label={
+                topName
+                  ? `${topName} · ${es ? "Abrir navegación" : "Open navigation"}`
+                  : es
+                    ? "Abrir navegación"
+                    : "Open navigation"
+              }
+              aria-controls="app-sidebar"
+              aria-expanded={drawerOpen}
               className={styles.mobileToggle}
               onClick={() => setDrawerOpen(true)}
             >
-              <Menu size={18} aria-hidden="true" />
+              <span className={styles.profileAvatar} aria-hidden="true">
+                {initials(topName)}
+              </span>
+              <strong>{topName}</strong>
             </button>
 
             {isCreator && demo && activeCreatorProfile ? (
@@ -749,6 +774,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </AnimatePresence>
         </div>
       </div>
+
+      <nav
+        className={styles.tabBar}
+        aria-label={es ? "Accesos rápidos" : "Quick navigation"}
+      >
+        {tabs.map(({ href, labelEn, labelEs, icon: Icon, badge, badgeKey }) => {
+          const count = badgeKey ? String(badges[badgeKey] || "") : demo ? badge : undefined;
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={currentItem?.href === href ? "page" : undefined}
+              className={styles.tab}
+            >
+              <span className={styles.tabIcon}>
+                <Icon size={21} aria-hidden="true" />
+                {count && <span className={styles.tabBadge}>{count}</span>}
+              </span>
+              <span>{es ? labelEs : labelEn}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          aria-controls="app-sidebar"
+          aria-expanded={drawerOpen}
+          data-current={currentItem?.tab ? undefined : "true"}
+          className={styles.tab}
+          onClick={() => setDrawerOpen(true)}
+        >
+          <span className={styles.tabIcon}>
+            <Menu size={21} aria-hidden="true" />
+          </span>
+          <span>{es ? "Más" : "More"}</span>
+        </button>
+      </nav>
     </div>
   );
 }

@@ -780,9 +780,7 @@
    RESPONSIVE BREAKPOINTS
    ============================================================ */
 @media (max-width: 860px) {
-  .clipGrid,
-  .pricingGrid,
-  .kpiRow {
+  .pricingGrid {
     grid-template-columns: minmax(0, 1fr);
   }
   .heroActions {
@@ -794,5 +792,50 @@
   }
   .escrowHint {
     justify-content: center;
+  }
+
+  .kpiRow {
+    gap: 0.5rem;
+  }
+
+  .kpiTile {
+    align-content: space-between;
+    padding: 0.75rem;
+  }
+
+  .kpiTile dt {
+    align-items: flex-start;
+    line-height: 1.25;
+  }
+
+  .kpiTile dt svg {
+    display: none;
+  }
+
+  .clipGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  /* The clip being watched takes the full row. */
+  .clipCard:has(.clipVideo) {
+    grid-column: 1 / -1;
+  }
+
+  .identity {
+    flex-basis: 100%;
+    align-items: flex-start;
+  }
+
+  .metaLine .dot {
+    display: none;
+  }
+
+  .metaLine {
+    column-gap: 0.7rem;
+  }
+
+  .hireBtn {
+    min-height: 48px;
   }
 }

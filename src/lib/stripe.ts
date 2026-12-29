@@ -50,10 +50,14 @@ export async function receiveEvent(
   return received;
 }
 
-/** Moves the Movement of a charge or a refund to its final state. A late event never moves it back. */
+/**
+ * Moves the Movement of a charge or a refund to its final state. A late event never moves it back.
+ * A refund can still fail after it succeeded, if the bank returns the money.
+ */
 export async function settleMovement({ data: { object } }: Stripe.Event) {
   if (!("object" in object) || (object.object !== "charge" && object.object !== "refund")) return;
   if (object.status !== "succeeded" && object.status !== "failed") return;
+  const from = object.object === "refund" && object.status === "failed" ? ["pending", "succeeded"] : ["pending"];
   serverData(await serverDatabase().from("money_movements").update({ status: object.status })
-    .eq("stripe_object_id", object.id).eq("status", "pending"));
+    .eq("stripe_object_id", object.id).in("status", from));
 }

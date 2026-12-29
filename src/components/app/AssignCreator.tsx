@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, UserPlus } from "lucide-react";
 import { initialsOf, nicheOptions } from "@/app/onboarding/creator-options";
 import { TierBadge } from "@/components/UiBadges";
@@ -45,6 +45,9 @@ export function AssignCreator({
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<{ name: string; code: string }[]>([]);
   const [attempt, setAttempt] = useState(0);
+  // They take the focus when the button that had it goes away.
+  const listStatus = useRef<HTMLParagraphElement>(null);
+  const result = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -86,6 +89,10 @@ export function AssignCreator({
     event.preventDefault();
     if (busy || !chosen.length) return;
     setBusy(true);
+    // Cleared first, so that a repeated error is announced again.
+    setRefused([]);
+    setSent([]);
+    result.current?.focus();
     const done: ListedCreator[] = [];
     const failed: typeof refused = [];
     // One at a time: when one fails, the others still get the brief.
@@ -168,11 +175,23 @@ export function AssignCreator({
           }}
           className={styles.input}
         />
-        {!found && (
-          <p role="status" className={styles.note}>
-            {es ? "Cargando creadores..." : "Loading creators..."}
-          </p>
-        )}
+        {/* Always mounted: a screen reader can miss a status that arrives with its text. */}
+        <p
+          ref={listStatus}
+          role="status"
+          tabIndex={-1}
+          className={found?.failed || found?.creators.length ? "sr-only" : styles.note}
+        >
+          {!found
+            ? es ? "Cargando creadores..." : "Loading creators..."
+            : found.creators && (found.creators.length === 1
+              ? es ? "1 creador" : "1 creator"
+              : found.creators.length
+              ? `${found.creators.length} ${es ? "creadores" : "creators"}`
+              : search
+                ? es ? "Ningún creador coincide con tu búsqueda." : "No creators match your search."
+                : es ? "Todavía no hay creadores disponibles." : "No creators are available yet.")}
+        </p>
         {found?.failed && (
           <>
             <Alert tone="error">
@@ -182,6 +201,7 @@ export function AssignCreator({
               type="button"
               variant="secondary"
               onClick={() => {
+                listStatus.current?.focus();
                 setFound(undefined);
                 setAttempt(attempt + 1);
               }}
@@ -191,71 +211,65 @@ export function AssignCreator({
           </>
         )}
         {found?.creators && (
-          <>
-            <p role="status" className={found.creators.length ? "sr-only" : styles.note}>
-              {found.creators.length
-                ? `${found.creators.length} ${es ? "creadores" : "creators"}`
-                : search
-                  ? es ? "Ningún creador coincide con tu búsqueda." : "No creators match your search."
-                  : es ? "Todavía no hay creadores disponibles." : "No creators are available yet."}
-            </p>
-            <fieldset disabled={busy} className={styles.creators}>
-              <legend className="sr-only">{es ? "Creadores" : "Creators"}</legend>
-              {found.creators.map((creator) => (
-                <label key={creator.id} className={styles.creator}>
-                  <span className={styles.avatar} aria-hidden="true">
-                    {initialsOf(creator.display_name)}
+          <fieldset disabled={busy} className={styles.creators}>
+            <legend className="sr-only">{es ? "Creadores" : "Creators"}</legend>
+            {found.creators.map((creator) => (
+              <label key={creator.id} className={styles.creator}>
+                <span className={styles.avatar} aria-hidden="true">
+                  {initialsOf(creator.display_name)}
+                </span>
+                <span className={styles.creatorText}>
+                  <span className={styles.creatorName}>
+                    <strong>{creator.display_name}</strong>
+                    <TierBadge tier={creator.level} />
                   </span>
-                  <span className={styles.creatorText}>
-                    <span className={styles.creatorName}>
-                      <strong>{creator.display_name}</strong>
-                      <TierBadge tier={creator.level} />
-                    </span>
-                    <span>@{creator.username}</span>
-                    <span>
-                      {(es
-                        ? creator.niches.map(({ name }) => name)
-                        : nicheOptions(creator.niches).map(([, name]) => name)
-                      ).join(", ")}
-                    </span>
+                  <span>@{creator.username}</span>
+                  <span>
+                    {(es
+                      ? creator.niches.map(({ name }) => name)
+                      : nicheOptions(creator.niches).map(([, name]) => name)
+                    ).join(", ")}
                   </span>
-                  {creator.assigned ? (
-                    <span className={styles.success}>{es ? "Enviado" : "Sent"}</span>
-                  ) : (
-                    <input
-                      type="checkbox"
-                      checked={chosen.some(({ id }) => id === creator.id)}
-                      onChange={(event) => {
-                        setRefused([]);
-                        setSent([]);
-                        setChosen(
-                          event.target.checked
-                            ? [...chosen, creator]
-                            : chosen.filter(({ id }) => id !== creator.id),
-                        );
-                      }}
-                    />
-                  )}
-                </label>
-              ))}
-            </fieldset>
-          </>
+                </span>
+                {creator.assigned ? (
+                  <span className={styles.success}>{es ? "Enviado" : "Sent"}</span>
+                ) : (
+                  <input
+                    type="checkbox"
+                    checked={chosen.some(({ id }) => id === creator.id)}
+                    onChange={(event) => {
+                      setRefused([]);
+                      setSent([]);
+                      setChosen(
+                        event.target.checked
+                          ? [...chosen, creator]
+                          : chosen.filter(({ id }) => id !== creator.id),
+                      );
+                    }}
+                  />
+                )}
+              </label>
+            ))}
+          </fieldset>
         )}
-        <div role="status">
-          {sent.length > 0 && (
-            <p className={styles.success}>
-              <CheckCircle2 size={16} aria-hidden="true" />
-              <span>
-                {es ? "Brief compartido con" : "Brief shared with"} {namesOf(sent)}.
-              </span>
-            </p>
-          )}
+        <div ref={result} tabIndex={-1} className={styles.result}>
+          <div role="status">
+            {busy && <span className="sr-only">{es ? "Enviando..." : "Sending..."}</span>}
+            {sent.length > 0 && (
+              <p className={styles.success}>
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>
+                  {es ? "Brief compartido con" : "Brief shared with"} {namesOf(sent)}.
+                </span>
+              </p>
+            )}
+          </div>
+          {refused.map(({ name, code }) => (
+            <Alert key={name} tone="error">
+              {name} {refusal(code, es)}
+            </Alert>
+          ))}
         </div>
-        {refused.map(({ name, code }) => (
-          <Alert key={name} tone="error">
-            {name} {refusal(code, es)}
-          </Alert>
-        ))}
         {chosen.length > 0 && (
           <>
             <p className={styles.note}>{namesOf(chosen)}</p>

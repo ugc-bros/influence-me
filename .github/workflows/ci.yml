@@ -71,10 +71,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Start the local backend, video storage and app
         run: |
-          mkdir -p .secrets
-          echo "GOOGLE_CLIENT_SECRET=placeholder" > .secrets/client_secrets.env
-          nohup pnpm dev:video > "$RUNNER_TEMP/backend.log" 2>&1 &
-          curl -fsS -o /dev/null --retry 90 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/terms
+          for pause in 30 60 90 0; do
+            nohup pnpm dev:video > "$RUNNER_TEMP/backend.log" 2>&1 &
+            backend=$!
+            for _ in $(seq 90); do
+              if curl -fs -o /dev/null http://localhost:3000/api/v1/terms; then
+                echo "The backend is ready."
+                exit 0
+              fi
+              kill -0 "$backend" 2>/dev/null || break
+              sleep 2
+            done
+            # Only a failed image pull is worth another try: the public registry limits requests (HTTP 429).
+            grep -q '"pull_failed"' "$RUNNER_TEMP/backend.log" || break
+            echo "Could not pull the backend image. Waiting $pause s."
+            sleep "$pause"
+          done
+          echo "::error::The local backend did not start. Its log is in a later step."
+          exit 1
       # One at a time: test:api changes the catalogs and test:terms the current terms.
       - run: pnpm test:local
       - run: pnpm test:api

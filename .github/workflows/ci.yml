@@ -95,6 +95,7 @@ jobs:
               sudo ctr --namespace moby images tag "$repository:$tag" "$repository@$digest"
             done
       - name: Start the local backend, video storage and app
+        id: backend
         run: |
           # One retry: when the registry refuses a runner, a longer wait does not help. Rerun the job to get another.
           for pause in 30 0; do
@@ -135,10 +136,14 @@ jobs:
             ~/.aws/amplifygen3/verified-image-tags.json
           key: backend-images-${{ env.TODAY }}
       # One suite at a time: tests/api/alone changes the rate cards and test:terms the current terms.
+      # A suite that fails does not hide the result of the next ones.
       - run: pnpm test:local
       - run: pnpm test:api
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
       - run: pnpm test:video
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
       - run: pnpm test:terms
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
       - name: Show the backend log
         if: failure()
         run: cat "$RUNNER_TEMP/backend.log"

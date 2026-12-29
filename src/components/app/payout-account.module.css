@@ -103,3 +103,27 @@
     justify-content: center;
   }
 }
+
+.payouts {
+  display: grid;
+}
+
+.payouts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0;
+}
+
+.payouts li + li {
+  border-top: 1px solid #e6ecf7;
+}
+
+.payouts strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.payouts p {
+  font-size: 0.82rem;
+}

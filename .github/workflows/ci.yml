@@ -137,11 +137,14 @@ jobs:
         id: export
         if: github.event_name != 'pull_request' && steps.images.outputs.cache-hit != 'true'
         run: |
-          jq -r 'to_entries[] | .key as $repository | .value[] | "\($repository)@\(.digest)"' \
-            ~/.aws/amplifygen3/verified-image-tags.json | xargs docker save --output ~/backend-images.tar
-          ls -lh ~/backend-images.tar
+          record=~/.aws/amplifygen3/verified-image-tags.json
+          # A job that the registry refused runs an older check. Leave today's cache to a job with a new one.
+          jq -e '[.[][].verified_at] | min > now - 3600' "$record" || exit 0
+          jq -r 'to_entries[] | .key as $repository | .value[] | "\($repository)@\(.digest)"' "$record" |
+            xargs docker save --output ~/backend-images.tar
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Save the backend images
-        if: steps.export.outcome == 'success'
+        if: steps.export.outputs.ready == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

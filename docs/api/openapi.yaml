@@ -564,6 +564,43 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/me/payouts:
+    get:
+      tags: [Creator]
+      summary: List the Creator's Payouts
+      description: What left their Payout account for their bank. Empty until they open the account.
+      operationId: listMyPayouts
+      responses:
+        "200":
+          description: The Payouts, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [payouts]
+                properties:
+                  payouts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Payout" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/referrals:
+    get:
+      tags: [Creator]
+      summary: Read the Creator's referrals
+      operationId: getMyReferrals
+      responses:
+        "200":
+          description: Their code and the Brands that signed up with it, the newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Referrals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/webhooks/stripe:
     post:
       tags: [Stripe]
@@ -1559,6 +1596,68 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}/deliverables:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: List the Deliverables of a Contract
+      description: For its Creator and the Members of its Brand.
+      operationId: listContractDeliverables
+      responses:
+        "200":
+          description: The Deliverables, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deliverables]
+                properties:
+                  deliverables:
+                    type: array
+                    items: { $ref: "#/components/schemas/Deliverable" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}/periods:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: List the Periods of a Contract
+      description: For its Creator and the Members of its Brand.
+      operationId: listContractPeriods
+      responses:
+        "200":
+          description: The Periods, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [periods]
+                properties:
+                  periods:
+                    type: array
+                    items: { $ref: "#/components/schemas/Period" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/rate-cards/current:
     get:
       tags: [Campaigns]
@@ -2384,6 +2483,120 @@ components:
         requirements_past_due: { type: array, items: { type: string } }
         requirements_deadline: { type: [string, "null"], format: date-time }
         synced_at: { type: string, format: date-time }
+    Deliverable:
+      type: object
+      required: [id, period_id, sequence, due_at, status, validation, invalid_reason, created_at, updated_at, versions, publication]
+      properties:
+        id: { type: string, format: uuid }
+        period_id: { type: string, format: uuid, description: The Period in which it is validated. }
+        sequence: { type: integer }
+        due_at: { type: string, format: date-time, description: Provisional until both sides sign. }
+        status: { type: string, enum: [pending, submitted, changes_requested, approved, missed, excused] }
+        validation: { type: [string, "null"], enum: [valid, invalid, null] }
+        invalid_reason: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        versions:
+          description: By round. Empty in Canvas.
+          type: array
+          items:
+            type: object
+            required: [id, round, submitted_at, decision, decision_comment, decided_at]
+            properties:
+              id: { type: string, format: uuid }
+              round: { type: integer, minimum: 0, maximum: 3, description: Round 0 is the original. }
+              submitted_at: { type: string, format: date-time }
+              decision: { type: [string, "null"], enum: [approved, changes_requested, auto_approved, null] }
+              decision_comment: { type: [string, "null"] }
+              decided_at: { type: [string, "null"], format: date-time }
+        publication:
+          description: Null in Classic UGC, and in Canvas until the Creator records it.
+          type: [object, "null"]
+          required: [id, social_account_id, platform, url, external_post_id, published_at]
+          properties:
+            id: { type: string, format: uuid }
+            social_account_id: { type: string, format: uuid }
+            platform: { $ref: "#/components/schemas/SocialPlatform" }
+            url: { type: string }
+            external_post_id: { type: string }
+            published_at: { type: string, format: date-time }
+    PeriodKind: { type: string, enum: [week, bonus, video], description: "`week` and `bonus` in Canvas, `video` in Classic UGC." }
+    Period:
+      type: object
+      required: [id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents, validated_pay_cents, validated_at, objection_deadline, settled_at, holdback_release_due_on, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        period_kind: { $ref: "#/components/schemas/PeriodKind" }
+        sequence: { type: integer }
+        starts_on: { type: string, format: date, description: Provisional until both sides sign. }
+        ends_on: { type: string, format: date, description: Provisional until both sides sign. }
+        status: { type: string, enum: [scheduled, charge_failed, funded, validated, objected, settled, cancelled] }
+        agreed_pay_cents: { type: integer, description: In MXN, with its share of the Add-ons. 0 in a `bonus` Period. }
+        validated_pay_cents: { type: [integer, "null"], description: In MXN. }
+        validated_at: { type: [string, "null"], format: date-time }
+        objection_deadline: { type: [string, "null"], format: date-time }
+        settled_at: { type: [string, "null"], format: date-time }
+        holdback_release_due_on: { type: [string, "null"], format: date, description: When the Holdback is paid. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Payout:
+      type: object
+      required: [id, amount_cents, currency, status, occurred_at, created_at, periods, referral_bonuses]
+      properties:
+        id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        currency: { type: string, enum: [MXN, USD] }
+        status: { type: string, enum: [pending, succeeded, failed] }
+        occurred_at: { type: [string, "null"], format: date-time, description: Always set when `succeeded`. }
+        created_at: { type: string, format: date-time }
+        periods:
+          description: The Periods it covers, one entry per Allocation.
+          type: array
+          items:
+            type: object
+            required: [id, contract_id, period_kind, sequence, starts_on, ends_on, amount_cents, purpose]
+            properties:
+              id: { type: string, format: uuid }
+              contract_id: { type: string, format: uuid }
+              period_kind: { $ref: "#/components/schemas/PeriodKind" }
+              sequence: { type: integer }
+              starts_on: { type: string, format: date }
+              ends_on: { type: string, format: date }
+              amount_cents: { type: integer, description: The part of the Payout for this Period. }
+              purpose: { type: string, enum: [regular, holdback] }
+        referral_bonuses:
+          description: The Referral bonuses it covers.
+          type: array
+          items:
+            type: object
+            required: [id, brand_id, amount_cents]
+            properties:
+              id: { type: string, format: uuid }
+              brand_id: { type: string, format: uuid }
+              amount_cents: { type: integer }
+    Referrals:
+      type: object
+      required: [referral_code, brands]
+      properties:
+        referral_code: { type: string }
+        brands:
+          type: array
+          items:
+            type: object
+            required: [id, name, created_at, referral_bonus]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              created_at: { type: string, format: date-time, description: When the Brand signed up. }
+              referral_bonus:
+                description: Null until the Brand pays its first validated Period.
+                type: [object, "null"]
+                required: [status, amount_cents, reviewed_at, rejection_reason]
+                properties:
+                  status: { type: string, enum: [pending_review, approved, rejected] }
+                  amount_cents: { type: integer, description: In MXN. }
+                  reviewed_at: { type: [string, "null"], format: date-time }
+                  rejection_reason: { type: [string, "null"], description: Only when `rejected`. }
     ContractDocument:
       type: object
       required: [status, sha256, completed_at, template_version_id, signers, url]

@@ -86,3 +86,28 @@ export async function syncPayoutAccount(creatorId: string) {
   if (!account) throw notFound();
   await copyAccount(account);
 }
+
+type Allocation = {
+  amount_cents: number;
+  purpose: string;
+  // Lists, because the composite foreign key does not look like one to one. One of them has the only row.
+  obligations: { periods: { id: string }[]; referral_bonuses: { id: string }[] };
+};
+
+/** The payouts to the creator's bank, the newest first, with what each one covers. */
+export async function listPayouts(creatorId: string) {
+  const account = await accountId(creatorId);
+  if (!account) return [];
+  // Movements are internal, so no row policy applies: the account is what makes them the creator's.
+  const rows = serverData(await serverDatabase().from("money_movements")
+    .select("id,amount_cents,currency,status,occurred_at,created_at,movement_allocations(amount_cents,purpose,"
+      + "obligations(periods(id,contract_id,period_kind,sequence,starts_on,ends_on),referral_bonuses(id,brand_id)))")
+    .eq("kind", "payout").eq("stripe_account_id", account).order("created_at", { ascending: false }).order("id"));
+  return (rows as unknown as { movement_allocations: Allocation[] }[]).map(({ movement_allocations, ...payout }) => ({
+    ...payout,
+    periods: movement_allocations.flatMap(({ obligations, amount_cents, purpose }) =>
+      obligations.periods.map((period) => ({ ...period, amount_cents, purpose }))),
+    referral_bonuses: movement_allocations.flatMap(({ obligations, amount_cents }) =>
+      obligations.referral_bonuses.map((bonus) => ({ ...bonus, amount_cents }))),
+  }));
+}

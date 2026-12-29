@@ -120,7 +120,7 @@ Step 8 of the Creator and step 8 of the Brand. In Classic UGC the Brand approves
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/contracts/{contractId}/deliverables` | Creator, Brand | | The Deliverables of the Contract, with their Versions or their Publication | [contracts.md](../db/contracts.md), `deliverables` |
+| `GET` ✅ | `/api/v1/contracts/{contractId}/deliverables` | Creator, Brand | | `{"deliverables": [...]}`: the Deliverables of the Contract, by `sequence`: `due_at`, `status`, `validation`, `invalid_reason`, their `versions` (by `round`, with the decision of each one) and their `publication`, or null. The video of a Version is read with `GET /api/v1/deliverable-versions/{versionId}/video`. `404` `contract_not_found`, also if the caller is not a party to it | [contracts.md](../db/contracts.md), `deliverables` |
 | `GET` | `/api/v1/deliverables/{deliverableId}` | Creator, Brand | | The Deliverable with its Versions, its Publication and its View readings | [contracts.md](../db/contracts.md), `deliverables` |
 | `POST` | `/api/v1/deliverables/{deliverableId}/versions` | Creator | `video_asset_id` | `201`. The Version, in the next round. Classic UGC only | [user-flows.md](../db/user-flows.md#creator), step 8; [contracts.md](../db/contracts.md), `deliverable_versions` |
 | `POST` | `/api/v1/deliverable-versions/{versionId}/decision` | Brand | `decision` (`approved` or `changes_requested`), `decision_comment` | The Version. The decision is written only once | [contracts.md](../db/contracts.md), `deliverable_versions` |
@@ -134,9 +134,9 @@ Step 9 of the Creator and step 7 of the Brand. Everything is read-only: the plat
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/contracts/{contractId}/periods` | Creator, Brand | | The Periods of the Contract with their `status` and dates | [money.md](../db/money.md), `periods` |
+| `GET` ✅ | `/api/v1/contracts/{contractId}/periods` | Creator, Brand | | `{"periods": [...]}`: the Periods of the Contract, by `sequence`, with their `status`, their dates, `agreed_pay_cents` and `validated_pay_cents`. `404` `contract_not_found`, also if the caller is not a party to it | [money.md](../db/money.md), `periods` |
 | `GET` | `/api/v1/periods/{periodId}/breakdown` | Creator, Brand | | The current Breakdown of the Period with its lines | [money.md](../db/money.md), `breakdowns`, `current_breakdowns` |
-| `GET` | `/api/v1/me/payouts` | Creator | | Their Payouts, each with the Periods it covers | [user-flows.md](../db/user-flows.md#creator), step 9; [money.md](../db/money.md), `money_movements` |
+| `GET` ✅ | `/api/v1/me/payouts` | Creator | | `{"payouts": [...]}`: their Payouts, the newest first: `amount_cents`, `currency`, `status`, `occurred_at`, the `periods` each one covers (with `amount_cents` and `purpose`, `regular` or `holdback`) and its `referral_bonuses`. Empty until they open their Payout account | [user-flows.md](../db/user-flows.md#creator), step 9; [money.md](../db/money.md), `money_movements` |
 | `GET` | `/api/v1/me/tax-documents` | Creator | | Their Withholding certificates | [money.md](../db/money.md), `tax_documents` |
 | `GET` | `/api/v1/tax-documents/{taxDocumentId}` | Creator, Brand | | The Tax document with the signed URLs of its XML and its PDF | [money.md](../db/money.md), `tax_documents` |
 | `GET` | `/api/v1/brands/{brandId}/tax-documents` | Brand | | Its invoices | [money.md](../db/money.md), `tax_documents` |
@@ -151,7 +151,7 @@ The reports by Brand, by Creator and by month are not defined yet.
 | `GET` | `/api/v1/me/ambassador-videos` | Creator | | Their Ambassador videos and their `status` | [money.md](../db/money.md), Ambassadors |
 | `POST` | `/api/v1/me/ambassador-videos` | Creator | `video_asset_id`, `published_url` | `201`. The video, with `status = submitted` | [user-flows.md](../db/user-flows.md#creator), Ambassador; [money.md](../db/money.md), `ambassador_videos` |
 | `GET` | `/api/v1/me/ambassador-months` | Creator | | The months in which they earned the discount | [money.md](../db/money.md), `ambassador_months` |
-| `GET` | `/api/v1/me/referrals` | Creator | | Their `referral_code` and the Brands they referred, each with the state of its Referral bonus | [user-flows.md](../db/user-flows.md#creator), Refers a Brand; [money.md](../db/money.md), `referral_bonuses` |
+| `GET` ✅ | `/api/v1/me/referrals` | Creator | | Their `referral_code` and `brands`, the Brands they referred, the newest first: `id`, `name`, `created_at` and `referral_bonus` (`status`, `amount_cents`, `reviewed_at`, `rejection_reason`), null until the Brand pays its first validated Period | [user-flows.md](../db/user-flows.md#creator), Refers a Brand; [money.md](../db/money.md), `referral_bonuses` |
 
 ## Brand: setup, team and Subscription
 

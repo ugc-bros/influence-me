@@ -68,6 +68,28 @@ export async function readDocument(db: Session["db"], contractId: string) {
   };
 }
 
+// Without the key of the video, which has its own route, nor who decided.
+const deliverableFields = "id,period_id,sequence,due_at,status,validation,invalid_reason,created_at,updated_at," +
+  "versions:deliverable_versions(id,round,submitted_at,decision,decision_comment,decided_at)," +
+  "publication:publications(id,social_account_id,platform,url,external_post_id,published_at)";
+
+/** The deliverables of a contract in order, with their versions or their publication. */
+export async function listDeliverables(db: Session["db"], contractId: string) {
+  const { id } = await readContract(db, contractId);
+  return queryData(await db.from("deliverables").select(deliverableFields).eq("contract_id", id)
+    .order("sequence").order("round", { referencedTable: "versions" }));
+}
+
+// Without frozen_until_limit, which is an internal limit.
+const periodFields = "id,period_kind,sequence,starts_on,ends_on,status,agreed_pay_cents,validated_pay_cents," +
+  "validated_at,objection_deadline,settled_at,holdback_release_due_on,created_at,updated_at";
+
+/** The periods of a contract, in order. */
+export async function listPeriods(db: Session["db"], contractId: string) {
+  const { id } = await readContract(db, contractId);
+  return queryData(await db.from("periods").select(periodFields).eq("contract_id", id).order("sequence"));
+}
+
 const acceptRefusals: Record<string, [code: string, message: string]> = {
   brand_not_active: ["brand_not_active", "La Marca tiene que estar activa para contratar."],
   creator_suspended: ["creator_suspended", "Esa Creadora está suspendida y no puede tomar Contratos."],

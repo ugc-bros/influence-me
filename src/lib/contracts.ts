@@ -1,0 +1,131 @@
+import { createHash, randomUUID } from "node:crypto";
+import { saveFile, signDownload } from "@/app/api/storage/storage";
+import { ApiError, callServer, queryData, type requireSession } from "@/lib/api";
+import { findMember, isUuid, requirePermission } from "@/lib/brand";
+import { candidacyChanged } from "@/lib/candidacies";
+import { type ContractDraft, writeContract } from "@/lib/contract-document";
+import { readLegalText } from "@/lib/terms";
+import { documentFolder, fileKey } from "@/lib/upload-input";
+
+type Session = Awaited<ReturnType<typeof requireSession>>;
+export type ContractContext = { params: Promise<{ contractId: string }> };
+
+const documentFields = "status,sha256,completed_at,template_version_id,file_key,document_signers(party,method,signed_at)";
+const fields =
+  "id,candidacy_id,campaign_id,brand_id,creator_id,kind,status,charge_currency,rate_card_id,creator_level_at_signing," +
+  "brand_fee_rate,creator_fee_rate,creator_fee_rate_without_rfc,processing_fee_rate,processing_fee_fixed_cents," +
+  "vat_rate,holdback_rate,starts_on,ends_on,signed_at,replaces_contract_id,termination_reason,created_at,updated_at," +
+  "classic_terms:contract_classic_terms(video_count,price_per_video_cents,delivery_days,max_revision_rounds," +
+  "usage_license_months,fixed_fee_cents)," +
+  "canvas_terms:contract_canvas_terms(months,monthly_base_cents,videos_per_month,cpm_cents,bonus_cap_cents,bonus_validation_days)," +
+  "add_ons:contract_add_ons(add_on_key,rate,amount_cents,expires_on)," +
+  "signed_documents(status,document_signers(party))";
+
+type Party = "brand" | "creator";
+type Signer = { party: Party; method: string; signed_at: string };
+type Row = {
+  id: string;
+  brand_id: string;
+  creator_id: string;
+  add_ons: { add_on_key: string }[];
+  signed_documents: { status: string; document_signers: { party: Party }[] }[];
+};
+
+const contractOf = ({ signed_documents, add_ons, ...contract }: Row) => ({
+  ...contract,
+  add_ons: add_ons.sort((a, b) => (a.add_on_key < b.add_on_key ? -1 : 1)),
+  signed_by: signed_documents.flatMap((document) => document.document_signers.map(({ party }) => party)).sort(),
+});
+
+const contractNotFound = () => new ApiError(404, "contract_not_found", "No encontramos ese Contrato.");
+
+/** One contract as the caller sees it. The row policies hide the ones they are not a party to. */
+export async function readContract(db: Session["db"], id: string) {
+  const row = isUuid(id) ? queryData(await db.from("contracts").select(fields).eq("id", id).maybeSingle()) : null;
+  if (!row) throw contractNotFound();
+  return contractOf(row as unknown as Row);
+}
+
+/** The contracts of a brand or a creator, the newest first. */
+export async function listContracts(db: Session["db"], side: "brand_id" | "creator_id", id: string) {
+  const rows = queryData(await db.from("contracts").select(fields).eq(side, id)
+    .order("created_at", { ascending: false }).order("id"));
+  return (rows as unknown as Row[]).map(contractOf);
+}
+
+/** The document that both sides sign, with a URL to read it. */
+export async function readDocument(db: Session["db"], contractId: string) {
+  const { id } = await readContract(db, contractId);
+  const document = queryData(await db.from("signed_documents").select(documentFields).eq("contract_id", id)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle()) as unknown as
+    { file_key: string; document_signers: Signer[] } | null;
+  if (!document) throw new ApiError(404, "document_not_found", "Este Contrato no tiene documento.");
+  const { file_key, document_signers, ...rest } = document;
+  return {
+    ...rest,
+    signers: document_signers.sort((a, b) => (a.signed_at < b.signed_at ? -1 : 1)),
+    url: await signDownload(file_key),
+  };
+}
+
+const acceptRefusals: Record<string, [code: string, message: string]> = {
+  brand_not_active: ["brand_not_active", "La Marca tiene que estar activa para contratar."],
+  creator_suspended: ["creator_suspended", "Esa Creadora está suspendida y no puede tomar Contratos."],
+};
+
+/** Accepts the Price of a candidacy: draws up the contract and its document. Returns its id. */
+export async function acceptCandidacy(candidacyId: string) {
+  const [found] = await callServer<{ draft: ContractDraft } | undefined>("contract_draft", { drafted_id: candidacyId });
+  if (!found) throw candidacyChanged();
+  const { draft } = found;
+  const contractId = randomUUID();
+  const documentId = randomUUID();
+  const document_key = fileKey(documentFolder(contractId), documentId);
+  const content = Buffer.from(writeContract(await readLegalText(draft.template), contractId, draft));
+  const digest = createHash("sha256").update(content).digest();
+  // Saved first: a contract never points to a missing file. If it is refused, only the file is left.
+  await saveFile(document_key, content, {
+    contentType: "text/plain; charset=utf-8", checksum: digest.toString("base64"),
+  });
+  const [{ outcome }] = await callServer<{ outcome: string }>("accept_candidacy", {
+    accepted_id: candidacyId, seen_draft: draft, new_contract_id: contractId,
+    document_id: documentId, document_key, document_sha256: digest.toString("hex"),
+  });
+  if (outcome === "changed") throw candidacyChanged();
+  if (outcome !== "saved") throw new ApiError(409, ...acceptRefusals[outcome]);
+  return contractId;
+}
+
+const signRefusals: Record<string, [code: string, message: string]> = {
+  not_pending: ["contract_not_pending", "Este Contrato ya no espera firmas."],
+  already_signed: ["already_signed", "Tu parte ya firmó este Contrato."],
+  brand_not_active: ["brand_not_active", "La Marca tiene que estar activa para firmar."],
+  subscription_not_current: ["subscription_not_current", "La Suscripción de la Marca no está al corriente."],
+  contract_after_subscription: ["contract_after_subscription", "El Contrato terminaría después de la Suscripción de la Marca."],
+  brand_limit_reached: ["active_contract_limit_reached", "La Marca llegó al límite de Contratos activos de su Plan."],
+  creator_suspended: ["creator_suspended", "La Creadora no puede tomar Contratos nuevos por ahora."],
+  creator_limit_reached: ["creator_contract_limit_reached", "La Creadora llegó al tope de Contratos activos de su Nivel."],
+  creator_not_ready: ["creator_not_ready", "Para firmar necesitas tu perfil verificado y tu Cuenta de pago activa."],
+};
+
+/** The side of the contract that the caller signs for. A Member needs contracts.sign. */
+async function signingParty({ db, userId }: Session, contract: { brand_id: string; creator_id: string }): Promise<Party> {
+  const creator = queryData(await db.from("creators").select("id").eq("user_id", userId).maybeSingle());
+  if (creator?.id === contract.creator_id) return "creator";
+  requirePermission(await findMember(db, contract.brand_id, userId), "contracts.sign");
+  return "brand";
+}
+
+/** Signs for the caller's side. When both sides have signed, the contract becomes active. */
+export async function signContract(
+  session: Session,
+  contractId: string,
+  evidence: { signer_method: string; client_ip: string; client_agent: string },
+) {
+  const contract = await readContract(session.db, contractId);
+  const [{ outcome }] = await callServer<{ outcome: string }>("sign_contract", {
+    signed_id: contract.id, signer_id: session.userId, signer_party: await signingParty(session, contract), ...evidence,
+  });
+  if (outcome !== "saved") throw new ApiError(409, ...signRefusals[outcome]);
+  return readContract(session.db, contract.id);
+}

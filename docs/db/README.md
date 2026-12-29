@@ -26,7 +26,7 @@ The amounts in the examples are fictional.
 | Primary key | `id uuid` with `DEFAULT gen_random_uuid()`, unless stated otherwise. `users.id` is `text`: it is the account ID in Amplify Auth. |
 | Dates | `timestamptz` for instants; `date` for calendar days; never `timestamp` without a zone. The business time zone is `America/Mexico_City`: every `date` is a day in that zone, wherever the Creator lives. Only [`business_date()`](#business-time-zone) turns an instant into a day; "today" is `business_date(now())`, never `CURRENT_DATE`. Each User's zone (`users.time_zone`) is for display only. |
 | States | `text` with a `CHECK`, not `ENUM`. |
-| Files | Files (logos, PDFs, XMLs, evidence, videos) live in S3-style object storage, not in the database. Only their key inside the bucket is stored, in `*_file_key` columns and, for videos, `video_asset_id`. The URL is generated when serving the file, signed if it is private. The exception is the [platform terms](compliance.md#platform-terms), which live in the repository. |
+| Files | Files (logos, PDFs, XMLs, evidence, videos) live in S3-style object storage, not in the database. Only their key inside the bucket is stored, in `*_file_key` columns and, for videos, `video_asset_id`. The URL is generated when serving the file, signed if it is private. The exceptions are the [platform terms](compliance.md#platform-terms) and the template of the Contract, which live in the repository. |
 | Money | `bigint` in cents (`*_cents`) plus `currency` (`MXN` or `USD`). Only the charge to the Brand can be in USD; everything on the Creator's side is in MXN. In a USD Contract, what is fixed is the Creator's pay in MXN: the charge to the Brand is converted at that day's exchange rate. |
 | Rates | `numeric(9,6)`: 7% is stored as `0.070000`. |
 | Exchange rate | `numeric(18,10)`, always next to its source (Stripe or the FIX rate published in Mexico's official gazette, the DOF). |
@@ -74,6 +74,9 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `create_campaign`, `update_draft_campaign` | Create a Campaign as a draft, or change one that is still a draft, together with its Add-ons. |
 | `publish_campaign`, `close_campaign`, `archive_campaign` | [Change the status of a Campaign](contracts.md#status-of-a-campaign), if it is in the right one. Publishing also checks the Brand, its Subscription and the limit of open Campaigns; archiving expires the Candidacies that wait. |
 | `apply_to_campaign` | Creates the [Application](contracts.md#candidacies) of a Creator to an open Campaign, if their Level reaches it, their Price is inside their band and they have no Candidacy in it. |
+| `contract_draft` | What a Candidacy that waits for the Brand would agree, with the current template. Saves nothing: the route writes the document with it. |
+| `accept_candidacy` | Accepts the Price and [draws up the Contract](contracts.md#drawing-up-and-signing) with its terms, Periods, Deliverables and document, if what the document says is still what would be agreed. |
+| `sign_contract` | Signs a Contract for one side, if it could start. The second signature makes it `active`. |
 | `build_first_campaign` | Creates the first Campaign as a draft and finishes the onboarding, unless the Brand already finished it. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `listed_creators` | The Creators that a Brand can choose from: complete profile (the state only counts in Mexico), not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |
@@ -147,7 +150,7 @@ The browser does write to these, under their own policies.
 
 ## Starting data
 
-The migrations insert `breakdown_line_types`, `add_on_types`, `plans` with the first version of each one and its prices, version 1 of the [Rate card](catalog.md#rate_cards-), `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` template and its version 1, which is fictional.
+The migrations insert `breakdown_line_types`, `add_on_types`, `plans` with the first version of each one and its prices, version 1 of the [Rate card](catalog.md#rate_cards-), `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` and `contract` templates with their version 1, which is fictional.
 
 An Admin will publish the next versions of the Rate card and of the Plans. The local seed `pnpm seed:demo` adds a fictional Rate card, with version 0. There are no rows in `staff_role_permissions`: which permissions each Staff role gets is still undefined.
 

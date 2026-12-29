@@ -60,16 +60,26 @@ Independent of the signature provider. Nothing in these tables is deleted: legal
 
 | Table | What it stores | Main columns |
 | --- | --- | --- |
-| `legal_templates` | The templates. Only `platform_terms` exists today. | `key`, `name` |
+| `legal_templates` | The templates: `platform_terms` and `contract`. | `key`, `name` |
 | `legal_template_versions` 🔒 | Each version of the text. | `template_id`, `version`, `file_key`, `sha256`, `published_at` |
 | `terms_acceptances` 🔒 | Acceptance with a checkbox. | `user_id`, `template_version_id`, `brand_id?`, `ip`, `user_agent`, `accepted_at` |
 | `signed_documents` | The signed document of a Contract. | `contract_id`, `template_version_id`, `provider`, `provider_document_id`, `file_key`, `sha256`, `status`, `completed_at?` |
-| `document_signers` 🔒 | One row per signer. | `signed_document_id`, `user_id`, `party` (`brand`, `creator`, `platform`), `method`, `ip`, `signed_at` |
+| `document_signers` 🔒 | One row per signer. | `signed_document_id`, `user_id`, `party` (`brand`, `creator`, `platform`), `method`, `ip`, `user_agent?`, `signed_at`. One row per document and `party` |
 | `document_evidences` 🔒 | Supporting files: preservation certificate, provider certificate. | `signed_document_id`, `type`, `file_key`, `sha256`, `issued_at` |
 
 `signed_documents.status`: `pending` (signatures missing), `completed` (everyone signed; `completed_at` is filled in), `voided` (cancelled before completion) or `expired` (the time to sign ran out).
 
 A contract accepted with one click inside the platform is stored the same way, with `provider = 'internal'`.
+
+### Contract documents
+
+A Contract is signed inside the platform, with `provider = 'internal'` and `method = 'click'`.
+
+- The document is written when the Contract is drawn up, from the current version of the `contract` template, which lives in [`legal/`](../../legal/README.md). It is a text file in object storage (`file_key`) that does not change afterwards: both sides sign the same `sha256`.
+- Each signature stores who signed (`user_id`), when (`signed_at`), from where (`ip` and `user_agent`) and which document (`signed_document_id`, with its `template_version_id`).
+- The Brand and the Creator sign. The platform (`party = 'platform'`) does not.
+- Each party reads who signed and when, but not the `ip` or the `user_agent`.
+- Version 1 of the template is fictional: the real text has to be published before launch.
 
 ### Platform terms
 

@@ -36,6 +36,8 @@ export const evidenceFolder = (contractId: string) => `contracts/${contractId}/e
 export const deliverableFolder = (contractId: string, deliverableId: string) =>
   `contracts/${contractId}/deliverables/${deliverableId}`;
 
+export const documentFolder = (contractId: string) => `contracts/${contractId}/document`;
+
 export const stagingKey = (folder: string, uploadId: string) => `onset/staging/${folder}/${uploadId}`;
 export const fileKey = (folder: string, uploadId: string) => `onset/${folder}/${uploadId}`;
 

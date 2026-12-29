@@ -1,6 +1,6 @@
 # Documentos legales
 
-El texto de cada versión de los términos, un archivo por versión. `GET /api/v1/terms` devuelve el vigente.
+El texto de cada versión de los términos y de la plantilla del Contrato, un archivo por versión. `GET /api/v1/terms` devuelve los términos vigentes.
 
 La versión 1 es ficticia y no tiene validez legal. **Hay que publicar los términos reales, como versión 2, antes de lanzar.** Al hacerlo se le pide a todos aceptarlos.
 
@@ -18,3 +18,9 @@ La versión 1 es ficticia y no tiene validez legal. **Hay que publicar los térm
    ```
 
 Está vigente la versión más alta cuyo `published_at` ya pasó; con una fecha futura, entra en vigor sola. A partir de ese momento se le pide a todos, en las rutas y en las políticas de la base.
+
+## La plantilla del Contrato
+
+`contract-<versión>.md` es el texto con el que se escribe el documento de cada Contrato cuando la Marca acepta un Precio. La versión 1 también es ficticia: **hay que publicar la real antes de lanzar.**
+
+Se publica igual, con `key = 'contract'`. Una versión nueva solo cambia los Contratos que se creen después. Entre llaves dobles van los datos que se llenan: `brand`, `creator`, `campaign`, `contract_id`, `terms` y `fees`. Los pone `writeContract`, en `src/lib/contract-document.ts`.

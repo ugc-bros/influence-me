@@ -31,6 +31,8 @@ tags:
     description: Private files and their upload.
   - name: Candidacies
     description: Invitations and Applications, and their answers before a Contract.
+  - name: Contracts
+    description: What a Brand and a Creator agreed, and its signature.
   - name: System
 security:
   - session: []
@@ -1244,6 +1246,184 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/candidacies/{candidacyId}/accept:
+    parameters:
+      - name: candidacyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Candidacies]
+      summary: Accept a Price
+      description: For a Member with `contracts.sign`, while the Candidacy is `pending`. Draws up the Contract with its Periods, its Deliverables and the document to sign, all or nothing. The Candidacy becomes `accepted`.
+      operationId: acceptCandidacy
+      responses:
+        "201":
+          description: The Contract, with `status = pending_signature`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `contracts.sign`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`candidacy_not_found`: it does not exist, its identifier is not a UUID or the caller is on neither side of it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`candidacy_not_waiting`: it is no longer `invited` or `pending`. `not_your_turn`: it has no Price yet, or the caller is its Creator. `candidacy_changed`: it, or what would be agreed, changed meanwhile. `brand_not_active`. `creator_suspended`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/me/contracts:
+    get:
+      tags: [Contracts]
+      summary: List the Creator's Contracts
+      operationId: listMyContracts
+      responses:
+        "200":
+          description: The Contracts, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contracts]
+                properties:
+                  contracts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Contract" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/contracts:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: List the Contracts of a Brand
+      operationId: listBrandContracts
+      responses:
+        "200":
+          description: The Contracts, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contracts]
+                properties:
+                  contracts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Contract" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: Read a Contract
+      description: For its Creator and the Members of its Brand.
+      operationId: getContract
+      responses:
+        "200":
+          description: The Contract.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}/document:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: Read the document of a Contract
+      description: For its Creator and the Members of its Brand. The document does not change after the Contract is drawn up.
+      operationId: getContractDocument
+      responses:
+        "200":
+          description: The document, with a URL to read it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractDocument" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it. `document_not_found`: the Contract has no document."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}/sign:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Sign a Contract
+      description: For its Creator, or a Member of its Brand with `contracts.sign`. Each side signs once. Stores the User, the date, the IP and the user agent as evidence. When both sides have signed, the Contract becomes `active` and its dates count from that moment. The Brand is not charged yet.
+      operationId: signContract
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string, enum: [click], description: "`click`: accepted inside the platform." }
+      responses:
+        "200":
+          description: The Contract.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        "400":
+          description: "`invalid_method`: it is missing or is not `click`. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `contracts.sign`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`contract_not_pending`: it no longer waits for signatures. `already_signed`: the caller's side already signed. `brand_not_active`. `subscription_not_current`. `contract_after_subscription`: it would end after the Brand's Subscription. `active_contract_limit_reached`: the limit of the Brand's Plan. `creator_suspended`: the Creator cannot take new Contracts now. `creator_contract_limit_reached`: the cap of the Creator's Level. `creator_not_ready`: the calling Creator is not verified, or has no Payout account that can be paid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/rate-cards/current:
     get:
       tags: [Campaigns]
@@ -1994,6 +2174,88 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         campaign: { $ref: "#/components/schemas/Campaign" }
+    Contract:
+      type: object
+      required: [id, candidacy_id, campaign_id, brand_id, creator_id, kind, status, charge_currency, rate_card_id, creator_level_at_signing, brand_fee_rate, creator_fee_rate, creator_fee_rate_without_rfc, processing_fee_rate, processing_fee_fixed_cents, vat_rate, holdback_rate, starts_on, ends_on, signed_at, replaces_contract_id, termination_reason, created_at, updated_at, classic_terms, canvas_terms, add_ons, signed_by]
+      properties:
+        id: { type: string, format: uuid }
+        candidacy_id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid }
+        creator_id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/CampaignKind" }
+        status: { type: string, enum: [pending_signature, active, paused, completed, terminated, cancelled] }
+        charge_currency: { type: string, enum: [MXN, USD], description: What the Brand is charged in. The other amounts are in MXN. }
+        rate_card_id: { type: string, format: uuid }
+        creator_level_at_signing: { $ref: "#/components/schemas/Level" }
+        brand_fee_rate: { type: number, example: 0.1 }
+        creator_fee_rate: { type: number, example: 0.07 }
+        creator_fee_rate_without_rfc: { type: number, example: 0.09 }
+        processing_fee_rate: { type: number, example: 0.045 }
+        processing_fee_fixed_cents: { type: integer, example: 300 }
+        vat_rate: { type: number, example: 0.16 }
+        holdback_rate: { type: number, example: 0.1 }
+        starts_on: { type: string, format: date, description: Provisional until both sides sign. }
+        ends_on: { type: string, format: date, description: Provisional until both sides sign. }
+        signed_at: { type: [string, "null"], format: date-time, description: When the last side signed. }
+        replaces_contract_id: { type: [string, "null"], format: uuid }
+        termination_reason: { type: [string, "null"], enum: [brand_charge_failed, brand_cancelled, creator_warning, creator_abandoned, justified_days_exceeded, fraud, null] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        classic_terms:
+          description: Null in Canvas.
+          type: [object, "null"]
+          required: [video_count, price_per_video_cents, delivery_days, max_revision_rounds, usage_license_months, fixed_fee_cents]
+          properties:
+            video_count: { type: integer }
+            price_per_video_cents: { type: integer, description: The Creator's Price plus the Brand bonus. }
+            delivery_days: { type: integer }
+            max_revision_rounds: { type: integer }
+            usage_license_months: { type: integer }
+            fixed_fee_cents: { type: integer }
+        canvas_terms:
+          description: Null in Classic UGC.
+          type: [object, "null"]
+          required: [months, monthly_base_cents, videos_per_month, cpm_cents, bonus_cap_cents, bonus_validation_days]
+          properties:
+            months: { type: integer, description: Of 30 days each. }
+            monthly_base_cents: { type: integer, description: The Creator's Price plus the Brand bonus. }
+            videos_per_month: { type: integer }
+            cpm_cents: { type: integer }
+            bonus_cap_cents: { type: integer }
+            bonus_validation_days: { type: integer }
+        add_ons:
+          type: array
+          items:
+            type: object
+            required: [add_on_key, rate, amount_cents, expires_on]
+            properties:
+              add_on_key: { type: string }
+              rate: { type: number }
+              amount_cents: { type: integer }
+              expires_on: { type: [string, "null"], format: date }
+        signed_by:
+          description: The sides that have signed.
+          type: array
+          items: { type: string, enum: [brand, creator] }
+    ContractDocument:
+      type: object
+      required: [status, sha256, completed_at, template_version_id, signers, url]
+      properties:
+        status: { type: string, enum: [pending, completed, voided, expired] }
+        sha256: { type: string, description: The hash of the file, in hexadecimal. }
+        completed_at: { type: [string, "null"], format: date-time }
+        template_version_id: { type: string, format: uuid }
+        signers:
+          type: array
+          items:
+            type: object
+            required: [party, method, signed_at]
+            properties:
+              party: { type: string, enum: [brand, creator] }
+              method: { type: string }
+              signed_at: { type: string, format: date-time }
+        url: { type: string, format: uri, description: "Reads the document, as plain text, for 2 minutes." }
     RateCard:
       type: object
       required: [id, version, valid_from, canvas_campaign_min_cents, level_rates, add_ons]

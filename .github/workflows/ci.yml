@@ -40,8 +40,27 @@ jobs:
         run: pnpm test:smoke
 
   backend:
+    name: backend (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Each job has its own backend. test:api takes most of the time, so its files are split.
+          - suite: api 1/3
+            run: node --test --test-shard=1/3 tests/api/*.test.mjs
+          - suite: api 2/3
+            run: node --test --test-shard=2/3 tests/api/*.test.mjs
+          - suite: api 3/3
+            run: node --test --test-shard=3/3 tests/api/*.test.mjs
+          # One at a time: tests/api/alone changes the rate cards and test:terms the current terms.
+          - suite: local, video, terms
+            run: |
+              pnpm test:local
+              node --test tests/api/alone/*.test.mjs
+              pnpm test:video
+              pnpm test:terms
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       AWS_EC2_METADATA_DISABLED: "true"
@@ -69,6 +88,30 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
+      # The public registry limits requests (HTTP 429). When it refuses one, the CLI runs the images it
+      # verified in the last 7 days. They come from the last run on main, with the record of that check.
+      - run: echo "TODAY=$(date +%F)" >> "$GITHUB_ENV"
+      - name: Restore the backend images
+        id: images
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/backend-images.tar
+            ~/.aws/amplifygen3/verified-image-tags.json
+          key: backend-images-${{ env.TODAY }}
+          restore-keys: backend-images-
+      - name: Load the backend images
+        if: steps.images.outputs.cache-matched-key
+        continue-on-error: true
+        # The CLI looks for each image as repository@digest. The export drops that name, and only ctr can set it.
+        run: |
+          docker load --input ~/backend-images.tar
+          jq -r 'to_entries[] | .key as $repository | .value | to_entries[] | "\($repository) \(.key) \(.value.digest)"' \
+            ~/.aws/amplifygen3/verified-image-tags.json |
+            while read -r repository tag digest; do
+              docker tag "$digest" "$repository:$tag"
+              sudo ctr --namespace moby images tag "$repository:$tag" "$repository@$digest"
+            done
       - name: Start the local backend, video storage and app
         run: |
           for pause in 30 60 90 0; do
@@ -89,11 +132,24 @@ jobs:
           done
           echo "::error::The local backend did not start. Its log is in a later step."
           exit 1
-      # One at a time: test:api changes the catalogs and test:terms the current terms.
-      - run: pnpm test:local
-      - run: pnpm test:api
-      - run: pnpm test:video
-      - run: pnpm test:terms
+      # Once a day, by the first job that gets here. A pull request cannot share its cache, so it saves none.
+      - name: Export the backend images
+        id: export
+        if: github.event_name != 'pull_request' && steps.images.outputs.cache-hit != 'true'
+        run: |
+          jq -r 'to_entries[] | .key as $repository | .value[] | "\($repository)@\(.digest)"' \
+            ~/.aws/amplifygen3/verified-image-tags.json | xargs docker save --output ~/backend-images.tar
+          ls -lh ~/backend-images.tar
+      - name: Save the backend images
+        if: steps.export.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/backend-images.tar
+            ~/.aws/amplifygen3/verified-image-tags.json
+          key: backend-images-${{ env.TODAY }}
+      - name: Run the tests
+        run: ${{ matrix.run }}
       - name: Show the backend log
         if: failure()
         run: cat "$RUNNER_TEMP/backend.log"

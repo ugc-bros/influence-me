@@ -204,7 +204,7 @@ The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays out
 
 `pnpm test:terms` checks the terms. It publishes a version for a few seconds, which blocks every account of the stack, so do not run it at the same time as the other suites. [legal/README.md](legal/README.md) explains how to publish the real ones.
 
-Every pull request runs `test:local`, `test:api`, `test:video` and `test:terms`, one after another, against a new local stack started with `pnpm dev:video`. It needs no AWS credentials or repository secrets.
+Every pull request runs `test:local`, `test:api`, `test:video` and `test:terms` in four parallel jobs, each against its own new local stack started with `pnpm dev:video`. Three of them share the files of `test:api`; the fourth runs the rest, one suite after another. They reuse the backend images that the last run on `main` saved, so a registry that refuses requests does not stop them. They need no AWS credentials or repository secrets.
 
 ### Sign-in
 

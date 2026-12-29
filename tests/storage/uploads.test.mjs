@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { marketSql } from "../fixtures/market.mjs";
 import { register, sql } from "../local/helpers.mjs";
-import { call, origin, refused, tokenOf } from "./call.mjs";
+import { call, origin, refused, tokenOf } from "../api/call.mjs";
 
 const clip = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=10", "-t", "1",
   "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]);

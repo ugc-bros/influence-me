@@ -198,7 +198,7 @@ The API lives in Next.js route handlers under `/api/v1`. `GET /health` stays out
 - Never log private details or tax data. Save them with `savePrivate`, which keeps only the code of a database error.
 - Sort text for display on the server, not with `order`: the local database and a deployed one order it differently.
 
-`src/app/api/v1/brands/[brandId]/route.ts` is a complete example. With `pnpm dev:video` in one terminal, run `pnpm test:api` in another; the upload tests need its storage and FFmpeg. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its local accounts and brands in place.
+`src/app/api/v1/brands/[brandId]/route.ts` is a complete example. With `pnpm dev:video` in one terminal, run `pnpm test:api` in another. The upload tests are in `pnpm test:video`, which needs FFmpeg. If the CLI reports a different frontend port, pass that origin in `ONSET_TEST_ORIGIN`. Each run leaves its local accounts and brands in place.
 
 [docs/api/openapi.yaml](docs/api/openapi.yaml) describes every route. With `pnpm dev` running, open `/scalar` to read it and send requests. That page answers 404 outside development and loads its viewer from a CDN, so it needs an internet connection. [docs/api/endpoints.md](docs/api/endpoints.md) also lists the routes that are still pending. `pnpm test` fails when the routes in the app and in these files differ.
 

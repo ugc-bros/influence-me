@@ -56,6 +56,7 @@ jobs:
             run: node --test --test-shard=3/3 tests/api/*.test.mjs
           # One at a time: tests/api/alone changes the rate cards and test:terms the current terms.
           - suite: local, video, terms
+            ffmpeg: true
             run: |
               pnpm test:local
               node --test tests/api/alone/*.test.mjs
@@ -85,7 +86,9 @@ jobs:
           unzip -q awscli.zip
           sudo ./aws/install --update
           aws --version
+      # Only test:video makes clips.
       - name: Install FFmpeg
+        if: matrix.ffmpeg
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
       # The public registry limits requests (HTTP 429). When it refuses one, the CLI runs the images it

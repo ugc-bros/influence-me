@@ -82,6 +82,30 @@ test("the starting catalogs are in place", async () => {
     "owner:contracts.sign owner:members.manage owner:subscription.manage owner:tax_profile.manage");
 });
 
+test("the first rate card has the published values", async () => {
+  const rates = await sql(`select concat_ws(' ', level, contract_kind, standard_cents, band_min_cents, band_max_cents,
+      coalesce(floor_cents::text, '-'), coalesce(half_time_cents::text, '-'), coalesce(cpm_cents::text, '-'),
+      coalesce(bonus_cap_multiplier::float::text, '-'), brand_fee_rate::float, creator_fee_rate::float,
+      creator_fee_rate_without_rfc::float, coalesce(fixed_fee_cents::text, '-'), coalesce(fixed_fee_below_videos::text, '-'),
+      coalesce(max_concurrent_contracts::text, '-'), coalesce(max_concurrent_total::text, '-')) as rate
+    from rate_card_level_rates where rate_card_id = (select id from rate_cards where version = 1)
+    order by contract_kind desc, standard_cents`);
+  assert.deepEqual(rates.map((r) => r.rate), [
+    "bronze classic 60000 45000 75000 45000 - - - 0.1 0.07 0.09 4900 3 - 3",
+    "silver classic 110000 90000 140000 90000 - - - 0.1 0.05 0.07 - - - 5",
+    "gold classic 200000 160000 260000 160000 - - - 0.1 0 0.02 - - - -",
+    "bronze canvas 570000 480000 680000 - 300000 1000 1 0.1 0.07 0.09 - - 3 3",
+    "silver canvas 950000 800000 1150000 - - 1900 1 0.1 0.05 0.07 - - 4 5",
+    "gold canvas 1520000 1140000 1900000 - - 2850 1.5 0.1 0 0.02 - - 5 -",
+  ]);
+  const [{ card }] = await sql(`select concat_ws(' ', valid_from, ambassador_discount_cap_cents, referral_bonus_cents,
+      canvas_campaign_min_cents, coalesce(published_by, '-'), (select string_agg(add_on_key || ':' || rate::float, ' '
+        order by add_on_key collate "C") from rate_card_add_ons where rate_card_id = rate_cards.id)) as card
+    from rate_cards where version = 1`);
+  assert.equal(card, "2026-12-25 57000 100000 570000 - exclusivity_30d:0.2 paid_ads_3m:0.3 paid_ads_perpetual:1 " +
+    "raw_footage:0.2 rush_72h:0.25");
+});
+
 test("the database refuses what would break money, contracts and records", async () => {
   const subtype = "23514 obligations_has_subtype";
   const audit = "23514 admin_audit_log_immutable";
@@ -117,6 +141,15 @@ test("the database refuses what would break money, contracts and records", async
     edit_audit: ["update admin_audit_log set reason = 'edited';", audit],
     delete_audit: ["delete from admin_audit_log;", audit],
     truncate_audit: ["truncate admin_audit_log;", audit],
+    rate_card_without_publisher: [`insert into rate_cards (version, valid_from, ambassador_discount_cap_cents,
+      referral_bonus_cents, canvas_campaign_min_cents) values (2, '2026-12-25', 0, 0, 0);`, "23514 rate_cards_published_by_after_first"],
+    // The latest date that is not in the future and, with the same date, the highest version.
+    current_rate_card: [`insert into rate_cards (version, valid_from, ambassador_discount_cap_cents, referral_bonus_cents,
+        canvas_campaign_min_cents, published_by)
+      select v, business_date(now()) + days, 0, 0, 0, (select id from users limit 1)
+        from (values (-1, 0), (-3, 0), (-2, 1)) as card (v, days);
+      if (select r.version from current_rate_card() c join rate_cards r on r.id = c.id) <> -1 then
+        raise exception 'wrong rate card'; end if;`, "ok"],
     mexico_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'MX', 'USD');", "23514 brands_currency_matches_country"],
     abroad_in_pesos: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'MXN');", "23514 brands_currency_matches_country"],
     abroad_in_dollars: ["insert into brands (name, country, charge_currency) values ('A', 'US', 'USD');", "ok"],

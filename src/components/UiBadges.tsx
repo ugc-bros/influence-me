@@ -2,8 +2,8 @@ import type { CreatorTier, PayoutStage } from "@/lib/domain";
 
 const TIER_STYLES: Record<CreatorTier, string> = {
   bronze: "bg-[#f8efe7] text-bronze border-[#e8d2bf]",
-  silver: "bg-[#f1f3f6] text-silver border-[#d9dfe8]",
-  gold: "bg-[#fef9e7] text-gold border-[#f3dfa2]",
+  silver: "bg-[#f1f3f8] text-silver border-[#d8dfeb]",
+  gold: "bg-[#fef8e2] text-gold border-[#f0d88b]",
 };
 
 const TIER_LABELS: Record<CreatorTier, string> = {
@@ -15,7 +15,7 @@ const TIER_LABELS: Record<CreatorTier, string> = {
 export function TierBadge({ tier }: { tier: CreatorTier }) {
   return (
     <span
-      className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-semibold ${TIER_STYLES[tier]}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-tight ${TIER_STYLES[tier]}`}
     >
       {TIER_LABELS[tier]}
     </span>
@@ -37,7 +37,7 @@ export function PayoutChip({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-semibold ${STAGE_STYLES[stage]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${STAGE_STYLES[stage]}`}
     >
       {label}
     </span>

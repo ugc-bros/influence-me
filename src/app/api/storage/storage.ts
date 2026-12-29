@@ -1,6 +1,9 @@
-import { S3Client, S3ServiceException } from "@aws-sdk/client-s3";
+import { createHash } from "node:crypto";
+import { GetObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { ApiError, type userDatabase } from "@/lib/api";
+import { bytes, mediaType, videoPartBytes } from "@/lib/video";
 
 export class MediaError extends Error {
   constructor(readonly status: number) {
@@ -58,4 +61,62 @@ export function privateBucket() {
     }) };
   }
   return { bucket, s3: new S3Client({ region }) };
+}
+
+type UploadedFile<Type extends string = string> = { contentType: Type; size: number; checksum: string };
+
+/** A URL that uploads exactly this file, once, to a staging key. */
+export function signUpload(key: string, file: UploadedFile) {
+  const { bucket, s3 } = privateBucket();
+  const command = new PutObjectCommand({
+    Bucket: bucket, Key: key, ContentType: file.contentType, ContentLength: file.size,
+    ChecksumSHA256: file.checksum, IfNoneMatch: "*",
+  });
+  return getSignedUrl(s3, command, {
+    expiresIn: 120, signableHeaders: new Set(["content-type", "content-length", "if-none-match"]),
+  });
+}
+
+/** Checks the staged file and copies it to its final key. */
+export async function finishUpload<Type extends string>(
+  stagingKey: string, key: string, file: UploadedFile<Type>,
+  isValid: (body: Uint8Array, type: Type) => boolean | Promise<boolean>,
+) {
+  const { bucket, s3 } = privateBucket();
+  const staged = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: stagingKey }));
+  if (!staged.Body || staged.ContentLength !== file.size || staged.ContentType !== file.contentType) {
+    if (staged.Body && "destroy" in staged.Body) staged.Body.destroy();
+    throw new MediaError(422);
+  }
+  const body = await staged.Body.transformToByteArray();
+  if (body.byteLength !== file.size || createHash("sha256").update(body).digest("base64") !== file.checksum
+    || !await isValid(body, file.contentType)) throw new MediaError(422);
+
+  // Only the server can create a final object. Staging URLs can never mutate it.
+  await s3.send(new PutObjectCommand({
+    Bucket: bucket, Key: key, Body: body, ContentLength: body.byteLength,
+    ContentType: file.contentType, ChecksumSHA256: file.checksum, IfNoneMatch: "*",
+  }));
+}
+
+/** One bounded chunk of a video. No reusable read URL or bucket credentials reach the browser. */
+export async function readVideoPart(key: string, part: number, maxAgeMs = Infinity) {
+  const { bucket, s3 } = privateBucket();
+  const start = part * videoPartBytes;
+  const result = await s3.send(new GetObjectCommand({
+    Bucket: bucket, Key: key, Range: `bytes=${start}-${start + videoPartBytes - 1}`,
+  }));
+  const total = bytes.safeParse(Number(result.ContentRange?.split("/")[1]));
+  const type = mediaType.safeParse(result.ContentType);
+  if (!result.Body || !total.success || !type.success || !result.LastModified ||
+    Date.now() - result.LastModified.getTime() > maxAgeMs ||
+    result.ContentLength !== Math.min(videoPartBytes, total.data - start)) {
+    if (result.Body && "destroy" in result.Body) result.Body.destroy();
+    throw new MediaError(404);
+  }
+  const chunk = await result.Body.transformToByteArray();
+  return new Response(new Uint8Array(chunk), { headers: {
+    "Content-Type": type.data, "X-Video-Bytes": String(total.data),
+    "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment",
+  } });
 }

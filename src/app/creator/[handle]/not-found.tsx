@@ -1,11 +1,26 @@
-import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { ButtonAccentIcon, OnsetButtonLink } from "@/components/ui";
+import styles from "./portfolio.module.css";
 
 export default function ProfileNotFound() {
   return (
-    <section className="card mx-auto my-12 max-w-lg space-y-4 p-8">
-      <h1 className="font-display text-2xl font-bold text-ink">Profile unavailable</h1>
-      <p className="text-ink-muted">This link doesn’t lead to a public portfolio.</p>
-      <Link className="btn btn-primary" href="/creators">Browse creators</Link>
-    </section>
+    <div className={styles.notFoundWrap}>
+      <section className={styles.notFoundCard}>
+        <h1>Profile unavailable</h1>
+        <p>This link doesn’t lead to a public portfolio.</p>
+        <div>
+          <OnsetButtonLink
+            href="/creators"
+            variant="primary"
+            transitionTypes={["nav-back"]}
+          >
+            <span>Browse creators</span>
+            <ButtonAccentIcon>
+              <ArrowRight size={16} />
+            </ButtonAccentIcon>
+          </OnsetButtonLink>
+        </div>
+      </section>
+    </div>
   );
 }

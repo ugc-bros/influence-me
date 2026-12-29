@@ -17,9 +17,12 @@ function phone(value: string) {
 }
 
 /** The handle alone, also when the whole address of the account is pasted. */
-function handle(value: string) {
+function handle(value: string, platform?: string) {
+  // A Facebook profile without a username has a number in its address.
+  const id = value.match(/facebook\.com\/profile\.php\?(?:.*&)?id=(\d+)/i)?.[1];
+  if (id) return id;
   const path = value.trim().match(/^(?:https?:\/\/)?(?:[\w-]+\.)+com\/([^/?#]*)/i)?.[1];
-  return cut(30)((path ?? value).trim().replace(/^@/, ""));
+  return cut(platform === "facebook" ? 50 : 30)((path ?? value).trim().replace(/^@/, ""));
 }
 
 export const limits = {

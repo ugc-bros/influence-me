@@ -13,6 +13,7 @@ erDiagram
     brand_permissions ||--o{ brand_role_permissions : grants
     brands ||--o| brand_tax_profiles : declares
     brands ||--o| brand_onboarding_answers : answers
+    creators ||--o| creator_onboarding_answers : answers
     creators ||--o| creator_private_details : protects
     creators ||--o| creator_tax_profiles : declares
     creators ||--o| creator_payout_accounts : "is paid in"
@@ -81,7 +82,7 @@ The use of each Admin session, to apply its limits. It does not store tokens, an
 | `website_url` | `text?` | |
 | `category` | `text?` | Filled in from its link during onboarding. |
 | `description` | `text?` | What the Brand is and what it sells, up to 500 characters (`CHECK`). |
-| `logo_file_key` | `text?` | Key of the logo in file storage, for example `brands/<id>/logo.png`. |
+| `logo_file_key` | `text?` | Key of the logo in file storage, for example `onset/brands/<id>/logo/<upload>`. |
 | `country` | `text` | ISO 3166-1 alpha-2 code, such as `MX`. |
 | `charge_currency` | `text` | `MXN` if the country is `MX`, `USD` otherwise (`CHECK`). Copied to each Contract when signing. |
 | `stripe_customer_id` | `text?` | Unique. The saved card lives in Stripe. |
@@ -159,7 +160,8 @@ The Creator's public profile. Nothing in this table is private.
 | `level` | `text` | `bronze`, `silver`, `gold`. Current Level. |
 | `status` | `text` | `onboarding`, `in_review`, `active`, `suspended`, `banned`. It becomes `in_review` when they submit their profile for review: they need a complete profile, an identity validated by Stripe, and their test video or the academy certificate. An Admin approves them (`active`, starting at Bronze) or rejects them (back to `onboarding`). `banned` is the permanent ban: for a step 5 Warning, or for fraud. |
 | `suspended_until` | `timestamptz?` | End of the 90-day suspension of a step 4 Warning. Null if they are not suspended. |
-| `state` | `text?` | Mexican state, as its ISO 3166-2:MX code (`JAL`, `CMX`); never the city. |
+| `country` | `text?` | ISO 3166-1 alpha-2 code of the country they live in. Null if they have not said it. |
+| `state` | `text?` | Mexican state, as its ISO 3166-2:MX code (`JAL`, `CMX`); never the city. Only needed if `country` is `MX`. |
 | `languages` | `text[]` | ISO 639-1 codes. The API accepts `es`, `en`, `fr`, `pt`, `de`, `it`, `ja`, `ko` and `zh`. |
 | `tagline` | `text?` | A short line shown under their name in the profile, for example "Skincare and makeup UGC". Up to 90 characters. The `bio` is the long text. |
 | `bio` | `text?` | Up to 300 characters. |
@@ -167,6 +169,16 @@ The Creator's public profile. Nothing in this table is private.
 | `has_rfc` | `boolean` | A convenience copy; the truth is in `creator_tax_profiles`. |
 | `referral_code` | `text` | Code of their referral link. Unique; the platform generates it. It tells which Brands they brought. |
 | `academy_certified_at` | `timestamptz?` | When they obtained the academy certificate. It replaces the test video (`creator_test_videos`) when submitting for review. |
+
+### `creator_onboarding_answers`
+
+What the Creator answered when signing up that is not part of their public profile. Primary key: `creator_id`. An answer is null while it is missing. They can change it later, but not go back to empty.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `goal` | `text?` | What they want the platform for: `grow_personal`, `ugc_deals`, `multi_brand`. |
+| `plan` | `text?` | The plan they are interested in: `starter`, `pro`, `studio`. It is not a Subscription: it charges nothing and gives access to nothing. |
+| `plan_months` | `int?` | How often they would rather pay for it: every `1`, `6` or `12` months. |
 
 ### `creator_test_videos`
 
@@ -176,7 +188,7 @@ Test videos that the Creator records when signing up, with a sample brief. They 
 | --- | --- | --- |
 | `creator_id` | `uuid` | → `creators`. Unique together with `position`. |
 | `position` | `int` | `1` or `2`. The first is required; the second is optional, for anyone who wants to start with a better evaluation. |
-| `video_asset_id` | `text` | Identifier in the video service. |
+| `video_asset_id` | `text` | Key of the video in file storage. |
 | `reviewed_by` | `text?` | → `users`. The Admin who evaluated it. Null until someone does. |
 | `reviewed_at` | `timestamptz?` | |
 | `review_note` | `text?` | What the reviewer saw. |
@@ -271,7 +283,7 @@ The change and the update of `creators.level` happen in the same transaction. Ea
 | --- | --- | --- |
 | `niches`, `sectors`, `formats` | Catalogs that the Admin maintains. | `key`, `name`, `is_active` |
 | `creator_niches` | Niches of each Creator. | `creator_id`, `niche_id` |
-| `social_accounts` | TikTok, Instagram or YouTube accounts. | `creator_id`, `platform`, `handle` (the @ on that network), `url`, `external_account_id?`, `verification` (`connected` or `declared`) |
+| `social_accounts` | TikTok, Instagram, YouTube or Facebook accounts. | `creator_id`, `platform`, `handle` (the @ on that network), `url`, `external_account_id?`, `verification` (`connected` or `declared`) |
 | `portfolio_videos` | Gallery videos, up to 24. | `creator_id`, `video_asset_id?`, `source_url?`, `brand_name`, `product_name`, `format_id`, `sector_id`, `language`, `verification` (`verified` or `declared`), `is_featured`, `position`, `contract_id?` |
 
 The starting rows of the three catalogs and how to choose among them are in [ugc-tags.md](../research/ugc-tags.md). The niche says what the Creator talks about; the sector, what the video's brand does; and the format, what happens in the video.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { roleToSave, typesOf } from "../src/lib/account-type.ts";
+import { roleToSave, typesOf, workspacePath } from "../src/lib/account-type.ts";
 
 const me = { display_name: "Ana", is_creator: false, brands: [] };
 const owned = { id: "1", name: "Café", role: "owner" };
@@ -22,4 +22,10 @@ test("the stored role changes only when it contradicts the account", () => {
   assert.equal(roleToSave(["creator", "brand"], "brand"), undefined);
   assert.equal(roleToSave([], "brand"), undefined);
   assert.equal(roleToSave([], null), undefined);
+});
+
+test("an account opens its own workspace, or chooses a type first", () => {
+  assert.equal(workspacePath(["creator"]), "/app/creator");
+  assert.equal(workspacePath(["brand"]), "/app/brand");
+  assert.equal(workspacePath([]), "/login");
 });

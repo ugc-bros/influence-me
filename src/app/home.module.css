@@ -16,7 +16,7 @@
 }
 .hero {
   min-height: calc(100svh - var(--header-height));
-  padding: clamp(2.25rem, 7svh, 5rem) 5% 0;
+  padding: clamp(2.25rem, 7svh, 5rem) clamp(1.5rem, 10vw, 8.5rem) 0;
   text-align: center;
   position: relative;
   isolation: isolate;
@@ -33,10 +33,11 @@
 .compact { display: none; }
 .hero h1 {
   margin: auto;
-  max-width: 17em;
+  max-width: 12.8em;
+  padding-inline: clamp(0.5rem, 2.5vw, 2rem);
   font-size: clamp(3.15rem, min(5.08vw, 8.8svh), 5rem);
   font-weight: 550;
-  line-height: 1.1;
+  line-height: 1.09;
   letter-spacing: -.038em;
   text-wrap: balance;
 }
@@ -111,8 +112,30 @@
 }
 .pricing > h2 { text-align: center; }
 .tiers, .schedule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
-.questions { margin-top: clamp(2rem, 5svh, 4rem); }
-.questions details { border-bottom: 1px solid var(--color-line); }
+.questions {
+  margin-top: clamp(2rem, 5svh, 4rem);
+  interpolate-size: allow-keywords;
+}
+.questions details {
+  border-bottom: 1px solid var(--color-line);
+  overflow: clip;
+}
+.questions details::details-content {
+  block-size: 0;
+  opacity: 0;
+  transform: translateY(-4px);
+  overflow: clip;
+  transition:
+    block-size 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    content-visibility 320ms allow-discrete;
+}
+.questions details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+  transform: translateY(0);
+}
 .questions details[open] { padding-bottom: 1.8rem; }
 .questions summary {
   cursor: pointer;
@@ -123,9 +146,13 @@
   padding-block: 1.5rem;
   font: 570 clamp(1.2rem, 1.8vw, 1.5rem)/1.25 var(--font-display);
   letter-spacing: -.03em;
+  transition: color 180ms ease;
 }
 .questions summary::-webkit-details-marker { display: none; }
-.questions summary svg { flex-shrink: 0; }
+.questions summary svg {
+  flex-shrink: 0;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 .questions summary:hover, .questions details[open] summary { color: var(--color-action); }
 .questions details[open] summary svg { transform: rotate(180deg); }
 .tiers, .schedule { margin-top: 1.5rem; }

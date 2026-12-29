@@ -60,11 +60,11 @@ export function BrandPage<T>(props: Props<T>) {
     );
   }
   return (
-    <Notice title="Create your brand">
+    <Notice title={title}>
       <p className="text-ink-muted">
-        Sign in to create your brand, then open Brand profile from your account.
+        Sign in to see your brand or to create it.
       </p>
-      <Link href="/login" className="btn btn-accent">
+      <Link href="/login?next=/brand-profile" className="btn btn-accent">
         Sign in
       </Link>
     </Notice>

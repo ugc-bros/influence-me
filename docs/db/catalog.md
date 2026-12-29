@@ -32,7 +32,7 @@ Whoever has already paid keeps their version until they renew.
 | `plan_id` | `uuid` | → `plans` |
 | `valid_from` | `date` | The current one has the most recent date that is not in the future; with the same date, the last one created. `current_plans()` returns it. |
 | `max_active_contracts` | `int?` | The Plan's "active campaigns". Null means unlimited. The Brand's `active` and `paused` Contracts count (see [contracts.md](contracts.md#which-contracts-count-as-active)). |
-| `max_open_campaigns` | `int?` | |
+| `max_open_campaigns` | `int?` | How many [open Campaigns](contracts.md#status-of-a-campaign) the Brand can have. Null means unlimited. Checked when publishing. |
 | `max_members` | `int?` | |
 | `max_daily_invitations` | `int` | |
 | `report_tier` | `text` | `basic`, `advanced`, `custom`. |
@@ -67,9 +67,9 @@ Values of `status`:
 | --- | --- |
 | `trialing` | A free trial of 1 month. During the trial, Contracts last at most 1 month. The Brand can skip it and pay its first Subscription charge. |
 | `active` | Paid and current. |
-| `paused` | Monthly only, and only if the Brand has no active Contracts. |
+| `paused` | Monthly only, and only if the Brand has no active Contracts. The Brand cannot publish Campaigns. |
 | `past_due` | The Subscription charge failed and 24 hours went by without a fix. The Brand cannot publish Campaigns or sign new Contracts until it pays. Its active Contracts are not touched. |
-| `ended` | It ended and was not renewed. |
+| `ended` | It ended and was not renewed. The Brand cannot publish Campaigns. |
 
 A month without a charge. If a Creator fails and there is no Replacement within 72 hours, that month of the Subscription is not charged. It is recorded by moving `paid_through` one month forward, without creating a Subscription charge.
 
@@ -101,11 +101,11 @@ erDiagram
 | Column | Type | Note |
 | --- | --- | --- |
 | `version` | `int` | Unique, consecutive. |
-| `valid_from` | `date` | The current one has the most recent date that is not in the future. |
+| `valid_from` | `date` | The current one has the most recent date that is not in the future; with the same date, the highest version. |
 | `ambassador_discount_cap_cents` | `bigint` | Monthly cap of the Ambassador discount, in MXN. |
 | `referral_bonus_cents` | `bigint` | Referral bonus, in MXN. Paid only once per Brand. Copied to `referral_bonuses.amount_cents`. |
 | `canvas_campaign_min_cents` | `bigint` | Canvas minimum, in MXN. It is not a floor: the "floor" is the Classic UGC one per Level (`floor_cents`). It applies to the Brand's whole Campaign: the least it pays to start a Canvas Campaign, adding up the base of all its Creators. It is not a minimum per Creator. It is checked only when the Campaign is published: see below. |
-| `published_by` | `text` | → `users` |
+| `published_by` | `text?` | → `users`. Null only in version 1, which a migration published. |
 | `notes` | `text?` | Reason for the revision. |
 
 How the Canvas minimum is checked. When the Campaign is published, its monthly rate per Creator (`campaigns.offered_amount_cents`) is multiplied by how many Creators it is looking for (`campaigns.slots`). If the result is below the minimum, the Campaign is not published. The View bonus and the Brand bonus do not count. With a minimum of 5,000:
@@ -148,4 +148,4 @@ One row per Level and contract type. Amounts in MXN without VAT.
 | Table | Columns | Note |
 | --- | --- | --- |
 | `add_on_types` | `key` (primary key), `name`, `has_expiry` | `paid_ads_3m`, `paid_ads_perpetual`, `raw_footage`, `rush_72h`, `exclusivity_30d`, `scarce_niche`. |
-| `rate_card_add_ons` | `rate_card_id`, `add_on_key`, `rate` | The percentage of each Add-on in that version of the Rate card. What it adds is pay for the Creator. |
+| `rate_card_add_ons` | `rate_card_id`, `add_on_key`, `rate` | The percentage of each Add-on in that version of the Rate card. What it adds is pay for the Creator. An Add-on without a row has no price in that version: `scarce_niche` in version 1. |

@@ -37,17 +37,40 @@ erDiagram
 | `kind` | `text` | `classic` or `canvas`. |
 | `title` | `text` | |
 | `brief` | `text` | |
-| `requirements` | `jsonb` | Casting filters: niche, language, state, device. They do not feed charges. |
+| `requirements` | `jsonb` | Casting filters, each one a list: `niche_ids`, `languages`, `states` and `devices` (`ios`, `android`). A missing one asks for nothing. They do not feed charges. |
 | `min_level` | `text` | Minimum Level to enter. |
 | `visibility` | `text` | `open` (accepts Applications) or `invite_only`. |
 | `status` | `text` | `draft`, `published`, `closed`, `archived`. |
 | `slots` | `int` | How many Creators it is looking for. |
-| `rate_card_id` | `uuid` | → `rate_cards`. The Rate card used to build the Campaign. |
+| `rate_card_id` | `uuid` | → `rate_cards`. The Rate card used to build the Campaign. Editing the kind, the Level, half time, the Offered rate or the Add-ons of a draft checks them against the current one and moves the draft to it. |
 | `half_time` | `boolean` | Canvas only: the Campaign asks for half time, 15 videos a month instead of 30. Only allowed if the Campaign's minimum Level has half time in the Rate card. The rate is prefilled with `half_time_cents`, and the Campaign minimum is halved for the comparison. |
 | `offered_amount_cents` | `bigint` | The Campaign's Offered rate, in MXN: per video, or the monthly base in Canvas. Prefilled with the standard price of the Campaign's minimum Level. The Brand cannot go below the Rate card's floor (`floor_cents`; in Canvas, `band_min_cents`) and only goes up with the Brand bonus. It is a reference: what the Creator sees when applying and what the Brand uses to estimate its total. What is charged is the amount of each Candidacy (`candidacies.proposed_amount_cents`). In Canvas, the rate times `slots` also cannot go below the Campaign minimum (see [catalog.md](catalog.md#rate_cards-)). |
 | `brand_bonus_cents` | `bigint` | Brand bonus, in MXN, visible to the Creators. Added to what each Creator in the Campaign chose. |
 
-An open Campaign has `visibility = 'open'` and `status = 'published'`.
+The API accepts an Offered rate from the lower limit to the standard price of the minimum Level. In half time both are `half_time_cents`, so the rate is fixed. The Canvas minimum is only checked when publishing.
+
+Only a draft can be edited. A draft belongs to its Brand: a Creator with a Candidacy reads the Campaign only once it is published.
+
+An open Campaign has `visibility = 'open'` and `status = 'published'`. Besides its Brand, the Creators whose Level reaches `min_level` read it, unless they are suspended or banned. Temporary, until Verification exists: a Creator who is not `active` yet reads them and applies too.
+
+#### Status of a Campaign
+
+| From | To | What happens |
+| --- | --- | --- |
+| `draft` | `published` | It is checked first: see below. |
+| `published` | `closed` | It takes no new Applications or Invitations. Its Candidacies do not change, so the ones that wait can still be answered. |
+| `draft`, `closed` | `archived` | Its `invited` and `pending` Candidacies become `expired`. The accepted ones and the Contracts do not change. |
+
+Any other change is refused, and a Campaign is never reopened. Closing and archiving do not depend on the status of the Brand or its Subscription.
+
+To publish:
+
+- `brands.status` is `active`.
+- The Subscription is `trialing` or `active`, and the Brand has fewer open Campaigns than `max_open_campaigns` of its Plan version. An `invite_only` Campaign does not count and is not limited.
+- The Offered rate, half time and the Add-ons are valid in the current Rate card, which becomes the Campaign's. If they are not, the Brand corrects the draft: publishing never changes an amount.
+- A Canvas Campaign reaches the [Campaign minimum](catalog.md#rate_cards-).
+
+Temporary, until the API can start a Subscription and save a card: a Brand that never had a Subscription publishes with the limit of the current Basic Plan, and the card is not checked.
 
 `campaign_add_ons` (`campaign_id`, `add_on_key`) lists the Add-ons that the Campaign asks for; they are copied to the Contract when signing. The Brand defines them once, and they apply equally to every Creator in the Campaign. They are not negotiated with each Creator: the Contract is a template, and negotiating inside the platform would complicate the flow.
 
@@ -71,11 +94,29 @@ Values of `status`. While the Candidacy is waiting, the state says whose turn it
 | `pending` | It has a Price. An Application starts here; an Invitation gets here when the Creator answers with their Price. | The Brand |
 | `accepted` | The Brand accepted the Price. The Contract is drawn up. | |
 | `declined` | Whoever had the turn declined: the Creator the Invitation, or the Brand the Price. | |
-| `expired` | It expired without an answer. | |
+| `expired` | It expired without an answer, or its Campaign was archived. | |
 | `withdrawn` | Whoever started it withdrew it. | |
 | `contracted` | It has a Contract. | |
 
+Applying. A Creator applies to an open Campaign that they can read, once, and the Candidacy starts as `pending` with their Price:
+
+- The band is the one of the Creator's own Level and the Campaign's kind, in the Campaign's Rate card (`campaigns.rate_card_id`), not in the current one.
+- A half-time Campaign takes only the `half_time_cents` of its minimum Level, whatever the Level of the Creator.
+- A Creator who was invited does not apply: they answer the Invitation.
+- Temporary: `band_max_cents` also limits a Gold Creator with a verified price, until there are Contracts to count.
+
 Fair distribution and the daily limit of invitations are counted over the rows with `origin = 'invitation'`.
+
+Rules of an Invitation, checked by `invite_creator`:
+
+- The Campaign is `published`, its Brand is `active` and its Subscription is `trialing` or `active`. Temporary, as when publishing: a Brand that never had a Subscription invites with the limit of the current Basic Plan.
+- The Creator is one that the Brand can choose (`listed_creators`), reaches the Campaign's minimum Level and has no Candidacy in the Campaign, whatever its state.
+- The Brand's Invitations of the business day (`business_date`), in all its Campaigns, are below the Plan's `max_daily_invitations`. A withdrawn, declined or expired Invitation still counts.
+
+Answers. Each one is written only if the Candidacy is still in the state that the caller saw, so of two answers at once only one is saved:
+
+- The Creator answers an `invited` Invitation with their Price (`answer_invitation`), which the database checks against the Rate card of the Campaign: the band of the Creator's Level and the Campaign's `kind`. In half time the Price is the `half_time_cents` of the Campaign's minimum Level. The verified price of Gold is not applied yet.
+- Whoever has the turn declines (`declined`), and whoever started it withdraws it (`withdrawn`), only while it is `invited` or `pending`. For the Brand, that is a member with `campaigns.manage`. `responded_at` is when the Creator answered with their Price or when it was declined.
 
 Which amount is charged. The Creator's price is charged, not the Campaign's rate:
 
@@ -199,7 +240,7 @@ A Canvas Contract always lasts whole months.
 | `contract_id` | `uuid` | → `contracts`. Unique together with `day`. |
 | `day` | `date` | |
 | `reason` | `text` | |
-| `evidence_file_key` | `text?` | Required for more than 2 days in a row. |
+| `evidence_file_key` | `text?` | Required for more than 2 days in a row. For example, `onset/contracts/<id>/evidence/<upload>`. |
 | `status` | `text` | `reported`, `accepted`, `rejected`. |
 | `reviewed_by` | `text?` | → `users`. The Admin who reviewed it. Null if it was accepted on its own. |
 
@@ -249,7 +290,7 @@ Classic UGC only. Round `0` is the original.
 | --- | --- | --- |
 | `deliverable_id` | `uuid` | → `deliverables`. Unique together with `round`. |
 | `round` | `int` | 0 to 3. |
-| `video_asset_id` | `text` | Identifier in the video service. |
+| `video_asset_id` | `text` | Key of the video in [file storage](../api/endpoints.md#files-), for example `onset/contracts/<id>/deliverables/<id>/<upload>`. |
 | `submitted_at` | `timestamptz` | |
 | `decision` | `text?` | `approved`, `changes_requested` or `auto_approved`. |
 | `decision_comment` | `text?` | |

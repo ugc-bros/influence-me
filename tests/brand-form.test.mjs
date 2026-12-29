@@ -8,6 +8,8 @@ import {
   errorsOf,
   formOf,
   refusalOf,
+  settingsBodyOf,
+  settingsErrorsOf,
 } from "../src/lib/brand-form.ts";
 
 const brand = {
@@ -48,6 +50,13 @@ test("a saved brand fills the form, and an emptied field is sent empty", () => {
   assert.deepEqual(errorsOf(form, false), {});
 });
 
+test("the settings send only what they show, and check only that", () => {
+  const form = { ...formOf(brand), website_url: "cafe.example", category: "x".repeat(81), country: "" };
+  assert.deepEqual(settingsBodyOf(form), { name: "Café", website_url: "https://cafe.example", description: "" });
+  assert.deepEqual(settingsErrorsOf(form), {});
+  assert.deepEqual(Object.keys(settingsErrorsOf({ ...form, name: " ", description: "x".repeat(501) })), ["name", "description"]);
+});
+
 test("a website works with or without https", () => {
   const send = (website_url) => bodyOf({ ...formOf(brand), website_url }, false).website_url;
   assert.equal(send(" cafe.example/menu "), "https://cafe.example/menu");
@@ -61,9 +70,9 @@ test("a website works with or without https", () => {
 
 test("an error of the API goes to its field, or to the whole form", () => {
   assert.deepEqual(Object.keys(refusalOf("invalid_referral_code")), ["referral_code"]);
-  assert.match(refusalOf("already_creator").form, /another email/);
+  assert.match(refusalOf("already_creator").form[0], /another email/);
   for (const code of ["internal", "invalid_body", "invalid_charge_currency"])
-    assert.match(refusalOf(code).form, /try again/);
+    assert.match(refusalOf(code).form[0], /try again/);
 });
 
 test("every country has a name, in order", () => {

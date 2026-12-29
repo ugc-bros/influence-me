@@ -1,0 +1,213 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.column {
+  display: grid;
+  gap: 1rem;
+}
+
+.form {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.team {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.team li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eef2f9;
+}
+
+.team li:last-child {
+  border-bottom: 0;
+}
+
+.initial {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-action-tint);
+  color: var(--color-action-strong);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.member {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.member strong {
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.member span {
+  font-size: 0.76rem;
+  color: #6b7593;
+}
+
+.invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #eef3ff 0%, #f6fbe8 100%);
+}
+
+.plan > div {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.plan strong {
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+}
+
+.plan span {
+  font-size: 0.8rem;
+  color: #4b5576;
+}
+
+.planPrice {
+  font-weight: 650;
+  color: var(--color-ink) !important;
+}
+
+.cardRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid #e3e9f7;
+}
+
+.cardRow > span {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.cardRow strong {
+  font-size: 0.88rem;
+}
+
+.cardRow > span span {
+  font-size: 0.76rem;
+  color: #6b7593;
+}
+
+.toggles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.toggles li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  font-size: 0.86rem;
+}
+
+.switch {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 0;
+  background: #d5dbea;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(23, 28, 55, 0.25);
+  transition: transform 140ms ease;
+}
+
+.switchOn {
+  background: var(--color-action);
+}
+
+.switchOn i {
+  transform: translateX(16px);
+}
+
+.switch:focus-visible {
+  outline: 3px solid var(--color-action-tint);
+  outline-offset: 2px;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .invite {
+    grid-template-columns: minmax(0, 1fr) 120px;
+  }
+
+  .invite button {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch i {
+    transition: none;
+  }
+}

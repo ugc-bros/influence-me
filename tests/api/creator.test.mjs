@@ -7,6 +7,7 @@ import { call, origin, refused, tokenOf } from "./call.mjs";
 
 const tag = () => randomUUID().replaceAll("-", "").slice(0, 20);
 const creatorPath = "/api/v1/me/creator", nichesPath = creatorPath + "/niches", privatePath = creatorPath + "/private-details";
+const answersPath = creatorPath + "/onboarding";
 const socialPath = "/api/v1/me/social-accounts", taxPath = "/api/v1/me/tax-profile";
 const send = (method) => (user, path, body) => call(user, path, { method, body });
 const post = send("POST"), patch = send("PATCH"), put = send("PUT");
@@ -38,7 +39,7 @@ test("catalogs are public, active and in Spanish order", async () => {
 test("every creator route needs a session, the terms and a creator profile", async () => {
   const [pending, person] = await Promise.all([register({ terms: false }), register()]);
   const routes = [["GET", creatorPath], ["PATCH", creatorPath], ["GET", privatePath], ["PUT", privatePath],
-    ["PUT", nichesPath], ["PUT", socialPath], ["GET", taxPath], ["PUT", taxPath]];
+    ["PUT", nichesPath], ["PUT", socialPath], ["GET", taxPath], ["PUT", taxPath], ["GET", answersPath], ["PATCH", answersPath]];
   for (const [method, path] of [["POST", creatorPath], ...routes]) {
     const body = method === "GET" ? undefined : "{";
     refused(await call(null, path, { method, body }), 401, "unauthenticated");
@@ -57,12 +58,12 @@ test("a person creates, reads and edits their creator profile", async () => {
     [{ username }, "invalid_display_name"], [{ username, display_name: "Ana", state: "XXX" }, "invalid_state"]]) {
     refused(await post(user, creatorPath, body), 400, code);
   }
-  const created = await post(user, creatorPath, { username: username.toUpperCase(), display_name: " Ana G. ", state: "JAL", languages: ["es", "es"] });
+  const created = await post(user, creatorPath, { username: username.toUpperCase(), display_name: " Ana G. ", country: "MX", state: "JAL", languages: ["es", "es"] });
   assert.equal(created.status, 201);
   const { id, referral_code, ...rest } = created.body;
   assert.match(referral_code, /^[A-Z2-7]{10}$/);
   assert.deepEqual(rest, {
-    username, display_name: "Ana G.", state: "JAL", languages: ["es"], tagline: null, bio: null, niches: [], social_accounts: [],
+    username, display_name: "Ana G.", country: "MX", state: "JAL", languages: ["es"], tagline: null, bio: null, niches: [], social_accounts: [],
     status: "onboarding", level: "bronze", has_rfc: false, academy_certified_at: null,
   });
   assert.deepEqual((await call(user, creatorPath)).body, created.body);
@@ -81,6 +82,29 @@ test("a person creates, reads and edits their creator profile", async () => {
   assert.deepEqual((await call(user, creatorPath)).body, { ...edited.body, id });
   await sql(`update creators set status = 'banned' where id = '${id}'`);
   assert.equal((await call(user, creatorPath)).body.status, "banned", "any status can enter");
+});
+
+test("onboarding answers are saved one at a time", async () => {
+  const user = await newCreator();
+  assert.deepEqual((await call(user, answersPath)).body, { goal: null, plan: null, plan_months: null });
+  assert.deepEqual((await patch(user, answersPath, { goal: "ugc_deals" })).body, { goal: "ugc_deals", plan: null, plan_months: null });
+  const all = { goal: "ugc_deals", plan: "pro", plan_months: 6 };
+  assert.deepEqual((await patch(user, answersPath, { goal: null, plan: "pro", plan_months: 6 })).body, all);
+  refused(await patch(user, answersPath, { plan: "scale" }), 400, "invalid_plan");
+  assert.deepEqual((await call(user, answersPath)).body, all);
+});
+
+test("a username is free, taken or one's own", async () => {
+  const [ana, eva] = [await newCreator(), await register()];
+  const { username } = ana.profile;
+  const check = (user, name) => call(user, "/api/v1/usernames/" + name);
+  assert.deepEqual((await check(ana, username)).body, { username, available: true, suggestions: [] });
+  const taken = (await check(eva, username.toUpperCase())).body;
+  assert.equal(taken.available, false);
+  assert.ok(taken.suggestions.length);
+  assert.equal((await check(eva, tag())).body.available, true);
+  refused(await check(eva, "ana-ugc"), 400, "invalid_username");
+  refused(await check(null, username), 401, "unauthenticated");
 });
 
 test("only one of several simultaneous profiles is created", async () => {

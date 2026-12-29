@@ -11,9 +11,11 @@ const visible = {
   // Two system roles and their eight permissions, plus the brand's own role.
   brand_roles: [3, 3, 2], brand_role_permissions: [9, 9, 8],
   creators: creator, creator_private_details: creator, creator_tax_profiles: creator, creator_payout_accounts: creator,
+  creator_onboarding_answers: creator,
   creator_test_videos: creator, creator_niches: creator, social_accounts: creator, portfolio_videos: creator,
   subscriptions: brand, subscription_charges: brand, referral_bonuses: creator,
-  campaigns: both, campaign_add_ons: both, candidacies: both, contracts: both, contract_classic_terms: both,
+  // A creator also reads the open campaign of the other market.
+  campaigns: [1, 1, 2], campaign_add_ons: [1, 1, 2], candidacies: both, contracts: both, contract_classic_terms: both,
   contract_canvas_terms: both, contract_add_ons: both, justified_days: creator, periods: both,
   deliverables: both, deliverable_versions: both, publications: both, view_readings: both,
   objections: both, objection_deliverables: both,
@@ -55,8 +57,14 @@ test("each table shows a person only the rows of their own brand or creator prof
   assert.deepEqual([...Object.keys(visible), ...catalogs, ...internal, ...workspace].sort(),
     relations.map((r) => r.relname).sort(), "every table needs an expected reader");
 
-  const read = (who, table) => who.from(table)
-    .select(table === "creator_payout_accounts" ? "synced_at" : "created_at");
+  // Open campaigns are for every creator, so only the ones of these two markets are counted.
+  const campaignIds = (await Promise.all([first, second].map(([owner]) => ok(owner.client.from("campaigns").select("id")))))
+    .flat().map((row) => row.id);
+  const campaignColumn = { campaigns: "id", campaign_add_ons: "campaign_id" };
+  const read = (who, table) => {
+    const rows = who.from(table).select(table === "creator_payout_accounts" ? "synced_at" : "created_at");
+    return campaignColumn[table] ? rows.in(campaignColumn[table], campaignIds) : rows;
+  };
   for (const [table, counts] of Object.entries(visible)) {
     await Promise.all([first, second].flatMap((people) => counts.map(async (count, i) => {
       assert.equal((await ok(read(people[i].client, table))).length, count, `${table} for person ${i}`);
@@ -152,7 +160,17 @@ test("only the server runs its functions", async () => {
   const { client, id } = await register();
   for (const [name, args] of [
     ["open_session", { account_id: id }], ["use_admin_session", { account_id: id, auth_session_id: "x" }],
-    ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}], ["current_plans", {}],
+    ["accept_terms", { account_id: id, version_id: "x", client_ip: "203.0.113.7", client_agent: "" }], ["current_terms", {}], ["current_plans", {}], ["current_rate_card", {}],
+    ["build_first_campaign", {
+      built_brand_id: randomUUID(), account_id: id, new_kind: "classic", new_slots: 1, new_min_level: "bronze", new_add_on_keys: [],
+      used_rate_card_id: randomUUID(), new_offered_amount_cents: 1, new_title: "A", new_brief: "B",
+    }],
+    ["create_campaign", { new_campaign: {}, new_add_on_keys: [] }],
+    ["update_draft_campaign", { edited_id: randomUUID(), changes: {}, new_add_on_keys: null }],
+    ["publish_campaign", { published_id: randomUUID(), seen_updated_at: "2026-01-01", used_rate_card_id: randomUUID() }],
+    ["close_campaign", { closed_id: randomUUID() }],
+    ["archive_campaign", { archived_id: randomUUID() }],
+    ["apply_to_campaign", { applicant_id: randomUUID(), applied_id: randomUUID(), amount: 1 }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

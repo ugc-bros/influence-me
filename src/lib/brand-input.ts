@@ -116,3 +116,25 @@ export const newBrandRules = z.object({
     (value) => value?.toUpperCase() || null,
   ),
 });
+
+// The first campaign. In plan every field is optional: one that arrives changes the proposal.
+
+const choices = z.object({
+  kind: z.enum(["classic", "canvas"], "Elige UGC clásico o Canvas."),
+  slots: z
+    .int("Escribe cuántas Creadoras buscas, de 1 a 100.")
+    .min(1, "Busca al menos 1 Creadora.")
+    .max(100, "Busca hasta 100 Creadoras."),
+  min_level: z.enum(["bronze", "silver", "gold"], "Elige un Nivel de la lista."),
+  add_on_keys: z.array(z.string(), "Elige Servicios adicionales de la lista."),
+});
+
+export const planRules = choices.partial();
+export const buildRules = choices;
+
+export const buildShape = z.object({
+  kind: string,
+  slots: z.number().nullish(),
+  min_level: string,
+  add_on_keys: z.array(z.string()).nullish(),
+});

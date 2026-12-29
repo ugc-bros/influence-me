@@ -23,6 +23,7 @@ begin
     values (creator, 'rfc-' || tag, 'Ana García', '626', '44100', now());
   insert into public.creator_payout_accounts (creator_id, stripe_account_id, transfers_status, synced_at)
     values (creator, 'acct_' || tag, 'active', now());
+  insert into public.creator_onboarding_answers (creator_id, goal) values (creator, 'ugc_deals');
   insert into public.creator_niches (creator_id, niche_id) select creator, id from public.niches where key = 'food';
   insert into public.social_accounts (creator_id, platform, handle, url, verification)
     values (creator, 'tiktok', tag, 'https://tiktok.example/' || tag, 'declared') returning id into account;
@@ -62,8 +63,8 @@ begin
   insert into public.subscriptions (brand_id, plan_version_id, term_months, currency, status, current_term_starts_on, paid_through)
     select brand, id, 1, 'MXN', 'active', '2026-11-01', '2026-12-01' from version returning id into subscription;
 
-  insert into public.campaigns (brand_id, created_by, kind, title, brief, min_level, visibility, slots, rate_card_id, offered_amount_cents)
-    values (brand, owner_id, 'classic', 'Test', 'Brief', 'bronze', 'open', 1, card, 60000) returning id into campaign;
+  insert into public.campaigns (brand_id, created_by, kind, title, brief, min_level, visibility, status, slots, rate_card_id, offered_amount_cents)
+    values (brand, owner_id, 'classic', 'Test', 'Brief', 'bronze', 'open', 'published', 1, card, 60000) returning id into campaign;
   insert into public.brand_onboarding_answers (brand_id, goal, campaign_id) values (brand, 'paid_ads', campaign);
   insert into public.campaign_add_ons values (campaign, 'raw_footage');
   insert into public.candidacies (campaign_id, creator_id, origin, status, initiated_by, proposed_amount_cents)

@@ -25,6 +25,11 @@ for (const country of "AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT 
   market[country] = "EUR";
 }
 
+export function currencyForCountry(countryCode: string): DisplayCurrency {
+  const region = countryCode.trim().toUpperCase();
+  return market[region] ?? "USD";
+}
+
 // A country header is only a display hint. Never use it as payment authorization.
 export function displayCurrency(preference?: string, country?: string | null, languages?: string | null): DisplayCurrency {
   if (preference && Object.hasOwn(currencies, preference)) return preference as DisplayCurrency;
@@ -39,4 +44,68 @@ export function displayCurrency(preference?: string, country?: string | null, la
     }
   }
   return "USD";
+}
+
+const TIMEZONE_CURRENCY: Record<string, DisplayCurrency> = {
+  "America/Mexico_City": "MXN",
+  "America/Monterrey": "MXN",
+  "America/Cancun": "MXN",
+  "America/Merida": "MXN",
+  "America/Tijuana": "MXN",
+  "America/Hermosillo": "MXN",
+  "America/Mazatlan": "MXN",
+  "America/Chihuahua": "MXN",
+  "America/Ciudad_Juarez": "MXN",
+  "America/Bahia_Banderas": "MXN",
+  "America/Matamoros": "MXN",
+  "America/Ojinaga": "MXN",
+  "Mexico/General": "MXN",
+  "Mexico/BajaNorte": "MXN",
+  "Mexico/BajaSur": "MXN",
+  "America/Bogota": "COP",
+  "America/Lima": "PEN",
+  "America/Santiago": "CLP",
+  "America/Sao_Paulo": "BRL",
+  "America/Fortaleza": "BRL",
+  "America/Recife": "BRL",
+  "America/Manaus": "BRL",
+  "America/Toronto": "CAD",
+  "America/Vancouver": "CAD",
+  "America/Edmonton": "CAD",
+  "America/Halifax": "CAD",
+  "Europe/London": "GBP",
+  "Europe/Madrid": "EUR",
+  "Europe/Paris": "EUR",
+  "Europe/Berlin": "EUR",
+  "Europe/Rome": "EUR",
+  "Europe/Amsterdam": "EUR",
+  "Europe/Brussels": "EUR",
+  "Europe/Lisbon": "EUR",
+  "Europe/Vienna": "EUR",
+  "Europe/Dublin": "EUR",
+};
+
+/**
+ * Client-side fallback when no CDN country header or user preference cookie is set.
+ * Maps the browser's IANA timezone (or locale region) to a supported display currency.
+ */
+export function detectBrowserCurrency(): DisplayCurrency | null {
+  if (typeof window === "undefined") return null;
+  if (document.cookie.includes("onset-currency=")) return null;
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) {
+      if (Object.hasOwn(TIMEZONE_CURRENCY, tz)) return TIMEZONE_CURRENCY[tz];
+      if (tz.startsWith("America/Argentina/")) return "ARS";
+      if (tz.startsWith("Australia/")) return "AUD";
+    }
+    const lang = navigator.language;
+    if (lang) {
+      const region = new Intl.Locale(lang).region;
+      if (region && Object.hasOwn(market, region)) return market[region];
+    }
+  } catch {
+    // Ignore restricted Intl environments.
+  }
+  return null;
 }

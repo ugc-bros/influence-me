@@ -95,7 +95,7 @@
 .price { margin-bottom: .45rem; line-height: 1.1; white-space: nowrap; font-size: .84rem; }
 .price strong {
   font-size: clamp(2.15rem, min(3.65vw, 6svh), 3.45rem);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -.055em;
   color: var(--color-ink);
   margin-right: .15rem;
@@ -106,6 +106,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: .25rem .8rem;
+  min-height: 2.35rem;
   line-height: 1.4;
 }
 .billing > span { white-space: nowrap; }
@@ -155,14 +156,31 @@
   border-radius: 99px;
   min-height: 48px;
   cursor: pointer;
-  font-weight: 590;
+  font-weight: 610;
   letter-spacing: -.02em;
-  border: 1px solid #bdc4db;
+  border: 1.5px solid #bdc4db;
   box-shadow: 0 2px 4px #171c370f;
 }
-.action:hover { background: var(--color-canvas); border-color: var(--color-ink); }
-.featured .action { background: var(--color-lime); color: var(--color-ink); border-color: transparent; }
-.featured .action:hover { background: #e7fc90; }
+.action:hover {
+  background: var(--color-canvas);
+  border-color: var(--color-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -10px #171c3728;
+}
+.featured .action {
+  background: var(--color-lime);
+  color: var(--color-ink);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 18px -6px rgba(221, 247, 108, 0.36);
+}
+.featured .action:hover {
+  background: #ebff9a;
+  border-color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 3px rgba(221, 247, 108, 0.28),
+    0 12px 26px -8px rgba(221, 247, 108, 0.52);
+}
 .featured .action:focus-visible { outline-color: white; }
 
 .estimate {
@@ -209,7 +227,7 @@
 .estimate .action svg { color: var(--color-lime); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .action, .action svg { transition: background-color .2s, transform .2s, color .2s; }
+  .action, .action svg { transition: background-color .2s, border-color .2s, box-shadow .2s, transform .2s, color .2s; }
   .action:hover svg { transform: translateX(3px); }
   .price strong span {
     animation: sharpen .34s cubic-bezier(.16,.78,.25,1) backwards;

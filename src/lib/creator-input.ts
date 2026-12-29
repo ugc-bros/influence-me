@@ -1,15 +1,16 @@
 import { z } from "zod";
+import { countries } from "./brand-input.ts";
 
 // What a creator writes about themselves. Each group has a shape, which says the type of
 // every field, and rules, which say what a field accepts and how it is stored.
 // Rules run in the order they are written, and the first that fails is the one reported.
 
-const states = [
+export const states = [
   "AGU", "BCN", "BCS", "CAM", "CHH", "CHP", "CMX", "COA", "COL", "DUR", "GRO", "GUA", "HID", "JAL", "MEX", "MIC",
   "MOR", "NAY", "NLE", "OAX", "PUE", "QUE", "ROO", "SIN", "SLP", "SON", "TAB", "TAM", "TLA", "VER", "YUC", "ZAC",
 ];
-const languages = ["es", "en", "fr", "pt", "de", "it", "ja", "ko", "zh"];
-const platforms = ["tiktok", "instagram", "youtube"];
+export const languages = ["es", "en", "fr", "pt", "de", "it", "ja", "ko", "zh"];
+const platforms = ["tiktok", "instagram", "youtube", "facebook"];
 
 // Rules for a field that must arrive need a transform before the refine: Zod ignores the
 // errors of an optional field whose key is missing.
@@ -32,15 +33,23 @@ const emptyAsNull = string.transform((value) => clean(value ?? "") || null);
 // Profile. A field that is missing or null did not arrive.
 
 export const profileShape = z.object({
-  username: string, display_name: string, state: string, languages: z.array(z.string().nullable()).nullish(),
-  tagline: string, bio: string,
+  username: string, display_name: string, country: string, state: string,
+  languages: z.array(z.string().nullable()).nullish(), tagline: string, bio: string,
 });
 
+const username = z.string().transform((value) => clean(value).toLowerCase()).refine((value) => /^[a-z0-9_]{3,30}$/.test(value),
+  "El nombre de usuario lleva de 3 a 30 caracteres: letras sin acento, números y guion bajo.");
+export const usernameRules = z.object({ username });
+
+/** Others to try when a username is taken. */
+export const usernameIdeas = (taken: string) => ["_ugc", "_mx", "_studio"].map((end) => taken.slice(0, 30 - end.length) + end)
+  .filter((idea) => idea !== taken);
+
 export const profileRules = z.object({
-  username: z.string().transform((value) => clean(value).toLowerCase()).refine((value) => /^[a-z0-9_]{3,30}$/.test(value),
-    "El nombre de usuario lleva de 3 a 30 caracteres: letras sin acento, números y guion bajo.").nullish(),
+  username: username.nullish(),
   display_name: optional(80, "Escribe tu nombre, de hasta 80 caracteres.")
     .refine((value) => value !== "", "Escribe tu nombre, de hasta 80 caracteres."),
+  country: z.string().refine((value) => countries.includes(value), "Elige un país de la lista.").nullish(),
   state: z.string().transform(clean)
     .refine((value) => value === "" || states.includes(value), "Elige un estado de la república.").nullish(),
   languages: z.array(z.string().nullable())
@@ -48,6 +57,17 @@ export const profileRules = z.object({
     .transform((values) => [...new Set(values)]).nullish(),
   tagline: optional(90, "La frase lleva hasta 90 caracteres."),
   bio: optional(300, "La bio lleva hasta 300 caracteres."),
+});
+
+// The answers of the onboarding that are not part of the public profile. They can change,
+// but not go back to empty. The plan is an interest, not a subscription.
+
+export const onboardingShape = z.object({ goal: string, plan: string, plan_months: z.number().nullish() });
+
+export const onboardingRules = z.object({
+  goal: z.enum(["grow_personal", "ugc_deals", "multi_brand"], "Elige un objetivo de la lista.").nullish(),
+  plan: z.enum(["starter", "pro", "studio"], "Elige un plan de la lista.").nullish(),
+  plan_months: z.literal([1, 6, 12], "Elige 1, 6 o 12 meses.").nullish(),
 });
 
 // Niches
@@ -74,14 +94,15 @@ function httpsAddress(value: string) {
   return valid ? address : null;
 }
 
+const handleMessage = "Escribe el @ de tu cuenta, de hasta 30 caracteres (50 en Facebook) y sin espacios.";
+
 export const socialAccountRules = z.object({
-  platform: string.transform((value) => value ?? "").refine((value) => platforms.includes(value), "Elige TikTok, Instagram o YouTube."),
-  // The networks ignore case. YouTube accepts letters of any alphabet, hyphens and middle dots.
+  platform: string.transform((value) => value ?? "").refine((value) => platforms.includes(value), "Elige TikTok, Instagram, YouTube o Facebook."),
+  // The networks ignore case. Only Facebook allows more than 30 characters. YouTube accepts letters of any alphabet, hyphens and middle dots.
   handle: string.transform((value) => (value ?? "").trim().replace(/^@/, "").toLowerCase().normalize("NFC"))
-    .refine((value) => /^[\p{L}\p{M}\p{N}._·-]{1,30}$/u.test(value),
-      "Escribe el @ de tu cuenta, de hasta 30 caracteres y sin espacios."),
+    .refine((value) => /^[\p{L}\p{M}\p{N}._·-]{1,50}$/u.test(value), handleMessage),
   url: string.transform((value) => httpsAddress(value ?? "")).refine((value) => value !== null, socialUrl),
-});
+}).refine(({ platform, handle }) => platform === "facebook" || [...handle].length <= 30, { path: ["handle"], message: handleMessage });
 
 // Private details. The database checks the age, because it knows the business day.
 

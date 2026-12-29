@@ -5,7 +5,7 @@ import { GET } from "../src/app/scalar/route.ts";
 
 const spec = readFileSync("docs/api/openapi.yaml", "utf8");
 // The screens' own routes and the reference itself. Any other route belongs in the reference.
-const outside = /^\/(api\/(ai|storage)\/|scalar$)/;
+const outside = /^\/(api\/(ai|handles|storage)\/|scalar$)/;
 
 /** "GET /path" for each handler that a route file exports. */
 const routes = globSync("src/app/**/route.ts").flatMap((file) => {

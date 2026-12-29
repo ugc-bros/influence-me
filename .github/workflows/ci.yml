@@ -69,6 +69,28 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
+      # The public registry limits requests (HTTP 429). The CLI starts without it from images it verified in the last 7 days.
+      - name: Get today's date
+        id: today
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Restore the backend images
+        id: images
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &images |
+            ~/backend-images.tar
+            ~/.aws/amplifygen3/verified-image-tags.json
+          key: backend-images-${{ steps.today.outputs.date }}
+          restore-keys: backend-images-
+      # The CLI looks for each image by its digest, a name that docker load does not bring back.
+      - name: Load the backend images
+        if: steps.images.outputs.cache-matched-key
+        continue-on-error: true
+        run: |
+          docker load -i ~/backend-images.tar
+          jq -r 'to_entries[] | .key as $repo | .value | to_entries[] | "\($repo):cached-\(.key) \($repo)@\(.value.digest)"' \
+            ~/.aws/amplifygen3/verified-image-tags.json |
+            while read -r tag image; do sudo ctr -n moby images tag "$tag" "$image"; done
       - name: Start the local backend, video storage and app
         run: |
           for pause in 30 60 90 0; do
@@ -89,6 +111,25 @@ jobs:
           done
           echo "::error::The local backend did not start. Its log is in a later step."
           exit 1
+      # Once a day, and only from main, whose cache every branch can read.
+      - name: Pack the backend images
+        id: pack
+        if: github.ref == 'refs/heads/main' && steps.images.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          verified=~/.aws/amplifygen3/verified-image-tags.json
+          # An older check would be saved as today's.
+          if ! jq -e '[.[][].verified_at] | min > now - 3600' "$verified"; then exit 0; fi
+          jq -r 'to_entries[] | .key as $repo | .value | to_entries[] | "\($repo)@\(.value.digest) \($repo):cached-\(.key)"' "$verified" |
+            while read -r image tag; do docker tag "$image" "$tag"; echo "$tag"; done |
+            xargs docker save -o ~/backend-images.tar
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Save the backend images
+        if: steps.pack.outputs.ready == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *images
+          key: backend-images-${{ steps.today.outputs.date }}
       # One at a time: test:api changes the catalogs and test:terms the current terms.
       - run: pnpm test:local
       - run: pnpm test:api

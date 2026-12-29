@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { local, ok, register, signIn, sql } from "../local/helpers.mjs";
+import { promisify } from "node:util";
+import { ok, register, signIn, sql } from "../local/helpers.mjs";
 import { call, refused } from "./call.mjs";
 
 const rows = (email) => sql(`select id, email, display_name, status from users where lower(email) = '${email}' order by created_at`);
+// Not local(), which stops every test of the process until aws ends.
+const deleteAccount = (email) => promisify(execFile)("aws", ["amplifygen3", "local", "backend", "user", "delete", "--email", email, "--yes"]);
 
 test("the first call of an account creates its users row", async () => {
   const user = await register({ terms: false });
@@ -39,7 +43,7 @@ test("me lists what the person is, with brands by name", async () => {
 test("signing up again after deleting the account releases the email", async () => {
   const first = await register();
   await call(first, "/api/v1/me");
-  local("backend", "user", "delete", "--email", first.email, "--yes");
+  await deleteAccount(first.email);
   const second = await signIn(first.email);
   assert.notEqual(second.id, first.id);
   assert.equal((await call(second, "/api/v1/me")).body.id, second.id);
@@ -56,7 +60,7 @@ test("a suspended person stays out, even with a new account", async () => {
   assert.deepEqual(await ok(user.client.from("profiles").select("id")), [], "row policies hold the block too");
   assert.deepEqual(await ok(user.client.from("plans").select("key")), []);
 
-  local("backend", "user", "delete", "--email", user.email, "--yes");
+  await deleteAccount(user.email);
   const again = await signIn(user.email);
   refused(await call(again, "/api/v1/me"), 401, "unauthenticated");
   // The backend reports a row refused by a policy as a conflict.

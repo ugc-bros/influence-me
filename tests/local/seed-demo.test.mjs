@@ -5,7 +5,7 @@ import { listCampaigns, readCampaign } from "../../src/lib/campaigns.ts";
 import { getHistory, getProfile, listAssignments } from "../../src/lib/deliverables.ts";
 import { ok, signIn, sql } from "./helpers.mjs";
 
-const seed = () => execFileSync(process.execPath, ["--experimental-strip-types", "scripts/seed-demo.mjs"], { encoding: "utf8" });
+const seed = () => execFileSync(process.execPath, ["scripts/seed-demo.mjs"], { encoding: "utf8" });
 const tables = [
   "campaign_assignments", "workspace_deliverables", "campaigns", "candidacies", "contracts", "periods", "deliverables",
   "deliverable_versions", "publications", "view_readings", "breakdowns", "breakdown_lines",

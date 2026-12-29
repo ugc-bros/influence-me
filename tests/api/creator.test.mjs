@@ -198,10 +198,9 @@ test("private details are replaced as a whole and need 18 years", async () => {
   refused(await call(other, privatePath), 404, "private_details_not_found");
 
   // As whole days from the database's business day, where 18 years on February 29 fall on March 1.
-  const [days] = await sql(`select make_date(y - 18, m, d) + 1 as young, make_date(y - 18, m, d) - 1 as adult, today + 1 as future,
-      make_date(y - 121, m, 1) as ancient
-    from (select today, extract(year from today)::int y, extract(month from today)::int m, least(extract(day from today)::int, 28) d
-      from (select business_date(now()) today) t) t`);
+  const [days] = await sql(`select (today - interval '18 years')::date + 1 as young, (today - interval '18 years')::date as adult,
+      today + 1 as future, (today - interval '121 years')::date as ancient
+    from (select business_date(now()) today) t`);
   refused(await put(user, privatePath, { ...details, birth_date: days.young.slice(0, 10) }), 400, "underage");
   for (const day of [days.future, days.ancient, "2001-02-29", ""]) {
     refused(await put(user, privatePath, { ...details, birth_date: day.slice(0, 10) }), 400, "invalid_birth_date");

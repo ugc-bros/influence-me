@@ -2,6 +2,7 @@
   "name": "influence-me",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@10.12.3",
   "scripts": {
     "dev": "next dev",
@@ -10,14 +11,14 @@
     "start": "next start",
     "lint": "eslint",
     "seed:creators": "node scripts/seed-creators.mjs",
-    "seed:demo": "node --experimental-strip-types scripts/seed-demo.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs",
     "seed:generate": "node scripts/creator-seed.mjs",
     "test:smoke": "node scripts/smoke.mjs",
-    "test:video": "node --experimental-strip-types --test tests/storage/*.test.mjs",
-    "test:api": "node --experimental-strip-types --test tests/api/*.test.mjs && node --experimental-strip-types --test tests/api/alone/*.test.mjs",
-    "test:terms": "node --experimental-strip-types --test tests/terms/*.test.mjs",
-    "test:local": "node --experimental-strip-types --test tests/local/*.test.mjs",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test:video": "node --test tests/storage/*.test.mjs",
+    "test:api": "node --test tests/api/*.test.mjs && node --test tests/api/alone/*.test.mjs",
+    "test:terms": "node --test tests/terms/*.test.mjs",
+    "test:local": "node --test tests/local/*.test.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^5.0.161",

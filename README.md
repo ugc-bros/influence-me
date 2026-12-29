@@ -29,7 +29,7 @@ Onset brings these workflows together on AWS Amplify Gen 3.
 
 ## Architecture (AWS Amplify Gen 3 + AWS First-Party Integrations)
 
-![Onset on AWS: the browser uses Amplify Gen 3 for sign-in, pages and data, Next.js calls Bedrock and S3, and videos upload straight to S3. SES and Stripe are planned.](docs/architecture/aws.svg)
+![Onset on AWS: the browser uses Amplify Gen 3 for sign-in, pages and data, Next.js calls Bedrock and S3, and videos upload straight to S3. Google sign-in, SES and Stripe are planned.](docs/architecture/aws.svg)
 
 ```text
 Browser (Next.js 16 App Router · Tailwind v4 · Penpot Design Tokens)

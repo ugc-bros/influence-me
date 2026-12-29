@@ -99,6 +99,7 @@ try {
   await check("/app/brand/results", 200, /Share report/);
   await check("/app/brand/payouts", 200, /Object with a reason/);
   await check("/app/brand/settings", 200, /Brand profile/);
+  assert.doesNotMatch(await check("/admin/refunds", 200), /Read-only/);
   await check("/report/orbit-notes", 200, /View only/);
   await check("/login", 200, /Try as creator/);
   await redirects("/creator-profile", "/onboarding");

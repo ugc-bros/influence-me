@@ -4,6 +4,7 @@ export type AccountType = "creator" | "brand";
 export type Me = {
   display_name: string;
   is_creator: boolean;
+  is_admin: boolean;
   brands: { id: string; name: string; role: string }[];
 };
 

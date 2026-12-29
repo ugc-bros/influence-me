@@ -3,12 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, Copy, FileText, Landmark, Megaphone, Send, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Clapperboard, Clock3, Copy, FileText, Landmark, Megaphone, Send, Sparkles, Store, Wallet } from "lucide-react";
 import { Loading } from "@/app/onboarding/CreatorParts";
 import type { Loaded } from "@/components/BrandPage";
 import { callApi } from "@/lib/api-client";
 import { kinds, pesos } from "@/lib/brand-onboarding";
 import type { Campaign } from "@/lib/campaign-form";
+import {
+  bonusText, earnings, upcoming, type Contract, type Payout, type Period, type ReferredBrand, type Work,
+} from "@/lib/creator-home";
 import type { Text } from "@/lib/creator-onboarding";
 import { useLocale } from "@/lib/i18n";
 import { payoutTexts } from "@/lib/payout-state";
@@ -17,31 +20,59 @@ import hub from "./brand/hub.module.css";
 import styles from "./CreatorDashboard.module.css";
 import { usePayoutAccount } from "./CreatorPayoutAccount";
 
-type Data = {
-  creator: { display_name: string; username: string; referral_code: string };
+type Mine = {
+  creator: { display_name: string; username: string };
   candidacies: { id: string; campaign_id: string; status: string; campaign: Campaign }[];
   campaigns: Campaign[];
-  contracts: { status: string }[];
+  contracts: Contract[];
+  payouts: Payout[];
+  referrals: { referral_code: string; brands: ReferredBrand[] };
 };
+type Data = Mine & { works: Work[]; readAt: number };
 
 const campaignsPath = "/app/creator/opportunities";
+/** How many deliveries fit: a Canvas contract has one a day. */
+const shown = 4;
 const failed = () => ({ data: undefined, code: "internal" });
 
 async function load(): Promise<Loaded<Data>> {
-  const [creator, mine, open, signed] = await Promise.all([
-    callApi<Data["creator"]>("/api/v1/me/creator").catch(failed),
-    callApi<Pick<Data, "candidacies">>("/api/v1/me/candidacies").catch(failed),
-    callApi<Pick<Data, "campaigns">>("/api/v1/campaigns").catch(failed),
-    callApi<Pick<Data, "contracts">>("/api/v1/me/contracts").catch(failed),
+  const [creator, mine, open, signed, paid, referrals] = await Promise.all([
+    callApi<Mine["creator"]>("/api/v1/me/creator").catch(failed),
+    callApi<Pick<Mine, "candidacies">>("/api/v1/me/candidacies").catch(failed),
+    callApi<Pick<Mine, "campaigns">>("/api/v1/campaigns").catch(failed),
+    callApi<Pick<Mine, "contracts">>("/api/v1/me/contracts").catch(failed),
+    callApi<Pick<Mine, "payouts">>("/api/v1/me/payouts").catch(failed),
+    callApi<Mine["referrals"]>("/api/v1/me/referrals").catch(failed),
   ]);
   if (!creator.data) return { code: creator.code };
   if (!mine.data) return { code: mine.code };
   if (!open.data) return { code: open.code };
   if (!signed.data) return { code: signed.code };
-  return { data: { creator: creator.data, ...mine.data, ...open.data, ...signed.data } };
+  if (!paid.data) return { code: paid.code };
+  if (!referrals.data) return { code: referrals.code };
+
+  const works: Work[] = [];
+  const active = signed.data.contracts.filter(({ status }) => status === "active");
+  const answers = await Promise.all(active.map(({ id }) => Promise.all([
+    callApi<Pick<Work, "deliverables">>(`/api/v1/contracts/${id}/deliverables`).catch(failed),
+    callApi<{ periods: Period[] }>(`/api/v1/contracts/${id}/periods`).catch(failed),
+  ])));
+  for (const [index, [deliverables, periods]] of answers.entries()) {
+    if (!deliverables.data) return { code: deliverables.code };
+    if (!periods.data) return { code: periods.code };
+    const { id, candidacy_id } = active[index];
+    const title = mine.data.candidacies.find((candidacy) => candidacy.id === candidacy_id)?.campaign.title ?? "";
+    works.push({ id, title, ...deliverables.data, ...periods.data });
+  }
+  return {
+    data: {
+      creator: creator.data, ...mine.data, ...open.data, ...signed.data, ...paid.data,
+      referrals: referrals.data, works, readAt: Date.now(),
+    },
+  };
 }
 
-/** The home of a signed-in creator: the layout of the demo, only with what the API already answers. */
+/** The home of a signed-in creator: the layout of the demo, with their own data. */
 export function CreatorHomeLive({ account }: { account: Account }) {
   const es = useLocale()[0] === "es";
   const lang = es ? 1 : 0;
@@ -70,39 +101,45 @@ export function CreatorHomeLive({ account }: { account: Account }) {
     return <Loading code={code} what={["your home", "tu inicio"]} onRetry={() => refetch()} />;
   }
 
-  const { creator, candidacies, campaigns, contracts } = data.data;
+  const { creator, candidacies, campaigns, contracts, payouts, referrals, works, readAt } = data.data;
   const count = (rows: { status: string }[], status: string) => rows.filter((row) => row.status === status).length;
   const invitations = candidacies.filter(({ status }) => status === "invited");
   const pending = count(candidacies, "pending");
-  const active = count(contracts, "active");
   const toSign = count(contracts, "pending_signature");
+  const due = upcoming(works, readAt);
+  const urgent = due.filter((deliverable) => deliverable.urgent).length;
+  const { paid, onTheWay, agreed } = earnings(payouts, works);
+  const dayOf = (date: string) => new Date(date)
+    .toLocaleDateString(es ? "es-MX" : "en-US", { weekday: "short", day: "numeric", month: "short" });
   const answered = new Set(candidacies.map(({ campaign_id }) => campaign_id));
   const fresh = campaigns.filter(({ id }) => !answered.has(id)).slice(0, 4);
   const payoutTask: { title: Text; body: Text } | false = payout.state
     ? payoutTexts[payout.state].action !== undefined && payoutTexts[payout.state]
     : { title: ["We could not check your payout account", "No pudimos revisar tu cuenta de pago"], body: ["Open Payouts to try again.", "Abre Pagos para intentar de nuevo."] };
 
-  const kpis: { label: Text; value: number; sub: Text; card: string; icon: string; Icon: typeof Send }[] = [
-    {
-      label: ["Invitations", "Invitaciones"], value: invitations.length, Icon: Sparkles,
-      sub: invitations.length ? ["Waiting for your answer", "Esperan tu respuesta"] : ["None waiting", "Ninguna pendiente"],
-      card: styles.kpiCardBlue, icon: styles.kpiIconBlue,
-    },
+  const kpis: { label: Text; value: number | string; sub: Text; card: string; icon: string; Icon: typeof Send }[] = [
     {
       label: ["Applications", "Postulaciones"], value: pending, Icon: Send,
       sub: pending ? ["Under review by the brand", "En revisión por la marca"] : ["None under review", "Ninguna en revisión"],
+      card: styles.kpiCardBlue, icon: styles.kpiIconBlue,
+    },
+    {
+      label: ["Active contracts", "Contratos activos"], value: works.length, Icon: FileText,
+      sub: toSign ? [`${toSign} waiting for signatures`, `${toSign} por firmar`] : ["None waiting for signatures", "Ninguno por firmar"],
       card: styles.kpiCardIndigo, icon: styles.kpiIconIndigo,
     },
     {
-      label: ["Active contracts", "Contratos activos"], value: active, Icon: FileText,
-      sub: toSign ? [`${toSign} waiting for signatures`, `${toSign} por firmar`] : ["None waiting for signatures", "Ninguno por firmar"],
+      label: ["Paid to your bank", "Pagado a tu banco"], value: pesos(paid, lang), Icon: Wallet,
+      sub: onTheWay ? [`${pesos(onTheWay, 0)} on its way`, `${pesos(onTheWay, 1)} en camino`]
+        : agreed ? [`${pesos(agreed, 0)} agreed, before fees`, `${pesos(agreed, 1)} por cobrar, antes de comisiones`]
+          : ["Nothing to collect yet", "Todavía nada por cobrar"],
       card: styles.kpiCardGreen, icon: styles.kpiIconGreen,
     },
   ];
 
   async function copyReferral() {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/brand-profile?ref=${encodeURIComponent(creator.referral_code)}`);
+      await navigator.clipboard.writeText(`${window.location.origin}/brand-profile?ref=${encodeURIComponent(referrals.referral_code)}`);
     } catch {
       return; // The code is on the screen and can be typed.
     }
@@ -139,46 +176,94 @@ export function CreatorHomeLive({ account }: { account: Account }) {
       </section>
 
       <div className={styles.grid}>
-        <section className={styles.queueColumn} aria-labelledby="home-campaigns">
-          <div className={styles.sectionHead}>
-            <h2 id="home-campaigns">{es ? "Campañas para ti" : "Campaigns for you"}</h2>
-            <Link href={campaignsPath} className={styles.textLink}>{es ? "Ver todas" : "See all"}</Link>
-          </div>
-          {fresh.length === 0 && (
-            <div className={hub.empty}>
-              <strong>{es ? "No hay campañas nuevas para tu nivel" : "No new campaigns for your level"}</strong>
-              <p>{es ? "Cuando una marca publique una, aparecerá aquí." : "When a brand publishes one, it will show up here."}</p>
-            </div>
+        <div className={styles.queueColumn}>
+          {due.length > 0 && (
+            <section className={styles.queueColumn} aria-labelledby="home-deliveries">
+              <div className={styles.sectionHead}>
+                <h2 id="home-deliveries">{es ? "Próximas entregas" : "Upcoming deliveries"}</h2>
+                {due.length > shown && (
+                  <span className={styles.railNote}>{es ? `${shown} de ${due.length}` : `${shown} of ${due.length}`}</span>
+                )}
+              </div>
+              <ul className={styles.dayList}>
+                {due.slice(0, shown).map(({ id, title, sequence, status, due_at, urgent }) => (
+                  <li key={id} className={`${styles.postCard} ${styles.campaignCard} ${styles.still}`}>
+                    <span className={`${styles.kpiIcon} ${styles.kpiIconIndigo}`} aria-hidden="true"><Clapperboard size={18} /></span>
+                    <div className={styles.postBody}>
+                      <p className={styles.postCaption}>{title}</p>
+                      <div className={styles.postMeta}>
+                        <span className={styles.postTime}>
+                          <Clock3 size={12} aria-hidden="true" />
+                          <time dateTime={due_at}>{dayOf(due_at)}</time>
+                        </span>
+                        <span className={styles.metaDot} aria-hidden="true">·</span>
+                        <span className={styles.postBrand}>{`Video ${sequence}`}</span>
+                      </div>
+                    </div>
+                    <div className={styles.postRight}>
+                      {urgent && (
+                        <span className={`${hub.chip} ${hub.chip_changes}`}>
+                          {status === "changes_requested" ? (es ? "Pide cambios" : "Changes requested") : (es ? "Atrasada" : "Late")}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-          <div className={styles.dayList}>
-            {fresh.map(({ id, title, kind, slots, offered_amount_cents }) => (
-              <Link key={id} href={campaignsPath} className={`${styles.postCard} ${styles.campaignCard}`}>
-                <span className={`${styles.kpiIcon} ${styles.kpiIconBlue}`} aria-hidden="true"><Megaphone size={18} /></span>
-                <div className={styles.postBody}>
-                  <p className={styles.postCaption}>{title}</p>
-                  <div className={styles.postMeta}>
-                    <span className={styles.postTime}>{pesos(offered_amount_cents, lang)}</span>
-                    <span className={styles.metaDot} aria-hidden="true">·</span>
-                    <span className={styles.postBrand}>{kinds[kind].name[lang]}</span>
-                    <span className={styles.metaDot} aria-hidden="true">·</span>
-                    <span className={styles.postBrand}>
-                      {es ? `${slots} ${slots === 1 ? "lugar" : "lugares"}` : `${slots} ${slots === 1 ? "spot" : "spots"}`}
-                    </span>
+
+          <section className={styles.queueColumn} aria-labelledby="home-campaigns">
+            <div className={styles.sectionHead}>
+              <h2 id="home-campaigns">{es ? "Campañas para ti" : "Campaigns for you"}</h2>
+              <Link href={campaignsPath} className={styles.textLink}>{es ? "Ver todas" : "See all"}</Link>
+            </div>
+            {fresh.length === 0 && (
+              <div className={hub.empty}>
+                <strong>{es ? "No hay campañas nuevas para tu nivel" : "No new campaigns for your level"}</strong>
+                <p>{es ? "Cuando una marca publique una, aparecerá aquí." : "When a brand publishes one, it will show up here."}</p>
+              </div>
+            )}
+            <div className={styles.dayList}>
+              {fresh.map(({ id, title, kind, slots, offered_amount_cents }) => (
+                <Link key={id} href={campaignsPath} className={`${styles.postCard} ${styles.campaignCard}`}>
+                  <span className={`${styles.kpiIcon} ${styles.kpiIconBlue}`} aria-hidden="true"><Megaphone size={18} /></span>
+                  <div className={styles.postBody}>
+                    <p className={styles.postCaption}>{title}</p>
+                    <div className={styles.postMeta}>
+                      <span className={styles.postTime}>{pesos(offered_amount_cents, lang)}</span>
+                      <span className={styles.metaDot} aria-hidden="true">·</span>
+                      <span className={styles.postBrand}>{kinds[kind].name[lang]}</span>
+                      <span className={styles.metaDot} aria-hidden="true">·</span>
+                      <span className={styles.postBrand}>
+                        {es ? `${slots} ${slots === 1 ? "lugar" : "lugares"}` : `${slots} ${slots === 1 ? "spot" : "spots"}`}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className={styles.postRight}><ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" /></div>
-              </Link>
-            ))}
-          </div>
-        </section>
+                  <div className={styles.postRight}><ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" /></div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </div>
 
         <aside className={`${styles.railColumn} ${styles.railSplit}`}>
           <section className={styles.railCard} aria-labelledby="home-today">
             <div className={styles.railCardHead}><h2 id="home-today">{es ? "Pendientes" : "Needs attention"}</h2></div>
-            {!payoutTask && invitations.length === 0 && (
+            {!payoutTask && !urgent && invitations.length === 0 && (
               <p className={styles.railNote}>{es ? "Todo al día. No tienes nada pendiente." : "All caught up. Nothing is waiting for you."}</p>
             )}
             <div className={`${styles.actionList} ${styles.actionWrap}`}>
+              {urgent > 0 && (
+                <a href="#home-deliveries" className={styles.actionRow}>
+                  <span className={`${styles.actionIcon} ${styles.iconViolet}`} aria-hidden="true"><Clapperboard size={16} /></span>
+                  <div className={styles.actionCopy}>
+                    <strong>{es ? `${urgent} ${urgent === 1 ? "entrega urgente" : "entregas urgentes"}` : `${urgent} urgent ${urgent === 1 ? "delivery" : "deliveries"}`}</strong>
+                    <span>{es ? "Con atraso o con cambios pedidos." : "Late or with changes requested."}</span>
+                  </div>
+                  <ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" />
+                </a>
+              )}
               {payoutTask && (
                 <Link href="/app/creator/earnings" className={styles.actionRow}>
                   <span className={`${styles.actionIcon} ${styles.iconGreen}`} aria-hidden="true"><Landmark size={16} /></span>
@@ -208,13 +293,26 @@ export function CreatorHomeLive({ account }: { account: Account }) {
               {es ? "Tu enlace abre el registro de la marca con tu código puesto." : "Your link opens the brand sign-up with your code filled in."}
             </p>
             <div className={styles.shareRow}>
-              <span className={styles.shareText}>{creator.referral_code}</span>
+              <span className={styles.shareText}>{referrals.referral_code}</span>
               <button type="button" className={styles.iconCopyBtn} onClick={copyReferral}
                 aria-label={es ? "Copiar tu enlace" : "Copy your link"}>
                 {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
               </button>
             </div>
             <span role="status" className="sr-only">{copied && (es ? "Enlace copiado" : "Link copied")}</span>
+            {referrals.brands.length > 0 && (
+              <ul className={`${styles.actionList} ${styles.actionWrap}`} aria-label={es ? "Marcas que invitaste" : "Brands you invited"}>
+                {referrals.brands.map((brand) => (
+                  <li key={brand.id} className={`${styles.actionRow} ${styles.still}`}>
+                    <span className={`${styles.actionIcon} ${styles.iconBlue}`} aria-hidden="true"><Store size={16} /></span>
+                    <div className={styles.actionCopy}>
+                      <strong>{brand.name}</strong>
+                      <span>{bonusText(brand, pesos(brand.referral_bonus?.amount_cents ?? 0, lang))[lang]}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </aside>
       </div>

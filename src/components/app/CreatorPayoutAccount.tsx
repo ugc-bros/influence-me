@@ -7,6 +7,8 @@ import { ArrowUpRight, Check, Landmark } from "lucide-react";
 import { Loading } from "@/app/onboarding/CreatorParts";
 import type { Loaded } from "@/components/BrandPage";
 import { callApi } from "@/lib/api-client";
+import { pesos } from "@/lib/brand-onboarding";
+import { payoutStatuses, type Payout } from "@/lib/creator-home";
 import type { Text } from "@/lib/creator-onboarding";
 import { useLocale } from "@/lib/i18n";
 import { payoutStateOf, payoutTexts, type PayoutAccount, type PayoutState } from "@/lib/payout-state";
@@ -55,7 +57,67 @@ const refusals: Record<string, Text> = {
 };
 const unavailable: Text = ["We could not open Stripe. Please try again.", "No pudimos abrir Stripe. Intenta de nuevo."];
 
-/** The payouts of a signed-in creator: today, only the account where they will get them. */
+const payoutChips: Record<Payout["status"], string> = {
+  pending: hub.chip_scheduled, succeeded: hub.chip_approved, failed: hub.chip_changes,
+};
+
+/** What each payout covers, such as "2 periods and 1 referral bonus". */
+function coversOf({ periods, referral_bonuses }: Payout, es: boolean) {
+  const count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+  return [
+    ...count(periods.length, es ? "periodo" : "period", es ? "periodos" : "periods"),
+    ...count(referral_bonuses.length, es ? "bono por referido" : "referral bonus", es ? "bonos por referido" : "referral bonuses"),
+  ].join(es ? " y " : " and ");
+}
+
+function PayoutList({ userId }: { userId: string | null }) {
+  const es = useLocale()[0] === "es";
+  const lang = es ? 1 : 0;
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: ["payouts", userId],
+    queryFn: () => callApi<{ payouts: Payout[] }>("/api/v1/me/payouts").catch(() => ({ data: undefined, code: "internal" })),
+    enabled: userId !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const code = isFetching ? undefined : data?.code;
+  // The account above already says it.
+  if (code === "not_creator") return null;
+  if (!data?.data) return <Loading code={code} what={["your payouts", "tus pagos"]} onRetry={() => refetch()} />;
+  const dated = data.data.payouts.map((payout) => ({ ...payout, date: payout.occurred_at ?? payout.created_at }));
+  const payouts = dated.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  if (!payouts.length) {
+    return (
+      <div className={hub.empty}>
+        <strong>{es ? "Todavía no tienes pagos" : "You do not have payouts yet"}</strong>
+        <p>{es ? "Aquí verás lo que cobres de tus contratos." : "What you earn from your contracts will show up here."}</p>
+      </div>
+    );
+  }
+  return (
+    <section className={hub.card} aria-labelledby="payout-list">
+      <div className={hub.cardHead}><h2 id="payout-list">{es ? "Tus pagos" : "Your payouts"}</h2></div>
+      <ul className={styles.payouts}>
+        {payouts.map((payout) => (
+          <li key={payout.id}>
+            <div>
+              <strong>{payout.currency === "MXN" ? pesos(payout.amount_cents, lang) : `${payout.currency} ${(payout.amount_cents / 100).toFixed(2)}`}</strong>
+              <p className={hub.muted}>
+                <time dateTime={payout.date}>
+                  {new Date(payout.date).toLocaleDateString(es ? "es-MX" : "en-US", { dateStyle: "medium" })}
+                </time>
+                {coversOf(payout, es) && ` · ${coversOf(payout, es)}`}
+              </p>
+            </div>
+            <span className={`${hub.chip} ${payoutChips[payout.status]}`}>{payoutStatuses[payout.status][lang]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The payouts of a signed-in creator, and the account where they get them. */
 export function CreatorPayoutsLive({ account }: { account: Account }) {
   const es = useLocale()[0] === "es";
   const lang = es ? 1 : 0;
@@ -121,10 +183,7 @@ export function CreatorPayoutsLive({ account }: { account: Account }) {
         )}
         {problem && <p role="alert" className="text-sm text-error">{problem[lang]}</p>}
       </section>
-      <div className={hub.empty}>
-        <strong>{es ? "Todavía no tienes pagos" : "You do not have payouts yet"}</strong>
-        <p>{es ? "Aquí verás lo que cobres de tus contratos." : "What you earn from your contracts will show up here."}</p>
-      </div>
+      <PayoutList userId={account.kind === "signed-in" ? account.id : null} />
     </div>
   );
 }

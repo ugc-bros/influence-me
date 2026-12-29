@@ -1565,6 +1565,13 @@
   }
 }
 
+/* Rows of the signed-in home that open nothing, so they do not react to the pointer. */
+.still.still {
+  border-color: #e6ecf7;
+  background: #ffffff;
+  transform: none;
+}
+
 /* The signed-in home. In one column, what waits for the creator goes before the campaigns. */
 @media (max-width: 1024px) {
   .railSplit {

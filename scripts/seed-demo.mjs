@@ -169,6 +169,9 @@ begin
     (creator, 'tiktok', 'daniela-ugc', 'https://tiktok.example/daniela-ugc', 'declared'),
     (creator, 'instagram', 'daniela-ugc', 'https://instagram.example/daniela-ugc', 'declared'),
     (creator, 'youtube', 'daniela-ugc', 'https://youtube.example/daniela-ugc', 'declared');
+  -- The account of the payouts below. It does not exist in Stripe.
+  insert into creator_payout_accounts (creator_id, stripe_account_id, details_submitted, transfers_status, payouts_enabled, synced_at)
+    values (creator, 'acct_seed_daniela', true, 'active', true, now());
 
   -- FICTIONAL rates. Version 0 and a date this old let any published Rate card win over it.
   insert into rate_cards (version, valid_from, ambassador_discount_cap_cents, referral_bonus_cents, canvas_campaign_min_cents, published_by, notes)

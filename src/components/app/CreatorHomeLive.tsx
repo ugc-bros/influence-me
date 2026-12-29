@@ -10,8 +10,9 @@ import { callApi } from "@/lib/api-client";
 import { kinds, pesos } from "@/lib/brand-onboarding";
 import type { Campaign } from "@/lib/campaign-form";
 import {
-  bonusText, earnings, upcoming, type Contract, type Payout, type Period, type ReferredBrand, type Work,
+  bonusText, earnings, upcoming, type Payout, type Period, type ReferredBrand, type Work,
 } from "@/lib/creator-home";
+import { waitsFor, type Contract } from "@/lib/contract-view";
 import type { Text } from "@/lib/creator-onboarding";
 import { useLocale } from "@/lib/i18n";
 import { payoutTexts } from "@/lib/payout-state";
@@ -106,6 +107,7 @@ export function CreatorHomeLive({ account }: { account: Account }) {
   const invitations = candidacies.filter(({ status }) => status === "invited");
   const pending = count(candidacies, "pending");
   const toSign = count(contracts, "pending_signature");
+  const mySignature = contracts.filter((contract) => waitsFor(contract, "creator")).length;
   const due = upcoming(works, readAt);
   const urgent = due.filter((deliverable) => deliverable.urgent).length;
   const { paid, onTheWay, agreed } = earnings(payouts, works);
@@ -250,7 +252,7 @@ export function CreatorHomeLive({ account }: { account: Account }) {
         <aside className={`${styles.railColumn} ${styles.railSplit}`}>
           <section className={styles.railCard} aria-labelledby="home-today">
             <div className={styles.railCardHead}><h2 id="home-today">{es ? "Pendientes" : "Needs attention"}</h2></div>
-            {!payoutTask && !urgent && invitations.length === 0 && (
+            {!payoutTask && !urgent && !mySignature && invitations.length === 0 && (
               <p className={styles.railNote}>{es ? "Todo al día. No tienes nada pendiente." : "All caught up. Nothing is waiting for you."}</p>
             )}
             <div className={`${styles.actionList} ${styles.actionWrap}`}>
@@ -263,6 +265,16 @@ export function CreatorHomeLive({ account }: { account: Account }) {
                   </div>
                   <ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" />
                 </a>
+              )}
+              {mySignature > 0 && (
+                <Link href="/app/creator/contracts" className={styles.actionRow}>
+                  <span className={`${styles.actionIcon} ${styles.iconBlue}`} aria-hidden="true"><FileText size={16} /></span>
+                  <div className={styles.actionCopy}>
+                    <strong>{es ? `${mySignature} ${mySignature === 1 ? "contrato espera" : "contratos esperan"} tu firma` : `${mySignature} ${mySignature === 1 ? "contract waits" : "contracts wait"} for your signature`}</strong>
+                    <span>{es ? "Léelo antes de firmar." : "Read it before you sign."}</span>
+                  </div>
+                  <ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" />
+                </Link>
               )}
               {payoutTask && (
                 <Link href="/app/creator/earnings" className={styles.actionRow}>

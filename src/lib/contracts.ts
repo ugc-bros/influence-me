@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { saveFile, signDownload } from "@/app/api/storage/storage";
+import { readText, saveFile, signDownload } from "@/app/api/storage/storage";
 import { ApiError, callServer, queryData, type requireSession } from "@/lib/api";
 import { findMember, isUuid, requirePermission } from "@/lib/brand";
 import { candidacyChanged } from "@/lib/candidacies";
@@ -53,17 +53,21 @@ export async function listContracts(db: Session["db"], side: "brand_id" | "creat
   return (rows as unknown as Row[]).map(contractOf);
 }
 
-/** The document that both sides sign, with a URL to read it. */
+/** The document that both sides sign, with its text and a URL to its file. */
 export async function readDocument(db: Session["db"], contractId: string) {
   const { id } = await readContract(db, contractId);
   const document = queryData(await db.from("signed_documents").select(documentFields).eq("contract_id", id)
     .order("created_at", { ascending: false }).limit(1).maybeSingle()) as unknown as
-    { file_key: string; document_signers: Signer[] } | null;
+    { file_key: string; sha256: string; document_signers: Signer[] } | null;
   if (!document) throw new ApiError(404, "document_not_found", "Este Contrato no tiene documento.");
   const { file_key, document_signers, ...rest } = document;
+  const text = await readText(file_key);
+  // Better to fail than to show a text other than the one they sign.
+  if (createHash("sha256").update(text).digest("hex") !== rest.sha256) throw new Error(`The document of contract ${id} changed.`);
   return {
     ...rest,
     signers: document_signers.sort((a, b) => (a.signed_at < b.signed_at ? -1 : 1)),
+    text,
     url: await signDownload(file_key),
   };
 }

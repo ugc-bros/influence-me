@@ -90,6 +90,7 @@ test("accepting draws up a Classic contract, and both signatures make it active"
   assert.deepEqual([document.status, document.completed_at, document.signers], ["pending", null, []]);
   assert.equal(document.file_key, undefined);
   const text = await (await fetch(document.url)).text();
+  assert.equal(document.text, text);
   assert.equal(createHash("sha256").update(text).digest("hex"), document.sha256);
   for (const part of [id, "Café Lupita", "Café de olla", `@${ana.username}`, "$700.00 MXN", "$1,015.00 MXN", "ficticio"]) assert.ok(text.includes(part), part);
   assert.ok(!text.includes("{{"));

@@ -110,6 +110,14 @@ export function signDownload(key: string) {
   return getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 120 });
 }
 
+/** The text of one file. */
+export async function readText(key: string) {
+  const { bucket, s3 } = privateBucket();
+  const { Body } = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!Body) throw new MediaError(404);
+  return Body.transformToString("utf-8");
+}
+
 /** One bounded chunk of a video. No reusable read URL or bucket credentials reach the browser. */
 export async function readVideoPart(key: string, part: number, maxAgeMs = Infinity) {
   const { bucket, s3 } = privateBucket();

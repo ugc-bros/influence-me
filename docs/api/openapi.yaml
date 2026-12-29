@@ -33,6 +33,8 @@ tags:
     description: Invitations and Applications, and their answers before a Contract.
   - name: Contracts
     description: What a Brand and a Creator agreed, and its signature.
+  - name: Stripe
+    description: What Stripe calls.
   - name: System
 security:
   - session: []
@@ -492,6 +494,176 @@ paths:
         "403": { $ref: "#/components/responses/CreatorForbidden" }
         "409":
           description: "`rfc_taken`: another Creator already uses that RFC."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/payout-account:
+    get:
+      tags: [Creator]
+      summary: Read the Payout account
+      operationId: getPayoutAccount
+      responses:
+        "200":
+          description: The state of the Payout account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayoutAccount" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`payout_account_not_found`: the Creator has not opened it yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Creator]
+      summary: Open the Payout account
+      description: Opens the Creator's Stripe account, unless they have one, and returns a link to complete its setup.
+      operationId: openPayoutAccount
+      responses:
+        "201":
+          description: The link. It works once.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`country_not_supported`: the Creator does not live in Mexico."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/payout-account/sync:
+    post:
+      tags: [Creator]
+      summary: Refresh the Payout account
+      description: Asks Stripe for the account. Called on the way back from the setup, which does not mean that it is complete.
+      operationId: syncPayoutAccount
+      responses:
+        "200":
+          description: The state of the Payout account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayoutAccount" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`payout_account_not_found`: the Creator has not opened it yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/payouts:
+    get:
+      tags: [Creator]
+      summary: List the Creator's Payouts
+      description: What left their Payout account for their bank. Empty until they open the account.
+      operationId: listMyPayouts
+      responses:
+        "200":
+          description: The Payouts, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [payouts]
+                properties:
+                  payouts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Payout" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/referrals:
+    get:
+      tags: [Creator]
+      summary: Read the Creator's referrals
+      operationId: getMyReferrals
+      responses:
+        "200":
+          description: Their code and the Brands that signed up with it, the newest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Referrals" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/webhooks/stripe:
+    post:
+      tags: [Stripe]
+      summary: Receive the events of the platform
+      description: "Stores the event and moves the Movement of a charge or a refund to its final state."
+      operationId: receiveStripeEvent
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: "A Stripe event, up to 1 MiB." }
+      responses:
+        "200":
+          description: Received. Also if the event had already arrived.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: { type: boolean, const: true }
+        "400":
+          description: "`invalid_signature`: the signature is not valid or is too old. `invalid_body`: the event is too large."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/webhooks/stripe/connect:
+    post:
+      tags: [Stripe]
+      summary: Receive the events of the connected accounts
+      description: "Stores the event and, with `account.updated`, refreshes the Creator's Payout account."
+      operationId: receiveStripeConnectEvent
+      security: []
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: "A Stripe event, up to 1 MiB." }
+      responses:
+        "200":
+          description: Received. Also if the event had already arrived.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received]
+                properties:
+                  received: { type: boolean, const: true }
+        "400":
+          description: "`invalid_signature`: the signature is not valid or is too old. `invalid_body`: the event is too large."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1364,7 +1536,7 @@ paths:
       operationId: getContractDocument
       responses:
         "200":
-          description: The document, with a URL to read it.
+          description: The document, with its text and a URL to its file.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ContractDocument" }
@@ -1420,6 +1592,68 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
           description: "`contract_not_pending`: it no longer waits for signatures. `already_signed`: the caller's side already signed. `brand_not_active`. `subscription_not_current`. `contract_after_subscription`: it would end after the Brand's Subscription. `active_contract_limit_reached`: the limit of the Brand's Plan. `creator_suspended`: the Creator cannot take new Contracts now. `creator_contract_limit_reached`: the cap of the Creator's Level. `creator_not_ready`: the calling Creator is not verified, or has no Payout account that can be paid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}/deliverables:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: List the Deliverables of a Contract
+      description: For its Creator and the Members of its Brand.
+      operationId: listContractDeliverables
+      responses:
+        "200":
+          description: The Deliverables, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deliverables]
+                properties:
+                  deliverables:
+                    type: array
+                    items: { $ref: "#/components/schemas/Deliverable" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}/periods:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: List the Periods of a Contract
+      description: For its Creator and the Members of its Brand.
+      operationId: listContractPeriods
+      responses:
+        "200":
+          description: The Periods, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [periods]
+                properties:
+                  periods:
+                    type: array
+                    items: { $ref: "#/components/schemas/Period" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -2238,9 +2472,134 @@ components:
           description: The sides that have signed.
           type: array
           items: { type: string, enum: [brand, creator] }
+    PayoutAccount:
+      type: object
+      required: [details_submitted, transfers_status, payouts_enabled, requirements_currently_due, requirements_past_due, requirements_deadline, synced_at]
+      properties:
+        details_submitted: { type: boolean, description: Whether the Creator finished the setup. }
+        transfers_status: { type: string, enum: [active, inactive, pending] }
+        payouts_enabled: { type: boolean, description: Whether they can be paid to their bank. }
+        requirements_currently_due: { type: array, items: { type: string }, description: What Stripe still asks for. }
+        requirements_past_due: { type: array, items: { type: string } }
+        requirements_deadline: { type: [string, "null"], format: date-time }
+        synced_at: { type: string, format: date-time }
+    Deliverable:
+      type: object
+      required: [id, period_id, sequence, due_at, status, validation, invalid_reason, created_at, updated_at, versions, publication]
+      properties:
+        id: { type: string, format: uuid }
+        period_id: { type: string, format: uuid, description: The Period in which it is validated. }
+        sequence: { type: integer }
+        due_at: { type: string, format: date-time, description: Provisional until both sides sign. }
+        status: { type: string, enum: [pending, submitted, changes_requested, approved, missed, excused] }
+        validation: { type: [string, "null"], enum: [valid, invalid, null] }
+        invalid_reason: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        versions:
+          description: By round. Empty in Canvas.
+          type: array
+          items:
+            type: object
+            required: [id, round, submitted_at, decision, decision_comment, decided_at]
+            properties:
+              id: { type: string, format: uuid }
+              round: { type: integer, minimum: 0, maximum: 3, description: Round 0 is the original. }
+              submitted_at: { type: string, format: date-time }
+              decision: { type: [string, "null"], enum: [approved, changes_requested, auto_approved, null] }
+              decision_comment: { type: [string, "null"] }
+              decided_at: { type: [string, "null"], format: date-time }
+        publication:
+          description: Null in Classic UGC, and in Canvas until the Creator records it.
+          type: [object, "null"]
+          required: [id, social_account_id, platform, url, external_post_id, published_at]
+          properties:
+            id: { type: string, format: uuid }
+            social_account_id: { type: string, format: uuid }
+            platform: { $ref: "#/components/schemas/SocialPlatform" }
+            url: { type: string }
+            external_post_id: { type: string }
+            published_at: { type: string, format: date-time }
+    PeriodKind: { type: string, enum: [week, bonus, video], description: "`week` and `bonus` in Canvas, `video` in Classic UGC." }
+    Period:
+      type: object
+      required: [id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents, validated_pay_cents, validated_at, objection_deadline, settled_at, holdback_release_due_on, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        period_kind: { $ref: "#/components/schemas/PeriodKind" }
+        sequence: { type: integer }
+        starts_on: { type: string, format: date, description: Provisional until both sides sign. }
+        ends_on: { type: string, format: date, description: Provisional until both sides sign. }
+        status: { type: string, enum: [scheduled, charge_failed, funded, validated, objected, settled, cancelled] }
+        agreed_pay_cents: { type: integer, description: In MXN, with its share of the Add-ons. 0 in a `bonus` Period. }
+        validated_pay_cents: { type: [integer, "null"], description: In MXN. }
+        validated_at: { type: [string, "null"], format: date-time }
+        objection_deadline: { type: [string, "null"], format: date-time }
+        settled_at: { type: [string, "null"], format: date-time }
+        holdback_release_due_on: { type: [string, "null"], format: date, description: When the Holdback is paid. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Payout:
+      type: object
+      required: [id, amount_cents, currency, status, occurred_at, created_at, periods, referral_bonuses]
+      properties:
+        id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        currency: { type: string, enum: [MXN, USD] }
+        status: { type: string, enum: [pending, succeeded, failed] }
+        occurred_at: { type: [string, "null"], format: date-time, description: Always set when `succeeded`. }
+        created_at: { type: string, format: date-time }
+        periods:
+          description: The Periods it covers, one entry per Allocation.
+          type: array
+          items:
+            type: object
+            required: [id, contract_id, period_kind, sequence, starts_on, ends_on, amount_cents, purpose]
+            properties:
+              id: { type: string, format: uuid }
+              contract_id: { type: string, format: uuid }
+              period_kind: { $ref: "#/components/schemas/PeriodKind" }
+              sequence: { type: integer }
+              starts_on: { type: string, format: date }
+              ends_on: { type: string, format: date }
+              amount_cents: { type: integer, description: The part of the Payout for this Period. }
+              purpose: { type: string, enum: [regular, holdback] }
+        referral_bonuses:
+          description: The Referral bonuses it covers.
+          type: array
+          items:
+            type: object
+            required: [id, brand_id, amount_cents]
+            properties:
+              id: { type: string, format: uuid }
+              brand_id: { type: string, format: uuid }
+              amount_cents: { type: integer }
+    Referrals:
+      type: object
+      required: [referral_code, brands]
+      properties:
+        referral_code: { type: string }
+        brands:
+          type: array
+          items:
+            type: object
+            required: [id, name, created_at, referral_bonus]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              created_at: { type: string, format: date-time, description: When the Brand signed up. }
+              referral_bonus:
+                description: Null until the Brand pays its first validated Period.
+                type: [object, "null"]
+                required: [status, amount_cents, reviewed_at, rejection_reason]
+                properties:
+                  status: { type: string, enum: [pending_review, approved, rejected] }
+                  amount_cents: { type: integer, description: In MXN. }
+                  reviewed_at: { type: [string, "null"], format: date-time }
+                  rejection_reason: { type: [string, "null"], description: Only when `rejected`. }
     ContractDocument:
       type: object
-      required: [status, sha256, completed_at, template_version_id, signers, url]
+      required: [status, sha256, completed_at, template_version_id, signers, text, url]
       properties:
         status: { type: string, enum: [pending, completed, voided, expired] }
         sha256: { type: string, description: The hash of the file, in hexadecimal. }
@@ -2255,7 +2614,8 @@ components:
               party: { type: string, enum: [brand, creator] }
               method: { type: string }
               signed_at: { type: string, format: date-time }
-        url: { type: string, format: uri, description: "Reads the document, as plain text, for 2 minutes." }
+        text: { type: string, description: "What both sides sign, as plain text. The server checks it against `sha256`." }
+        url: { type: string, format: uri, description: "Reads the file of the document for 2 minutes." }
     RateCard:
       type: object
       required: [id, version, valid_from, canvas_campaign_min_cents, level_rates, add_ons]

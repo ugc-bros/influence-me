@@ -2,9 +2,10 @@
 
 import { CreatorInbox } from "./CreatorInbox";
 import { CreatorSettings } from "./CreatorSettings";
+import { SampleOnly } from "./SampleOnly";
 
 export function CreatorInboxView() {
-  return <CreatorInbox />;
+  return <SampleOnly title={["Inbox", "Inbox"]}><CreatorInbox /></SampleOnly>;
 }
 
 export function CreatorSettingsView() {

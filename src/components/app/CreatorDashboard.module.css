@@ -100,9 +100,11 @@
   transition: background-color 140ms ease, transform 140ms ease, opacity 140ms ease;
 }
 
-.primaryBtn:hover:not(:disabled) {
-  background: var(--color-action);
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .primaryBtn:hover:not(:disabled) {
+    background: var(--color-action);
+    transform: translateY(-1px);
+  }
 }
 
 .primaryBtn:disabled {
@@ -306,10 +308,6 @@
     box-shadow 160ms ease;
 }
 
-.kpiCard:hover {
-  transform: translateY(-2px);
-}
-
 .kpiCardBlue {
   background: linear-gradient(155deg, #ffffff 0%, #f1f6ff 100%);
   border-color: #cbdafa;
@@ -318,11 +316,13 @@
     0 1px 2px rgba(41, 72, 232, 0.06);
 }
 
-.kpiCardBlue:hover {
-  border-color: #a9c3fa;
-  box-shadow:
-    0 18px 32px -22px rgba(41, 72, 232, 0.34),
-    0 2px 6px rgba(41, 72, 232, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .kpiCardBlue:hover {
+    border-color: #a9c3fa;
+    box-shadow:
+      0 18px 32px -22px rgba(41, 72, 232, 0.34),
+      0 2px 6px rgba(41, 72, 232, 0.08);
+  }
 }
 
 .kpiCardIndigo {
@@ -333,11 +333,13 @@
     0 1px 2px rgba(91, 61, 245, 0.05);
 }
 
-.kpiCardIndigo:hover {
-  border-color: #b9b1f8;
-  box-shadow:
-    0 18px 32px -22px rgba(91, 61, 245, 0.32),
-    0 2px 6px rgba(91, 61, 245, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .kpiCardIndigo:hover {
+    border-color: #b9b1f8;
+    box-shadow:
+      0 18px 32px -22px rgba(91, 61, 245, 0.32),
+      0 2px 6px rgba(91, 61, 245, 0.08);
+  }
 }
 
 .kpiCardGreen {
@@ -348,11 +350,13 @@
     0 1px 2px rgba(14, 122, 72, 0.06);
 }
 
-.kpiCardGreen:hover {
-  border-color: #8ee0b6;
-  box-shadow:
-    0 18px 32px -22px rgba(14, 122, 72, 0.34),
-    0 2px 6px rgba(14, 122, 72, 0.09);
+@media (hover: hover) and (pointer: fine) {
+  .kpiCardGreen:hover {
+    border-color: #8ee0b6;
+    box-shadow:
+      0 18px 32px -22px rgba(14, 122, 72, 0.34),
+      0 2px 6px rgba(14, 122, 72, 0.09);
+  }
 }
 
 .kpiIcon {
@@ -525,9 +529,11 @@
   color: var(--color-action);
 }
 
-.textLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .textLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .queueGroups {
@@ -569,10 +575,12 @@
     box-shadow 150ms ease;
 }
 
-.postCard:hover {
-  border-color: #bfd0f7;
-  transform: translateY(-1px);
-  box-shadow: 0 14px 28px -22px rgba(41, 72, 232, 0.22);
+@media (hover: hover) and (pointer: fine) {
+  .postCard:hover {
+    border-color: #bfd0f7;
+    transform: translateY(-1px);
+    box-shadow: 0 14px 28px -22px rgba(41, 72, 232, 0.22);
+  }
 }
 
 .postThumb {
@@ -653,10 +661,12 @@
   transition: transform 150ms ease, color 150ms ease;
 }
 
-.postCard:hover .rowArrow,
-.actionRow:hover .rowArrow {
-  color: var(--color-action);
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) {
+  .postCard:hover .rowArrow,
+  .actionRow:hover .rowArrow {
+    color: var(--color-action);
+    transform: translateX(2px);
+  }
 }
 
 /* Buffer Recommended Empty Slot */
@@ -782,11 +792,13 @@
   gap: 0.72rem;
   padding: 0.58rem 0.55rem;
   border-radius: 13px;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, transform 140ms ease;
 }
 
-.actionRow:hover {
-  background: #f5f8ff;
+@media (hover: hover) and (pointer: fine) {
+  .actionRow:hover {
+    background: #f5f8ff;
+  }
 }
 
 .actionIcon {
@@ -869,11 +881,14 @@
   place-items: center;
   flex-shrink: 0;
   cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, transform 140ms ease;
 }
 
-.iconCopyBtn:hover {
-  border-color: var(--color-action);
-  color: var(--color-action);
+@media (hover: hover) and (pointer: fine) {
+  .iconCopyBtn:hover {
+    border-color: var(--color-action);
+    color: var(--color-action);
+  }
 }
 
 .codeStrip {
@@ -903,6 +918,40 @@
 .codeStripAction {
   color: var(--color-action);
   font-weight: 590;
+}
+
+/* For titles from the API, which can be longer than those of the demo. */
+.actionWrap .actionCopy :is(strong, span) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.railNote {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #677292;
+}
+
+/* After the hover rules, so that a press always wins. */
+.primaryBtn:active:not(:disabled),
+.iconCopyBtn:active {
+  transform: scale(0.97);
+}
+
+.postCard:active,
+.actionRow:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryBtn,
+  .kpiCard,
+  .postCard,
+  .actionRow,
+  .iconCopyBtn,
+  .rowArrow {
+    transform: none !important;
+  }
 }
 
 /* Smooth Transitions */
@@ -1513,5 +1562,31 @@
   .composerFootBtns > * {
     flex: 1;
     justify-content: center;
+  }
+}
+
+/* Rows of the signed-in home that open nothing, so they do not react to the pointer. */
+.still.still {
+  border-color: #e6ecf7;
+  background: #ffffff;
+  transform: none;
+}
+
+/* The signed-in home. In one column, what waits for the creator goes before the campaigns. */
+@media (max-width: 1024px) {
+  .railSplit {
+    display: contents;
+  }
+  .railSplit > :first-child {
+    order: -1;
+  }
+}
+
+@media (max-width: 680px) {
+  .campaignCard {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+  }
+  .campaignCard .postRight {
+    grid-column: 3;
   }
 }

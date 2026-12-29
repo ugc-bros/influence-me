@@ -65,9 +65,9 @@ Steps 2, 3 and 4 of their journey. The `/api/v1/me/...` routes that say "Creator
 | `GET` ✅ | `/api/v1/niches`, `/api/v1/sectors`, `/api/v1/formats` | Everyone | | The active catalogs, to build a profile and a Campaign: `{"niches": [{"id", "key", "name"}]}`, or `sectors` or `formats`. They come complete, without pages | [identity.md](../db/identity.md), Portfolio |
 | `PUT` ✅ | `/api/v1/me/tax-profile` | Creator | `rfc`, `legal_name`, `tax_regime`, `zip_code` and `consent` set to `true`; optional, `curp`. All of them go every time: if `curp` does not arrive, it is erased | `200`. The Tax data, as in `GET`. Sets `creators.has_rfc`. `400` `invalid_` plus the field (`invalid_rfc`, `invalid_consent`...) if one breaks its rules; `409` `rfc_taken` if another Creator already uses that RFC | [identity.md](../db/identity.md), `creator_tax_profiles` |
 | `GET` ✅ | `/api/v1/me/tax-profile` | Creator | | Their Tax data: `rfc`, `curp`, `legal_name`, `tax_regime`, `zip_code` and `consented_at`. `404` `tax_profile_not_found` if they have not given it | [identity.md](../db/identity.md), `creator_tax_profiles` |
-| `POST` | `/api/v1/me/payout-account` | Creator | | `201`. Opens their connected Stripe account and returns the link to complete its setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
-| `GET` | `/api/v1/me/payout-account` | Creator | | The state of the account: `details_submitted`, `transfers_status`, `payouts_enabled` and what Stripe asks for | [identity.md](../db/identity.md), `creator_payout_accounts` |
-| `POST` | `/api/v1/me/payout-account/sync` | Creator | | The state of the account, after asking Stripe. Called on the way back from the setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` ✅ | `/api/v1/me/payout-account` | Creator | | `201`. Opens their connected Stripe account, unless they have one, and returns `url`, the link to complete its setup, and `expires_at`. The link works once: call again for another. Stripe sends them back to `/app/creator/earnings` with `payout_account` set to `return`, or to `refresh` if the link no longer works. `409` `country_not_supported` if their `country` is not Mexico | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `GET` ✅ | `/api/v1/me/payout-account` | Creator | | The state of the account: `details_submitted`, `transfers_status`, `payouts_enabled`, what Stripe asks for (`requirements_currently_due`, `requirements_past_due`, `requirements_deadline`) and `synced_at`. `404` `payout_account_not_found` if they have not opened it | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` ✅ | `/api/v1/me/payout-account/sync` | Creator | | `200`. The state of the account, as in `GET`, after asking Stripe. Called on the way back from the setup | [identity.md](../db/identity.md), `creator_payout_accounts` |
 | `POST` | `/api/v1/me/creator/submit-for-review` | Creator | | The Creator with `status = in_review`. Requires a complete profile, a validated identity and video `1` or the academy certificate | [user-flows.md](../db/user-flows.md#creator), step 4; [identity.md](../db/identity.md), `creators.status` |
 
 Verification, which belongs to the Admin, is under [Admin](#admin).
@@ -107,7 +107,7 @@ Steps 7 and 8 of the Creator and 7 and 8 of the Brand. When the Brand accepts th
 | `GET` ✅ | `/api/v1/me/contracts` | Creator | | `{"contracts": [...]}`: their Contracts, the newest first. Each one as in `GET /api/v1/contracts/{contractId}` | [contracts.md](../db/contracts.md), `contracts` |
 | `GET` ✅ | `/api/v1/brands/{brandId}/contracts` | Brand | | `{"contracts": [...]}`: the Brand's Contracts, the newest first. Each one as in `GET /api/v1/contracts/{contractId}` | [contracts.md](../db/contracts.md), `contracts` |
 | `GET` ✅ | `/api/v1/contracts/{contractId}` | Creator, Brand | | The Contract with its `status`, its rates and dates, `classic_terms` or `canvas_terms` by `kind` (the other is null), its `add_ons` and `signed_by`, the sides that have signed. `404` `contract_not_found`, also if the caller is not a party to it | [contracts.md](../db/contracts.md), `contracts` |
-| `GET` ✅ | `/api/v1/contracts/{contractId}/document` | Creator, Brand | | The document to sign: `status`, `sha256`, `template_version_id`, `completed_at`, `signers` (`party`, `method`, `signed_at`) and `url`, signed and valid for 2 minutes. `404` `contract_not_found`, or `document_not_found` if the Contract has none | [compliance.md](../db/compliance.md), `signed_documents` |
+| `GET` ✅ | `/api/v1/contracts/{contractId}/document` | Creator, Brand | | The document to sign: `status`, `sha256`, `template_version_id`, `completed_at`, `signers` (`party`, `method`, `signed_at`), `text`, checked against `sha256`, and `url`, signed and valid for 2 minutes. `404` `contract_not_found`, or `document_not_found` if the Contract has none | [compliance.md](../db/compliance.md), `signed_documents` |
 | `POST` ✅ | `/api/v1/contracts/{contractId}/sign` | Creator, Brand (`contracts.sign`) | `method`: `click`, the only one | The Contract. Stores the IP and the user agent of the request. When both sides have signed it becomes `active`; the charge to the Brand is pending until there are charges. `400` `invalid_method`; `403` `permission_required`; `404` `contract_not_found`; `409` `contract_not_pending`, `already_signed`, `brand_not_active`, `subscription_not_current`, `contract_after_subscription`, `active_contract_limit_reached`, `creator_suspended`, `creator_contract_limit_reached` or, for the Creator, `creator_not_ready` | [user-flows.md](../db/user-flows.md#creator), step 7; [compliance.md](../db/compliance.md), `document_signers` |
 | `POST` | `/api/v1/contracts/{contractId}/terminate` † | Brand (`contracts.sign`) | | The Contract, with `status = terminated` and `termination_reason = brand_cancelled` | [contracts.md](../db/contracts.md), `contracts` |
 | `POST` | `/api/v1/contracts/{contractId}/replacement` | Brand (`campaigns.manage`) | `creator_id` | `201`. The Invitation to the replacement Creator. The Contract that comes from it has `replaces_contract_id` | [user-flows.md](../db/user-flows.md#brand), Replacement; [contracts.md](../db/contracts.md), `contracts.replaces_contract_id` |
@@ -120,7 +120,7 @@ Step 8 of the Creator and step 8 of the Brand. In Classic UGC the Brand approves
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/contracts/{contractId}/deliverables` | Creator, Brand | | The Deliverables of the Contract, with their Versions or their Publication | [contracts.md](../db/contracts.md), `deliverables` |
+| `GET` ✅ | `/api/v1/contracts/{contractId}/deliverables` | Creator, Brand | | `{"deliverables": [...]}`: the Deliverables of the Contract, by `sequence`: `due_at`, `status`, `validation`, `invalid_reason`, their `versions` (by `round`, with the decision of each one) and their `publication`, or null. The video of a Version is read with `GET /api/v1/deliverable-versions/{versionId}/video`. `404` `contract_not_found`, also if the caller is not a party to it | [contracts.md](../db/contracts.md), `deliverables` |
 | `GET` | `/api/v1/deliverables/{deliverableId}` | Creator, Brand | | The Deliverable with its Versions, its Publication and its View readings | [contracts.md](../db/contracts.md), `deliverables` |
 | `POST` | `/api/v1/deliverables/{deliverableId}/versions` | Creator | `video_asset_id` | `201`. The Version, in the next round. Classic UGC only | [user-flows.md](../db/user-flows.md#creator), step 8; [contracts.md](../db/contracts.md), `deliverable_versions` |
 | `POST` | `/api/v1/deliverable-versions/{versionId}/decision` | Brand | `decision` (`approved` or `changes_requested`), `decision_comment` | The Version. The decision is written only once | [contracts.md](../db/contracts.md), `deliverable_versions` |
@@ -134,9 +134,9 @@ Step 9 of the Creator and step 7 of the Brand. Everything is read-only: the plat
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/contracts/{contractId}/periods` | Creator, Brand | | The Periods of the Contract with their `status` and dates | [money.md](../db/money.md), `periods` |
+| `GET` ✅ | `/api/v1/contracts/{contractId}/periods` | Creator, Brand | | `{"periods": [...]}`: the Periods of the Contract, by `sequence`, with their `status`, their dates, `agreed_pay_cents` and `validated_pay_cents`. `404` `contract_not_found`, also if the caller is not a party to it | [money.md](../db/money.md), `periods` |
 | `GET` | `/api/v1/periods/{periodId}/breakdown` | Creator, Brand | | The current Breakdown of the Period with its lines | [money.md](../db/money.md), `breakdowns`, `current_breakdowns` |
-| `GET` | `/api/v1/me/payouts` | Creator | | Their Payouts, each with the Periods it covers | [user-flows.md](../db/user-flows.md#creator), step 9; [money.md](../db/money.md), `money_movements` |
+| `GET` ✅ | `/api/v1/me/payouts` | Creator | | `{"payouts": [...]}`: their Payouts, the newest first: `amount_cents`, `currency`, `status`, `occurred_at`, the `periods` each one covers (with `amount_cents` and `purpose`, `regular` or `holdback`) and its `referral_bonuses`. Empty until they open their Payout account | [user-flows.md](../db/user-flows.md#creator), step 9; [money.md](../db/money.md), `money_movements` |
 | `GET` | `/api/v1/me/tax-documents` | Creator | | Their Withholding certificates | [money.md](../db/money.md), `tax_documents` |
 | `GET` | `/api/v1/tax-documents/{taxDocumentId}` | Creator, Brand | | The Tax document with the signed URLs of its XML and its PDF | [money.md](../db/money.md), `tax_documents` |
 | `GET` | `/api/v1/brands/{brandId}/tax-documents` | Brand | | Its invoices | [money.md](../db/money.md), `tax_documents` |
@@ -151,7 +151,7 @@ The reports by Brand, by Creator and by month are not defined yet.
 | `GET` | `/api/v1/me/ambassador-videos` | Creator | | Their Ambassador videos and their `status` | [money.md](../db/money.md), Ambassadors |
 | `POST` | `/api/v1/me/ambassador-videos` | Creator | `video_asset_id`, `published_url` | `201`. The video, with `status = submitted` | [user-flows.md](../db/user-flows.md#creator), Ambassador; [money.md](../db/money.md), `ambassador_videos` |
 | `GET` | `/api/v1/me/ambassador-months` | Creator | | The months in which they earned the discount | [money.md](../db/money.md), `ambassador_months` |
-| `GET` | `/api/v1/me/referrals` | Creator | | Their `referral_code` and the Brands they referred, each with the state of its Referral bonus | [user-flows.md](../db/user-flows.md#creator), Refers a Brand; [money.md](../db/money.md), `referral_bonuses` |
+| `GET` ✅ | `/api/v1/me/referrals` | Creator | | Their `referral_code` and `brands`, the Brands they referred, the newest first: `id`, `name`, `created_at` and `referral_bonus` (`status`, `amount_cents`, `reviewed_at`, `rejection_reason`), null until the Brand pays its first validated Period | [user-flows.md](../db/user-flows.md#creator), Refers a Brand; [money.md](../db/money.md), `referral_bonuses` |
 
 ## Brand: setup, team and Subscription
 
@@ -235,12 +235,12 @@ The work queues of the platform's team. Every action is recorded in `admin_audit
 
 ## Stripe webhooks
 
-Stripe calls them, not a client. They store the event and update the state of what already exists; they never create Periods or Breakdowns.
+Stripe calls them, not a client. They store the event and update the state of what already exists; they never create Periods or Breakdowns. An event that arrives again changes nothing, and one that fails answers `500` so that Stripe sends it again. `400` `invalid_signature` if the signature is not valid or is more than 5 minutes old. Events of the other mode (test or live) answer `200` and are not stored.
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and updates the `status` of its Movement | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
-| `POST` | `/api/v1/webhooks/stripe/connect` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and refreshes the Creator's Payout account | [identity.md](../db/identity.md), `creator_payout_accounts` |
+| `POST` ✅ | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, if it is about a charge or a refund, updates the `status` of its Movement while it is `pending` | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
+| `POST` ✅ | `/api/v1/webhooks/stripe/connect` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, with `account.updated`, refreshes the Creator's Payout account | [identity.md](../db/identity.md), `creator_payout_accounts` |
 
 ## Files †
 

@@ -239,7 +239,7 @@ Stripe calls them, not a client. They store the event and update the state of wh
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `POST` ✅ | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, if it is about a charge or a refund, updates the `status` of its Movement while it is `pending` | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
+| `POST` ✅ | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, if it is about a charge or a refund, updates the `status` of its Movement while it is `pending`. A refund that `succeeded` can still become `failed` | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
 | `POST` ✅ | `/api/v1/webhooks/stripe/connect` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, with `account.updated`, refreshes the Creator's Payout account | [identity.md](../db/identity.md), `creator_payout_accounts` |
 
 ## Files †

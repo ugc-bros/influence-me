@@ -605,7 +605,7 @@ paths:
     post:
       tags: [Stripe]
       summary: Receive the events of the platform
-      description: "Stores the event and moves the Movement of a charge or a refund to its final state."
+      description: "Stores the event and moves the Movement of a charge or a refund to its final state. A refund that succeeded can still fail."
       operationId: receiveStripeEvent
       security: []
       parameters:

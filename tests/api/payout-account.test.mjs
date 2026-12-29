@@ -188,3 +188,18 @@ test("a charge reaches its final state and a late event does not move it back", 
   assert.equal((await charge("failed")).status, 200);
   assert.equal(await status(), "succeeded");
 });
+
+test("a refund that fails after it succeeded ends up failed, and stays failed", async () => {
+  const id = `re_${randomUUID()}`;
+  await sql(`insert into money_movements (kind, amount_cents, currency, stripe_object_id, idempotency_key, occurred_at)
+    values ('refund', 1000, 'MXN', '${id}', '${randomUUID()}', now())`);
+  const refund = (type, status) => notify(platform, { type, data: { object: { id, object: "refund", status } } });
+  const status = async () => (await sql(`select status from money_movements where stripe_object_id = '${id}'`))[0].status;
+  assert.equal((await refund("refund.updated", "succeeded")).status, 200);
+  assert.equal(await status(), "succeeded");
+  // The bank can return the money minutes later.
+  assert.equal((await refund("refund.failed", "failed")).status, 200);
+  assert.equal(await status(), "failed");
+  assert.equal((await refund("refund.updated", "succeeded")).status, 200);
+  assert.equal(await status(), "failed");
+});

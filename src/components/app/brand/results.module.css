@@ -553,7 +553,22 @@
 
 @media (max-width: 560px) {
   .stats {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .stat {
+    align-content: space-between;
+    padding: 0.7rem 0.75rem;
+    border-radius: 16px;
+  }
+
+  .stat .statLabel {
+    font-size: 0.74rem;
+    line-height: 1.25;
+  }
+
+  .stat strong {
+    font-size: 1.12rem;
   }
 
   .heroValue {
@@ -575,6 +590,13 @@
 
   .top li > svg {
     display: none;
+  }
+
+  /* Centered, the last label would push the page sideways. */
+  .col:last-child .tip {
+    right: -6px;
+    left: auto;
+    transform: translateY(-100%);
   }
 }
 

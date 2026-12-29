@@ -38,7 +38,8 @@ export function SegmentedControl<T extends string>({
   const layoutGroupId = useId();
 
   return (
-    <div
+    <motion.div
+      layoutScroll
       role={role}
       aria-label={label}
       className={[
@@ -61,7 +62,11 @@ export function SegmentedControl<T extends string>({
             aria-selected={role === "tablist" ? active : undefined}
             aria-pressed={role === "group" ? active : undefined}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => onChange(option.value)}
+            onClick={(e) => {
+              // On phones the rail scrolls; keep the chosen option in sight.
+              e.currentTarget.scrollIntoView({ inline: "center", block: "nearest" });
+              onChange(option.value);
+            }}
             className={[styles.btn, active ? styles.btnActive : ""]
               .filter(Boolean)
               .join(" ")}
@@ -99,6 +104,6 @@ export function SegmentedControl<T extends string>({
           </button>
         );
       })}
-    </div>
+    </motion.div>
   );
 }

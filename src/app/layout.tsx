@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AccountGate } from "@/components/AccountGate";
 import { AppProviders } from "@/components/AppProviders";
@@ -12,6 +12,9 @@ export const metadata: Metadata = {
     "Find UGC creators, share campaign briefs and review creator submissions with Onset.",
   icons: { icon: { url: "/onset.svg?v=2", type: "image/svg+xml" } },
 };
+
+// Lets fixed bars reach the screen edge and pad themselves with safe-area insets.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function RootLayout({
   children,

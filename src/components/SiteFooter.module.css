@@ -149,6 +149,10 @@
 
 @media (max-width: 540px) {
   .topGrid {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 1.6rem 1rem;
+  }
+
+  .colList a {
+    padding-block: 0.35rem;
   }
 }

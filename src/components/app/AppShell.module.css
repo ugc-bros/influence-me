@@ -752,22 +752,29 @@
   transform: translateY(-1px);
 }
 
+/* Phone only: who you are working as. Opens the full menu. */
 .mobileToggle {
   display: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  border: 1px solid #dfe6f5;
-  background: #ffffff;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 44px;
+  font-family: var(--font-landing);
   color: var(--color-ink);
-  place-items: center;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.mobileToggle:hover {
-  border-color: var(--color-action);
-  background: #f5f8ff;
+.mobileToggle strong {
+  font-size: 0.92rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabBar {
+  display: none;
 }
 
 .content {
@@ -798,6 +805,13 @@
 }
 
 @media (max-width: 960px) {
+  /* Fixed bars and toasts read this to stay clear of the tab bar. */
+  :global(:root):has(.tabBar) {
+    --tab-bar: calc(58px + env(safe-area-inset-bottom));
+  }
+  :global(body):has(.backdropOpen) {
+    overflow: hidden;
+  }
   .appShell {
     grid-template-columns: minmax(0, 1fr);
     padding: 0;
@@ -809,50 +823,144 @@
     overflow: visible;
     box-shadow: none;
   }
-  .mobileToggle {
-    display: grid;
+  .topBar {
+    min-height: 56px;
+    height: 56px;
+    padding-inline: max(1rem, env(safe-area-inset-left))
+      max(1rem, env(safe-area-inset-right));
   }
-  .crumbMuted,
-  .crumbSep,
-  .syncPill,
+  .content {
+    padding: 1rem max(1rem, env(safe-area-inset-right))
+      calc(var(--tab-bar) + 1.5rem) max(1rem, env(safe-area-inset-left));
+  }
+  .mobileToggle {
+    display: flex;
+  }
+  .breadcrumb,
   .trialBadgeLink {
     display: none;
   }
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    width: min(86vw, 290px);
+    width: min(86vw, 310px);
     height: 100dvh;
     border-top-right-radius: 22px;
     border-bottom-right-radius: 22px;
+    overscroll-behavior: contain;
+    /* Hidden, not just off-screen, so focus cannot land in a closed menu. */
+    visibility: hidden;
     transform: translateX(-105%);
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 240ms;
     box-shadow: 0 24px 60px rgba(16, 21, 45, 0.24);
   }
   .sidebarCreator {
     background: linear-gradient(180deg, #edf2ff 0%, #e5eeff 100%);
     border-right: 1px solid #d6e1fa;
-    padding: 1.25rem 1rem 1.15rem;
+    padding: 1.1rem 1rem calc(1rem + env(safe-area-inset-bottom));
   }
   .sidebarOpen {
+    visibility: visible;
     transform: translateX(0);
   }
   .closeMobile {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
     border: 1px solid #d7e2fa;
     background: rgba(255, 255, 255, 0.85);
     color: var(--color-ink);
     cursor: pointer;
+  }
+  .navItem {
+    min-height: 44px;
+    font-size: 0.94rem;
+  }
+  .navSub {
+    min-height: 40px;
+    font-size: 0.86rem;
+  }
+  .profileOption,
+  .profileManageLink,
+  .switchHubBtn {
+    min-height: 44px;
+  }
+  .utilityLinks a {
+    min-height: 40px;
+    font-size: 0.82rem;
+  }
+
+  .tabBar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    height: var(--tab-bar);
+    padding: 0 max(0.25rem, env(safe-area-inset-right))
+      env(safe-area-inset-bottom) max(0.25rem, env(safe-area-inset-left));
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(23, 28, 55, 0.08);
+  }
+  .tab {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    color: #5b6583;
+    font-family: var(--font-landing);
+    font-size: 0.7rem;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab[aria-current="page"],
+  .tab[data-current="true"] {
+    color: var(--color-action);
+    font-weight: 660;
+  }
+  .tab:active .tabIcon {
+    transform: scale(0.92);
+  }
+  .tab:focus-visible {
+    outline-offset: -4px;
+  }
+  .tabIcon {
+    position: relative;
+    display: grid;
+    transition: transform 120ms ease;
+  }
+  .tabBadge {
+    position: absolute;
+    top: -5px;
+    left: calc(100% - 8px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    border: 1.5px solid #ffffff;
+    box-sizing: content-box;
+    background: var(--color-action);
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .profileMenu,
   .sidebar,
+  .tabIcon,
   .backdrop {
     transition: none !important;
   }

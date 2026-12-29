@@ -198,7 +198,9 @@ export function BrandPayments() {
                   {step.offset < 0 ? <Check size={11} strokeWidth={3.2} /> : step.n}
                 </span>
                 <strong>
-                  {es ? `Día ${step.n}` : `Day ${step.n}`} · {day(step.offset)}
+                  {es ? `Día ${step.n}` : `Day ${step.n}`}
+                  <span className={styles.stepDot}> · </span>
+                  <span className={styles.stepDate}>{day(step.offset)}</span>
                 </strong>
                 <small>{step.label}</small>
               </li>

@@ -569,12 +569,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .timeline small {
+  .timeline small,
+  .stepDot {
     display: none;
+  }
+
+  .stepDate {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: #6b7593;
+  }
+
+  .option {
+    min-height: 44px;
+  }
+
+  .weeks li {
+    grid-template-columns: 92px minmax(0, 1fr) 66px 44px;
+  }
+
+  .weekReceipt {
+    width: 44px;
+    height: 44px;
+    margin-block: -4px;
   }
 
   .lines li {
     grid-template-columns: 34px minmax(0, 1fr) 62px;
+    gap: 0.4rem 0.75rem;
+    padding: 0.8rem 0;
   }
 
   .lineState {
@@ -585,7 +609,7 @@
   .lineAction {
     grid-column: 2 / -1;
     order: 5;
-    justify-self: start;
+    height: 40px;
     padding: 0 0.8rem;
   }
 

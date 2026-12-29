@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.15rem;
   font-family: var(--font-landing);
 }
@@ -1032,5 +1033,51 @@
   .approvedBox {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  /* The row wraps here, so a separator dot would be left hanging. */
+  .headerSub {
+    column-gap: 0.75rem;
+  }
+
+  .headerSub .metaDot {
+    display: none;
+  }
+
+  .header .primaryBtn {
+    width: 100%;
+    height: 44px;
+    justify-content: center;
+  }
+
+  .uploadSmallBtn {
+    height: 40px;
+  }
+
+  .stageHeader,
+  .stageBody {
+    padding: 1rem;
+  }
+
+  /* Tall video, short enough to leave the brand notes in view. */
+  .videoViewport {
+    width: min(100%, 230px);
+    margin-inline: auto;
+  }
+
+  .closeBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .modalBackdrop {
+    align-items: end;
+    padding: 0.65rem 0.65rem calc(0.65rem + env(safe-area-inset-bottom));
+  }
+
+  .modalFoot > * {
+    flex: 1;
+    justify-content: center;
+    height: 44px;
   }
 }

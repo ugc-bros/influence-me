@@ -572,6 +572,14 @@ function formatDateBadge(dateKey: string, es: boolean) {
   return es ? `${dayNum} ${month}` : `${month} ${dayNum}`;
 }
 
+const PHONE_QUERY = "(max-width: 720px)";
+
+function subscribePhone(onChange: () => void) {
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
 export function CreatorCalendar() {
   const profile = useWorkspaceProfile();
   const [locale] = useLocale();
@@ -585,7 +593,14 @@ export function CreatorCalendar() {
   const channelPickerRef = useRef<HTMLDivElement>(null);
   const nextIdRef = useRef(1);
 
-  const [viewMode, setViewMode] = useState<ViewMode>("week");
+  // The hourly week grid needs width, so phones open on the queue.
+  const isPhone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+  const [pickedView, setViewMode] = useState<ViewMode | null>(null);
+  const viewMode = pickedView ?? (isPhone ? "queue" : "week");
   const [weekCursor, setWeekCursor] = useState<number>(1);
   const [showHeatmap, setShowHeatmap] = useState<boolean>(true);
   const [draftsOpen, setDraftsOpen] = useState<boolean>(false);

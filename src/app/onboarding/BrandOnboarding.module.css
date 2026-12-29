@@ -2405,13 +2405,6 @@
 }
 
 @media (max-width: 640px) {
-  .stepList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .targetGrid2,
-  .planStatsRow {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .planCompareBand {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
@@ -2438,6 +2431,81 @@
   .benchAvatarBtn {
     width: 40px;
     height: 40px;
+  }
+
+  /* Phones start at the question: the bar keeps the progress, the step list goes. */
+  .stepList {
+    display: none;
+  }
+
+  .rail {
+    position: relative;
+    padding: 0.9rem 1rem 1rem;
+  }
+
+  .railHeader {
+    gap: 0.9rem;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .railFooter {
+    position: absolute;
+    top: 0.55rem;
+    right: 1rem;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .optionCard {
+    gap: 0.8rem;
+    padding: 0.95rem;
+  }
+
+  .switchRoleBtn {
+    gap: 0.3rem;
+    min-height: 40px;
+    padding: 0.4rem 0.75rem;
+  }
+
+  .topBar {
+    padding-inline: 1rem;
+  }
+
+  .stage {
+    padding-inline: 1rem;
+  }
+
+  /* The way forward spans the screen, within reach of either thumb. */
+  .actionsRow > :last-child,
+  .detailsFooterRow > :last-child,
+  .planBottomBar > :last-child,
+  .benchFooter > :last-child {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  .shell {
+    grid-template-rows: auto 1fr;
+  }
+
+  .planBody {
+    padding: 1rem;
+  }
+
+  .planStatsRow {
+    gap: 0.6rem;
+  }
+
+  .planStatItem {
+    align-content: start;
+    padding: 0.8rem;
+  }
+
+  /* The last two marks collide at this width. */
+  .sliderMarks > :nth-last-child(2) {
+    display: none;
   }
 }
 

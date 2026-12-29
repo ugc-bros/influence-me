@@ -371,14 +371,48 @@
 
   .task {
     grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+    gap: 0.7rem 0.8rem;
   }
 
   .taskActions {
-    grid-column: 2;
+    grid-column: 1 / -1;
   }
 
+  .taskActions > :last-child {
+    flex: 1;
+  }
+
+  .taskActions > :first-child:not(:last-child) {
+    padding-inline: 1rem;
+  }
+
+  .setupList {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .setupItem,
+  .setupDone {
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.86rem;
+  }
+
+  /* Name on top, how far along it is below. */
   .campaign {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 0.1rem 0.8rem;
+    padding: 0.5rem 0;
+  }
+
+  .campaignThumb {
+    grid-row: span 2;
+  }
+
+  .campaignCount {
+    grid-column: 2;
+    font-size: 0.76rem;
   }
 
   .campaignBar {

@@ -60,10 +60,10 @@ export async function openPayoutAccount(creatorId: string, origin: string) {
       settings: { payouts: { schedule: { interval: "manual" } } },
       metadata: { creator_id: creatorId },
     }, { idempotencyKey: `payout-account-${creatorId}` });
-    serverData(await serverDatabase().from(table).upsert(
-      { creator_id: creatorId, stripe_account_id: created.id, ...copyOf(created, readAt) },
-      { onConflict: "creator_id", ignoreDuplicates: true },
-    ));
+    const saved = await serverDatabase().from(table)
+      .insert({ creator_id: creatorId, stripe_account_id: created.id, ...copyOf(created, readAt) });
+    // A duplicate, of either unique column, means that a simultaneous call saved this same account.
+    if (saved.error?.code !== "23505") serverData(saved);
     account = created.id;
   }
   const page = `${origin}/app/creator/earnings?payout_account=`;

@@ -4,6 +4,8 @@ import { changedColumns, parseInput } from "../src/lib/api.ts";
 import {
   brandRules,
   brandShape,
+  brandTaxProfileRules,
+  brandTaxProfileShape,
   newBrandRules,
   newBrandShape,
   onboardingRules,
@@ -116,8 +118,85 @@ test("a new brand needs its name, country and currency", () => {
 });
 
 test("a brand field of the wrong type does not have the shape", () => {
-  for (const shape of [brandShape, newBrandShape]) {
-    for (const body of [{ name: 7 }, { country: ["MX"] }, null, []])
+  for (const shape of [brandShape, newBrandShape, brandTaxProfileShape]) {
+    for (const body of [{ name: 7 }, { country: ["MX"] }, { rfc: 123 }, null, []]) {
+      if (shape === brandTaxProfileShape && "name" in (body ?? {})) continue;
+      if (shape === brandTaxProfileShape && "country" in (body ?? {})) continue;
+      if (shape !== brandTaxProfileShape && body && "rfc" in body) continue;
       assert.equal(shape.safeParse(body).success, false);
+    }
   }
+});
+
+test("a Mexican brand accepts company and individual RFCs with matching SAT catalogs", () => {
+  const mx = brandTaxProfileRules("MX");
+  const company = {
+    rfc: " caf240229ab1 ",
+    legal_name: " Cafe\u0301 Lupita S.A. de C.V. ",
+    tax_regime: " 601 ",
+    zip_code: " 06700 ",
+    cfdi_use: " g03 ",
+  };
+  assert.deepEqual(parseInput(mx, company), {
+    rfc: "CAF240229AB1",
+    legal_name: "Café Lupita S.A. de C.V.",
+    tax_regime: "601",
+    zip_code: "06700",
+    cfdi_use: "G03",
+  });
+
+  const individual = {
+    rfc: "veoi950815h1a",
+    legal_name: "Ana Vega",
+    tax_regime: "612",
+    zip_code: "44100",
+    cfdi_use: "d01",
+  };
+  assert.deepEqual(parseInput(mx, individual), {
+    rfc: "VEOI950815H1A",
+    legal_name: "Ana Vega",
+    tax_regime: "612",
+    zip_code: "44100",
+    cfdi_use: "D01",
+  });
+
+  // Generic RFCs and bad dates are refused for MX brands; messages never echo the input.
+  for (const rfc of ["XAXX010101000", "XEXX010101000", "CAF230229AB1", "BAD-RFC", ""]) {
+    assert.throws(
+      () => parseInput(mx, { ...company, rfc }),
+      (error) => error.status === 400 && error.code === "invalid_rfc" && !error.message.includes(rfc || "X"),
+    );
+  }
+  // Regime and CFDI use must match entity type (PM vs PF).
+  refuses(mx, { ...company, tax_regime: "605" }, "tax_regime");
+  refuses(mx, { ...company, cfdi_use: "D01" }, "cfdi_use");
+  refuses(mx, { ...individual, tax_regime: "601" }, "tax_regime");
+  refuses(mx, { ...company, zip_code: "94107-1234" }, "zip_code");
+  refuses(mx, { ...company, legal_name: " " }, "legal_name");
+  refuses(mx, { ...company, legal_name: "a".repeat(301) }, "legal_name");
+});
+
+test("a foreign brand accepts only the generic foreign RFC, regime 616, CFDI S01 and flexible zip", () => {
+  const foreign = brandTaxProfileRules("US");
+  const valid = {
+    rfc: " xexx010101000 ",
+    legal_name: " Orbit Notes Inc. ",
+    tax_regime: " 616 ",
+    zip_code: " SW1A 1AA ",
+    cfdi_use: " s01 ",
+  };
+  assert.deepEqual(parseInput(foreign, valid), {
+    rfc: "XEXX010101000",
+    legal_name: "Orbit Notes Inc.",
+    tax_regime: "616",
+    zip_code: "SW1A 1AA",
+    cfdi_use: "S01",
+  });
+
+  refuses(foreign, { ...valid, rfc: "CAF240229AB1" }, "rfc");
+  refuses(foreign, { ...valid, rfc: "XAXX010101000" }, "rfc");
+  refuses(foreign, { ...valid, tax_regime: "601" }, "tax_regime");
+  refuses(foreign, { ...valid, cfdi_use: "G03" }, "cfdi_use");
+  refuses(foreign, { ...valid, zip_code: "" }, "zip_code");
+  refuses(foreign, { ...valid, zip_code: "1".repeat(21) }, "zip_code");
 });

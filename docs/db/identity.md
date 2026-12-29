@@ -136,15 +136,17 @@ The API also applies two rules about the accounts:
 
 ### `brand_tax_profiles`
 
-The Brand's Tax data, separate from its profile. Primary key: `brand_id`.
+The Brand's Tax data, separate from its profile. Primary key: `brand_id`. Error messages and logs never repeat this data.
 
 | Column | Type | Note |
 | --- | --- | --- |
-| `rfc` | `text` | A generic one for foreign brands. |
-| `legal_name` | `text` | Registered company name. |
-| `tax_regime` | `text` | Code from the SAT catalog. |
-| `zip_code` | `text` | Tax address. |
-| `cfdi_use` | `text` | Code from the SAT catalog. |
+| `rfc` | `text` | Stored in uppercase. For Mexico: a 12-character company RFC or 13-character individual RFC, excluding generic SAT RFCs. For foreign brands: `XEXX010101000`. |
+| `legal_name` | `text` | Registered company or individual name, up to 300 characters. |
+| `tax_regime` | `text` | Code from the SAT catalog matching the RFC entity type, or `616` for foreign brands. |
+| `zip_code` | `text` | Tax address: 5 digits for Mexico, or up to 20 characters for foreign brands. |
+| `cfdi_use` | `text` | Code from the SAT catalog matching the RFC entity type, or `S01` for foreign brands. |
+
+When a Brand switches its `country` between `MX` and another country, its `brand_tax_profiles` row is deleted in the same transaction (`update_brand`). Switching between two foreign countries keeps the row. Saving tax data (`set_brand_tax_profile`) locks the Brand row so concurrent edits cannot leave tax data from the wrong country.
 
 ## Creators
 

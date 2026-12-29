@@ -304,3 +304,124 @@ test("a person lists the brands they belong to, by name", async () => {
   );
   assert.deepEqual((await call(other, mine)).body, { brands: [{ ...theirs, role: "owner" }] });
 });
+
+test("a brand's tax profile follows its country and is cleared when switching between Mexico and abroad", async (t) => {
+  const [owner, member, other] = await Promise.all([register(), register(), register()]);
+  t.after(() => Promise.all([owner, member, other].map((u) => ok(u.client.auth.signOut()))));
+
+  const { body: brand } = await create(owner, valid);
+  await sql(`insert into brand_members (brand_id, user_id, role_id)
+    select '${brand.id}', '${member.id}', id from brand_roles where brand_id is null and key = 'member'`);
+
+  const brandPath = `${brandsPath}/${brand.id}`;
+  const taxPath = `${brandPath}/tax-profile`;
+  const getTax = (user) => send(user, taxPath);
+  const putTax = (user, body) => send(user, taxPath, { method: "PUT", body });
+
+  const mxCompany = {
+    rfc: "caf240229ab1",
+    legal_name: "Café Lupita S.A. de C.V.",
+    tax_regime: "601",
+    zip_code: "06700",
+    cfdi_use: "g03",
+  };
+  const mxIndividual = {
+    rfc: "veoi950815h1a",
+    legal_name: "Lupita Vega",
+    tax_regime: "612",
+    zip_code: "44100",
+    cfdi_use: "d01",
+  };
+  const foreignTax = {
+    rfc: "xexx010101000",
+    legal_name: "Orbit Notes Inc.",
+    tax_regime: "616",
+    zip_code: "SW1A 1AA",
+    cfdi_use: "s01",
+  };
+
+  // Auth, membership and permission checks.
+  refused(await getTax(null), 401, "unauthenticated");
+  refused(await putTax(null, mxCompany), 401, "unauthenticated");
+  refused(await getTax(other), 404, "brand_not_found");
+  refused(await putTax(other, mxCompany), 404, "brand_not_found");
+  refused(await getTax(member), 403, "permission_required");
+  refused(await putTax(member, mxCompany), 403, "permission_required");
+  refused(await getTax(owner), 404, "tax_profile_not_found");
+
+  // Validation rejects bad fields without repeating the submitted value.
+  refused(await putTax(owner, "{"), 400, "invalid_body");
+  refused(await putTax(owner, { ...mxCompany, rfc: 7 }), 400, "invalid_body");
+  const badRfc = await putTax(owner, { ...mxCompany, rfc: "XAXX010101000" });
+  refused(badRfc, 400, "invalid_rfc");
+  assert.equal(badRfc.body.error.message.includes("XAXX010101000"), false);
+  refused(await putTax(owner, { ...mxCompany, tax_regime: "605" }), 400, "invalid_tax_regime");
+  refused(await putTax(owner, { ...mxCompany, cfdi_use: "D01" }), 400, "invalid_cfdi_use");
+  refused(await putTax(owner, { ...mxCompany, zip_code: "94107-1" }), 400, "invalid_zip_code");
+
+  // Save Mexican company tax data, then replace with Mexican individual tax data.
+  const firstSave = await putTax(owner, mxCompany);
+  assert.equal(firstSave.status, 200);
+  assert.deepEqual(firstSave.body, {
+    rfc: "CAF240229AB1",
+    legal_name: "Café Lupita S.A. de C.V.",
+    tax_regime: "601",
+    zip_code: "06700",
+    cfdi_use: "G03",
+  });
+  assert.deepEqual((await getTax(owner)).body, firstSave.body);
+  // Tax data never leaks on brand routes.
+  assert.equal("rfc" in (await call(owner, brandPath)).body, false);
+
+  const replaced = await putTax(owner, mxIndividual);
+  assert.equal(replaced.status, 200);
+  assert.deepEqual(replaced.body, {
+    rfc: "VEOI950815H1A",
+    legal_name: "Lupita Vega",
+    tax_regime: "612",
+    zip_code: "44100",
+    cfdi_use: "D01",
+  });
+
+  // Switching MX -> US clears tax data atomically.
+  assert.equal((await call(owner, brandPath, { country: "US", charge_currency: "USD" })).status, 200);
+  refused(await getTax(owner), 404, "tax_profile_not_found");
+
+  // Foreign brand accepts only XEXX010101000 / 616 / S01 and flexible zip code.
+  refused(await putTax(owner, mxCompany), 400, "invalid_rfc");
+  refused(await putTax(owner, { ...foreignTax, tax_regime: "601" }), 400, "invalid_tax_regime");
+  refused(await putTax(owner, { ...foreignTax, cfdi_use: "G03" }), 400, "invalid_cfdi_use");
+  const savedForeign = await putTax(owner, foreignTax);
+  assert.equal(savedForeign.status, 200);
+  assert.deepEqual(savedForeign.body, {
+    rfc: "XEXX010101000",
+    legal_name: "Orbit Notes Inc.",
+    tax_regime: "616",
+    zip_code: "SW1A 1AA",
+    cfdi_use: "S01",
+  });
+
+  // Switching US -> CA keeps the foreign tax data intact.
+  assert.equal((await call(owner, brandPath, { country: "CA" })).status, 200);
+  assert.deepEqual((await getTax(owner)).body, savedForeign.body);
+
+  // Switching CA -> MX deletes the foreign tax data.
+  assert.equal((await call(owner, brandPath, { country: "MX", charge_currency: "MXN" })).status, 200);
+  refused(await getTax(owner), 404, "tax_profile_not_found");
+
+  // Concurrent save + country change never leaves mismatched tax data in the database.
+  const [saveRace, moveRace] = await Promise.all([
+    putTax(owner, mxCompany),
+    call(owner, brandPath, { country: "US", charge_currency: "USD" }),
+  ]);
+  assert.equal(moveRace.status, 200);
+  assert.ok([200, 400, 409].includes(saveRace.status));
+  refused(await getTax(owner), 404, "tax_profile_not_found");
+
+  // Clean up test rows so local tests remain tidy.
+  t.after(async () => {
+    await sql(`delete from brand_tax_profiles where brand_id = '${brand.id}';
+      delete from brand_members where brand_id = '${brand.id}';
+      delete from brands where id = '${brand.id}';`);
+  });
+});

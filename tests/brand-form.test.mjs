@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   bodyOf,
+  clearsTaxProfile,
   countryOptions,
   currencyOf,
   emptyForm,
@@ -79,4 +80,12 @@ test("every country has a name, in order", () => {
   assert.equal(countryOptions.length, 249);
   assert.ok(countryOptions.every(([code, name]) => name && name !== code));
   assert.equal(countryOptions[0][1], "Afghanistan");
+});
+
+test("switching between Mexico and another country warns that saved tax details will be cleared", () => {
+  assert.equal(clearsTaxProfile("MX", "US"), true);
+  assert.equal(clearsTaxProfile("US", "MX"), true);
+  assert.equal(clearsTaxProfile("US", "CA"), false);
+  assert.equal(clearsTaxProfile("MX", "MX"), false);
+  assert.equal(clearsTaxProfile("MX", ""), false);
 });

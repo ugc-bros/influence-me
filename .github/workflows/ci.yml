@@ -40,28 +40,8 @@ jobs:
         run: pnpm test:smoke
 
   backend:
-    name: backend (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Each job has its own backend. test:api takes most of the time, so its files are split.
-          - suite: api 1/3
-            run: node --test --test-shard=1/3 tests/api/*.test.mjs
-          - suite: api 2/3
-            run: node --test --test-shard=2/3 tests/api/*.test.mjs
-          - suite: api 3/3
-            run: node --test --test-shard=3/3 tests/api/*.test.mjs
-          # One at a time: tests/api/alone changes the rate cards and test:terms the current terms.
-          - suite: local, video, terms
-            ffmpeg: true
-            run: |
-              pnpm test:local
-              node --test tests/api/alone/*.test.mjs
-              pnpm test:video
-              pnpm test:terms
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       AWS_EC2_METADATA_DISABLED: "true"
@@ -88,7 +68,6 @@ jobs:
           aws --version
       # Only test:video makes clips.
       - name: Install FFmpeg
-        if: matrix.ffmpeg
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile
       # The public registry limits requests (HTTP 429). When it refuses one, the CLI runs the images it
@@ -116,6 +95,7 @@ jobs:
               sudo ctr --namespace moby images tag "$repository:$tag" "$repository@$digest"
             done
       - name: Start the local backend, video storage and app
+        id: backend
         run: |
           # One retry: when the registry refuses a runner, a longer wait does not help. Rerun the job to get another.
           for pause in 30 0; do
@@ -136,13 +116,13 @@ jobs:
           done
           echo "::error::The local backend did not start. Its log is in a later step."
           exit 1
-      # Once a day, by the first job that gets here. A pull request cannot share its cache, so it saves none.
+      # Once a day, by the first run on main. A pull request cannot share its cache, so it saves none.
       - name: Export the backend images
         id: export
         if: github.event_name != 'pull_request' && steps.images.outputs.cache-hit != 'true'
         run: |
           record=~/.aws/amplifygen3/verified-image-tags.json
-          # A job that the registry refused runs an older check. Leave today's cache to a job with a new one.
+          # A job that the registry refused runs an older check. Leave today's cache to a run with a new one.
           jq -e '[.[][].verified_at] | min > now - 3600' "$record" || exit 0
           jq -r 'to_entries[] | .key as $repository | .value[] | "\($repository)@\(.digest)"' "$record" |
             xargs docker save --output ~/backend-images.tar
@@ -155,8 +135,15 @@ jobs:
             ~/backend-images.tar
             ~/.aws/amplifygen3/verified-image-tags.json
           key: backend-images-${{ env.TODAY }}
-      - name: Run the tests
-        run: ${{ matrix.run }}
+      # One suite at a time: tests/api/alone changes the rate cards and test:terms the current terms.
+      # A suite that fails does not hide the result of the next ones.
+      - run: pnpm test:local
+      - run: pnpm test:api
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
+      - run: pnpm test:video
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
+      - run: pnpm test:terms
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
       - name: Show the backend log
         if: failure()
         run: cat "$RUNNER_TEMP/backend.log"

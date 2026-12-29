@@ -117,7 +117,8 @@ jobs:
             done
       - name: Start the local backend, video storage and app
         run: |
-          for pause in 30 60 90 0; do
+          # One retry: when the registry refuses a runner, a longer wait does not help. Rerun the job to get another.
+          for pause in 30 0; do
             nohup pnpm dev:video > "$RUNNER_TEMP/backend.log" 2>&1 &
             backend=$!
             for _ in $(seq 90); do

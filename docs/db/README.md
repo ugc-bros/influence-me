@@ -139,12 +139,12 @@ erDiagram
 
 ## Tables behind the current screens
 
-The campaign, submission and catalog screens do not use the model above yet. They use tables of their own, created in the [first three migrations](../../migrations):
+The campaign and submission screens do not use the model above yet. They use tables of their own, created in the [first three migrations](../../migrations):
 
 | Table | What it stores |
 | --- | --- |
 | `profiles` | Whether the account uses the screens as a Brand or as a Creator, its name and its language. |
-| `creator_profiles` | The portfolios of the public catalog. |
+| `creator_profiles` | Legacy sample catalog rows. The public catalog (`/creators` and `/creator/[handle]`) reads `creators` and `portfolio_videos` server-side instead. |
 | `workspace_campaigns` | The saved briefs. They are not `campaigns`, which depend on a Rate card and lead to Contracts. |
 | `campaign_assignments` | Which Creator a brief was assigned to. |
 | `workspace_deliverables` | The versions submitted for an assignment and their review. They are not `deliverables`, which depend on a Contract. |

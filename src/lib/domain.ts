@@ -7,16 +7,20 @@ export interface FeaturedClip {
   product: string;
   format: string;
   sector: string;
-  views: string;
-  durationSec: number;
-  tone: string;
+  views?: string;
+  durationSec?: number;
+  tone?: string;
+  language?: string;
+  verification?: "verified" | "declared";
+  isFeatured?: boolean;
+  sourceUrl?: string | null;
 }
 
 export interface CreatorProfile {
   handle: string;
   displayName: string;
   location: string;
-  ageRange: string;
+  ageRange?: string;
   languages: string[];
   tier: CreatorTier;
   tagline: string;
@@ -24,12 +28,12 @@ export interface CreatorProfile {
   accentColor: string;
   niches: string[];
   formats: string[];
-  completedJobs: number;
-  rating: number;
-  onTimePct: number;
-  medianViews: number;
-  ugcRateUsd: number;
-  canvasBaseUsd: number;
+  completedJobs?: number;
+  rating?: number;
+  onTimePct?: number;
+  medianViews?: number;
+  ugcRateUsd?: number;
+  canvasBaseUsd?: number;
   isVerified: boolean;
   featuredClips: FeaturedClip[];
 }

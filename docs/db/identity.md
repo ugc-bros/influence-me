@@ -294,6 +294,8 @@ A social account is identified by its network and its `handle`, stored in lowerc
 
 A portfolio video needs a file, an external link or both. The API creates them as `declared`; `verified` means the platform checked it, such as work done here. The `video_asset_id` is a key under `onset/creators/{creatorId}/portfolio/`, uploaded with purpose `portfolio_video`, and the file must exist in storage. A Creator that changes `position` sends `1` to `1000`. The videos are ordered by `position`, then oldest first; a new one goes at the end. At most 24 per Creator: `create_portfolio_video` locks the `creators` row before counting, so two calls at once cannot go over the limit, and `update_portfolio_video` checks that the row belongs to the Creator.
 
+The public catalog and public profile (`/creators` and `/creator/[handle]`) read active Creators (`status = active`) and their public fields server-side. They show all of their portfolio videos in order, with the `verified` or `declared` label of each one, and never expose `video_asset_id`, `user_id`, `referral_code`, private data or calculated metrics that do not exist yet. A non-active Creator answers `404` and does not appear in the catalog. The demo without a configured backend keeps its sample JSON.
+
 Figures that can be calculated (rating, median views, % on time, "New") are not stored: they are calculated from contracts and deliverables. If that turns out slow, a summary table is added.
 
 ## The platform's team (staff)

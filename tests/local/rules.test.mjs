@@ -168,6 +168,17 @@ test("the database refuses what would break money, contracts and records", async
       insert into brand_onboarding_answers (brand_id, campaign_id) select other, id from campaigns limit 1;`,
       "23503 brand_onboarding_answers_own_campaign"],
     second_system_owner: ["insert into brand_roles (key, name) values ('owner', 'Other');", "23505 brand_roles_brand_id_key_key"],
+    duplicate_pending_member_invitation: [`insert into brand_member_invitations (brand_id, email, role_id, invited_by, expires_at)
+      select brand_id, upper(email), role_id, invited_by, now() + interval '7 days' from brand_member_invitations limit 1;`,
+      "23505 brand_member_invitations_one_pending"],
+    reinvite_after_declined: [`update brand_member_invitations set status = 'declined', responded_at = now(), responded_by = invited_by;
+      insert into brand_member_invitations (brand_id, email, role_id, invited_by, expires_at)
+      select brand_id, email, role_id, invited_by, now() + interval '7 days' from brand_member_invitations limit 1;`, "ok"],
+    invitation_expires_in_past: [`insert into brand_member_invitations (brand_id, email, role_id, invited_by, expires_at)
+      select brand_id, 'past@example.com', role_id, invited_by, now() from brand_member_invitations limit 1;`,
+      "23514 brand_member_invitations_expires_after_created"],
+    accepted_invitation_without_responded_at: [`update brand_member_invitations set status = 'accepted';`,
+      "23514 brand_member_invitations_responded_at_matches_status"],
     accept_terms_twice: [`insert into terms_acceptances (user_id, template_version_id, ip, user_agent)
       select user_id, template_version_id, ip, user_agent from terms_acceptances;`, "23505 terms_acceptances_user_version_brand_key"],
     long_impersonation: [`insert into impersonation_sessions (staff_user_id, target_user_id, reason, read_only, expires_at)

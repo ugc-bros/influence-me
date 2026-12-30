@@ -8,7 +8,9 @@ erDiagram
     users ||--o{ brand_members : belongs
     users ||--o| staff_members : is
     brands ||--o{ brand_members : has
+    brands ||--o{ brand_member_invitations : invites
     brand_roles ||--o{ brand_members : assigns
+    brand_roles ||--o{ brand_member_invitations : offers
     brand_roles ||--o{ brand_role_permissions : groups
     brand_permissions ||--o{ brand_role_permissions : grants
     brands ||--o| brand_tax_profiles : declares
@@ -109,6 +111,31 @@ What the Brand answered in [its onboarding](user-flows.md#the-7-steps-of-the-bra
 | `brand_id` | `uuid` | → `brands`. Unique together with `user_id`. |
 | `user_id` | `text` | → `users` |
 | `role_id` | `uuid` | → `brand_roles` |
+
+Users whose account was deleted (`users.status = 'deleted'`, or an `active` row whose account in `auth."user"` no longer exists) do not appear in the Brand's member list and do not count towards its member limit. A `suspended` User still appears and still occupies a slot.
+
+### `brand_member_invitations`
+
+Pending and historical invitations to join a Brand. Nobody enters a Brand without accepting an invitation. The browser never writes to this table; only Members with `members.manage` can read their Brand's invitations through row policies.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `brand_id` | `uuid` | → `brands` |
+| `email` | `text` | Stored in lowercase. Matched case-insensitively against the authenticated account's live email (`auth."user".email`), not `users.email`. |
+| `role_id` | `uuid` | → `brand_roles` |
+| `invited_by` | `text` | → `users` |
+| `status` | `text` | `pending`, `accepted`, `declined`, `cancelled`, `expired`. |
+| `expires_at` | `timestamptz` | 7 days after creation. |
+| `responded_at` | `timestamptz?` | Set when `accepted`, `declined` or `cancelled`; null while `pending` or `expired`. |
+| `responded_by` | `text?` | → `users`. Who accepted, declined or cancelled it. |
+
+Rules:
+
+- At most one `pending` invitation per `(brand_id, lower(email))` (partial unique index). When an invitation expires, is cancelled or is declined, it frees its slot and that email can be invited again.
+- Inviting requires `members.manage`, and the offered Role cannot contain permissions that the caller's Role does not grant (`403` `role_not_allowed`).
+- Creating an invitation gives the same `201` response whether or not an account exists for that email, and never reveals whether it belongs to a Creator or to the owner of another Brand.
+- Member limit: non-deleted Members plus pending unexpired invitations count towards the limit. Without an open Subscription (or when the only Subscription is `ended`), the limit is `1` (only the owner). With an open Subscription, the limit is its `plan_versions.max_members` (`null` means unlimited). The limit is checked under a `brands` row lock both when inviting and when accepting (without double-counting the invitation being accepted).
+- Accepting locks `users` before `brands` (matching `create_brand` and `create_creator`), so simultaneous acceptance and Creator/Brand creation cannot bypass single-account or single-owner rules.
 
 ### `brand_roles`, `brand_permissions`, `brand_role_permissions`
 

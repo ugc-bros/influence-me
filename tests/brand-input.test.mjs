@@ -4,6 +4,8 @@ import { changedColumns, parseInput } from "../src/lib/api.ts";
 import {
   brandRules,
   brandShape,
+  memberInvitationRules,
+  memberInvitationShape,
   newBrandRules,
   newBrandShape,
   onboardingRules,
@@ -119,5 +121,20 @@ test("a brand field of the wrong type does not have the shape", () => {
   for (const shape of [brandShape, newBrandShape]) {
     for (const body of [{ name: 7 }, { country: ["MX"] }, null, []])
       assert.equal(shape.safeParse(body).success, false);
+  }
+  for (const body of [{ email: 7 }, { role_key: ["member"] }, null, []])
+    assert.equal(memberInvitationShape.safeParse(body).success, false);
+});
+
+test("a member invitation normalizes the email and requires a role key", () => {
+  assert.deepEqual(
+    parseInput(memberInvitationRules, { email: " Ana+Team@Cafe.EXAMPLE ", role_key: " member " }),
+    { email: "ana+team@cafe.example", role_key: "member" },
+  );
+  for (const email of [undefined, null, "", " ", "not-an-email", "a@b", "a@example.com\0", `${"a".repeat(250)}@x.com`]) {
+    refuses(memberInvitationRules, { email, role_key: "member" }, "email");
+  }
+  for (const role_key of [undefined, null, "", " ", "a".repeat(81), "a\0b"]) {
+    refuses(memberInvitationRules, { email: "ana@example.com", role_key }, "role_key");
   }
 });

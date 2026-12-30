@@ -33,6 +33,9 @@ begin
   insert into public.brand_members (brand_id, user_id, role_id)
     select brand, case key when 'owner' then owner_id else member_id end, id
       from public.brand_roles where brand_id is null;
+  insert into public.brand_member_invitations (brand_id, email, role_id, invited_by, expires_at)
+    select brand, 'invited_' || tag || '@users.example', id, owner_id, now() + interval '7 days'
+      from public.brand_roles where brand_id is null and key = 'member';
   insert into public.brand_roles (brand_id, key, name) values (brand, 'reader', 'Lectura') returning id into role;
   insert into public.brand_role_permissions values (role, 'campaigns.manage');
   insert into public.brand_tax_profiles (brand_id, rfc, legal_name, tax_regime, zip_code, cfdi_use)

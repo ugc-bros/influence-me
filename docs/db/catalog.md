@@ -33,7 +33,7 @@ Whoever has already paid keeps their version until they renew.
 | `valid_from` | `date` | The current one has the most recent date that is not in the future; with the same date, the last one created. `current_plans()` returns it. |
 | `max_active_contracts` | `int?` | The Plan's "active campaigns". Null means unlimited. The Brand's `active` and `paused` Contracts count (see [contracts.md](contracts.md#which-contracts-count-as-active)). |
 | `max_open_campaigns` | `int?` | How many [open Campaigns](contracts.md#status-of-a-campaign) the Brand can have. Null means unlimited. Checked when publishing. |
-| `max_members` | `int?` | |
+| `max_members` | `int?` | Null means unlimited. Active and suspended Members plus pending unexpired invitations count. Without an open Subscription (or with an `ended` one), the limit is `1` (only the owner). |
 | `max_daily_invitations` | `int` | |
 | `report_tier` | `text` | `basic`, `advanced`, `custom`. |
 | `support_tier` | `text` | `email`, `chat`, `dedicated`. |

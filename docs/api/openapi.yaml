@@ -729,6 +729,76 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TermsPending" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/me/member-invitations:
+    get:
+      tags: [Brand]
+      summary: List my pending Brand member invitations
+      description: Pending, unexpired invitations addressed to the caller's authenticated account email, the newest first. Reveals nothing else about the Brand.
+      operationId: listMyMemberInvitations
+      responses:
+        "200":
+          description: The pending invitations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items: { $ref: "#/components/schemas/MyMemberInvitation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/me/member-invitations/{invitationId}/accept:
+    parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Accept a Brand member invitation
+      description: Only the account whose authenticated email matches the invitation can accept it. Adds the caller to the Brand with the offered Role.
+      operationId: acceptBrandMemberInvitation
+      responses:
+        "201":
+          description: The created membership.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AcceptedBrandMember" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/InvitationNotFound" }
+        "409":
+          description: "`invitation_expired`: the invitation expired. `invitation_not_pending`: it was already answered or cancelled. `already_creator`: the User has a Creator profile. `already_member`: already a Member of that Brand. `already_brand_owner`: the offered Role is `owner` and the User already owns another Brand. `member_limit_reached`: the Brand's limit does not allow another Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/me/member-invitations/{invitationId}/decline:
+    parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Decline a Brand member invitation
+      description: Only the account whose authenticated email matches the invitation can decline it. Frees the Brand's member slot.
+      operationId: declineBrandMemberInvitation
+      responses:
+        "204":
+          description: The invitation was declined.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/InvitationNotFound" }
+        "409":
+          description: "`invitation_expired`: the invitation expired. `invitation_not_pending`: it was already answered or cancelled."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/brands:
     post:
       tags: [Brand]
@@ -806,6 +876,157 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "404": { $ref: "#/components/responses/BrandNotFound" }
         "409": { $ref: "#/components/responses/OnboardingFinished" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/members:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: List the Members of a Brand
+      description: Any Member can read the list. Deleted accounts are omitted; suspended Users remain listed.
+      operationId: listBrandMembers
+      responses:
+        "200":
+          description: The Members, by display name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members:
+                    type: array
+                    items: { $ref: "#/components/schemas/BrandMember" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/roles:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: List the Roles of a Brand
+      description: Any Member can read system Roles and the Brand's own Roles with their permissions.
+      operationId: listBrandRoles
+      responses:
+        "200":
+          description: The Roles, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items: { $ref: "#/components/schemas/BrandRole" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/member-invitations:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: List pending member invitations of a Brand
+      description: Needs the `members.manage` permission. Returns only pending, unexpired invitations, the newest first.
+      operationId: listBrandMemberInvitations
+      responses:
+        "200":
+          description: The pending invitations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items: { $ref: "#/components/schemas/BrandMemberInvitation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `members.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Brand]
+      summary: Invite a Member to a Brand
+      description: Needs the `members.manage` permission. The invitation expires after 7 days. The response is identical whether or not an account exists for that email. Without an open Subscription the limit is 1 (only the owner); with one, the Plan version's `max_members`.
+      operationId: createBrandMemberInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandMemberInvitationInput" }
+            example: { email: equipo@cafelupita.mx, role_key: member }
+      responses:
+        "201":
+          description: The pending invitation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandMemberInvitation" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `members.manage`. `role_not_allowed`: the offered Role grants permissions the caller does not have. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "409":
+          description: "`already_member`: that email is already a Member of the Brand. `invitation_exists`: a pending invitation already exists for that email. `member_limit_reached`: Members plus pending invitations reached the limit."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/member-invitations/{invitationId}:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: invitationId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [Brand]
+      summary: Cancel a pending member invitation
+      description: Needs the `members.manage` permission. Frees the Brand's member slot.
+      operationId: cancelBrandMemberInvitation
+      responses:
+        "204":
+          description: The invitation was cancelled.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `members.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`: the Brand does not exist or the caller is not a Member. `invitation_not_found`: the invitation does not exist in this Brand."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`invitation_expired`: the invitation expired. `invitation_not_pending`: it was already answered or cancelled."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
   /api/v1/brands/{brandId}/onboarding:
     parameters:
@@ -1977,6 +2198,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    InvitationNotFound:
+      description: "`invitation_not_found`: it does not exist, its identifier is not a UUID or it is not addressed to the caller's account email."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     OnboardingFinished:
       description: "`onboarding_finished`: the Brand already finished its onboarding, so neither its step nor its answers change. Nothing in the request is saved."
       content:
@@ -2264,6 +2490,70 @@ components:
           description: Null once finished.
           enum: [goal, experience, target, website, research, plan, build, null]
         status: { type: string, enum: [onboarding, active, suspended, closed] }
+    BrandRoleRef:
+      type: object
+      required: [key, name]
+      properties:
+        key: { type: string, examples: [member] }
+        name: { type: string, examples: [Miembro] }
+    BrandRole:
+      type: object
+      required: [key, name, permissions]
+      properties:
+        key: { type: string, examples: [member] }
+        name: { type: string, examples: [Miembro] }
+        permissions:
+          type: array
+          items: { type: string }
+    BrandMember:
+      type: object
+      required: [user_id, display_name, email, role]
+      properties:
+        user_id: { type: string }
+        display_name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/BrandRoleRef" }
+    AcceptedBrandMember:
+      type: object
+      required: [brand_id, brand_name, user_id, display_name, email, role]
+      properties:
+        brand_id: { type: string, format: uuid }
+        brand_name: { type: string }
+        user_id: { type: string }
+        display_name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/BrandRoleRef" }
+    BrandMemberInvitationInput:
+      type: object
+      required: [email, role_key]
+      properties:
+        email: { type: string, format: email, maxLength: 254, description: Case-insensitive; stored in lowercase. }
+        role_key: { type: string, minLength: 1, maxLength: 80, examples: [member] }
+    BrandMemberInvitation:
+      type: object
+      required: [id, email, role, invited_by, expires_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/BrandRoleRef" }
+        invited_by:
+          type: object
+          required: [user_id, display_name]
+          properties:
+            user_id: { type: string }
+            display_name: { type: string }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    MyMemberInvitation:
+      type: object
+      required: [id, brand_name, role, invited_by_name, expires_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        brand_name: { type: string }
+        role: { $ref: "#/components/schemas/BrandRoleRef" }
+        invited_by_name: { type: string }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
     BrandOnboardingInput:
       type: object
       properties:

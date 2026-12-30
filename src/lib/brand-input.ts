@@ -138,3 +138,20 @@ export const buildShape = z.object({
   min_level: string,
   add_on_keys: z.array(z.string()).nullish(),
 });
+
+// Member invitations.
+
+const invitationEmail = "Escribe un correo electrónico válido.";
+const invitationRoleKey = "Elige un Rol de la Marca.";
+
+export const memberInvitationShape = z.object({
+  email: string,
+  role_key: string,
+});
+
+export const memberInvitationRules = z.object({
+  email: textField(254, invitationEmail)
+    .transform((value) => value.toLowerCase())
+    .pipe(z.email(invitationEmail)),
+  role_key: textField(80, invitationRoleKey),
+});

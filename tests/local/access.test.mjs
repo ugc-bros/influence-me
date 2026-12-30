@@ -178,6 +178,10 @@ test("only the server runs its functions", async () => {
     ["sign_contract", {
       signed_id: randomUUID(), signer_id: id, signer_party: "creator", signer_method: "click", client_ip: "203.0.113.7", client_agent: "",
     }],
+    ["submit_deliverable_version", { submitted_id: randomUUID(), video_key: "onset/video" }],
+    ["decide_deliverable_version", {
+      decided_id: randomUUID(), decider_id: id, version_decision: "approved", version_comment: null,
+    }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

@@ -77,6 +77,8 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `contract_draft` | What a Candidacy that waits for the Brand would agree, with the current template. Saves nothing: the route writes the document with it. |
 | `accept_candidacy` | Accepts the Price and [draws up the Contract](contracts.md#drawing-up-and-signing) with its terms, Periods, Deliverables and document, if what the document says is still what would be agreed. |
 | `sign_contract` | Signs a Contract for one side, if it could start. The second signature makes it `active`. |
+| `submit_deliverable_version` | Adds the next Version of a Classic UGC Deliverable and leaves it `submitted`, if its Contract is active, it waits for a video and rounds remain. |
+| `decide_deliverable_version` | Writes the Brand's decision on a Version once and moves its Deliverable to `approved` (valid) or `changes_requested`, if the Contract is `active` or `paused`, the Version is the latest and the rounds allow it. |
 | `build_first_campaign` | Creates the first Campaign as a draft and finishes the onboarding, unless the Brand already finished it. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `listed_creators` | The Creators that a Brand can choose from: complete profile (the state only counts in Mexico), not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { GetObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { ApiError, type userDatabase } from "@/lib/api";
@@ -102,6 +102,12 @@ export async function saveFile(key: string, body: Uint8Array, { contentType, che
     Bucket: bucket, Key: key, Body: body, ContentLength: body.byteLength,
     ContentType: contentType, ChecksumSHA256: checksum, IfNoneMatch: "*",
   }));
+}
+
+/** The metadata of a file in the private bucket. A missing one fails with the storage's 404. */
+export async function storedFile(key: string) {
+  const { bucket, s3 } = privateBucket();
+  return s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
 }
 
 /** A URL that reads one file for 2 minutes. */

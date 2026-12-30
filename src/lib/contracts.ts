@@ -1,14 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readText, saveFile, signDownload } from "@/app/api/storage/storage";
+import { readText, saveFile, signDownload, storedFile } from "@/app/api/storage/storage";
 import { ApiError, callServer, queryData, type requireSession } from "@/lib/api";
 import { findMember, isUuid, requirePermission } from "@/lib/brand";
 import { candidacyChanged } from "@/lib/candidacies";
 import { type ContractDraft, writeContract } from "@/lib/contract-document";
 import { readLegalText } from "@/lib/terms";
-import { documentFolder, fileKey } from "@/lib/upload-input";
+import { deliverableFolder, documentFolder, fileKey, isInFolder } from "@/lib/upload-input";
+import { fromStorage } from "@/lib/uploads";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 export type ContractContext = { params: Promise<{ contractId: string }> };
+export type DeliverableContext = { params: Promise<{ deliverableId: string }> };
+export type VersionContext = { params: Promise<{ versionId: string }> };
 
 const documentFields = "status,sha256,completed_at,template_version_id,file_key,document_signers(party,method,signed_at)";
 const fields =
@@ -73,15 +76,112 @@ export async function readDocument(db: Session["db"], contractId: string) {
 }
 
 // Without the key of the video, which has its own route, nor who decided.
+const versionFields = "id,round,submitted_at,decision,decision_comment,decided_at";
+const publicationFields = "id,social_account_id,platform,url,external_post_id,published_at";
 const deliverableFields = "id,period_id,sequence,due_at,status,validation,invalid_reason,created_at,updated_at," +
-  "versions:deliverable_versions(id,round,submitted_at,decision,decision_comment,decided_at)," +
-  "publication:publications(id,social_account_id,platform,url,external_post_id,published_at)";
+  `versions:deliverable_versions(${versionFields}),` +
+  `publication:publications(${publicationFields})`;
+const deliverableDetailFields = "id,period_id,sequence,due_at,status,validation,invalid_reason,created_at,updated_at," +
+  `versions:deliverable_versions(${versionFields}),` +
+  `publication:publications(${publicationFields},view_readings(id,read_at,views,likes,comments,shares,source))`;
 
 /** The deliverables of a contract in order, with their versions or their publication. */
 export async function listDeliverables(db: Session["db"], contractId: string) {
   const { id } = await readContract(db, contractId);
   return queryData(await db.from("deliverables").select(deliverableFields).eq("contract_id", id)
     .order("sequence").order("round", { referencedTable: "versions" }));
+}
+
+type Publication = {
+  id: string;
+  social_account_id: string;
+  platform: string;
+  url: string;
+  external_post_id: string;
+  published_at: string;
+};
+type ViewReading = {
+  id: string;
+  read_at: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  source: string;
+};
+
+/** One deliverable with its versions, its publication and the view readings of that publication. */
+export async function readDeliverable(db: Session["db"], id: string) {
+  const row = isUuid(id) ? queryData(await db.from("deliverables").select(deliverableDetailFields)
+    .eq("id", id).maybeSingle()) : null;
+  if (!row) throw new ApiError(404, "deliverable_not_found", "No encontramos esa Entrega.");
+  const { publication, ...deliverable } = row as unknown as {
+    publication: (Publication & { view_readings?: ViewReading[] }) | null;
+  };
+  const { view_readings = [], ...savedPublication } = publication ?? {};
+  return {
+    ...deliverable,
+    publication: publication ? savedPublication as Publication : null,
+    view_readings: view_readings.toSorted((a, b) => a.read_at.localeCompare(b.read_at) || a.id.localeCompare(b.id)),
+  };
+}
+
+/** One version as the API returns it, without its video key or who decided. */
+async function readVersion(db: Session["db"], id: string) {
+  const row = queryData(await db.from("deliverable_versions").select(versionFields).eq("id", id).maybeSingle());
+  if (!row) throw new ApiError(404, "version_not_found", "No encontramos esa Versión.");
+  return row;
+}
+
+/** Adds the next version of a Classic deliverable of the calling Creator and leaves it submitted. */
+export async function submitDeliverableVersion(session: Session, deliverableId: string, videoAssetId: string) {
+  const { db, userId } = session;
+  const target = isUuid(deliverableId) ? queryData(await db.from("deliverables")
+    .select("id,contract_id,contracts!inner(creators!inner(user_id))").eq("id", deliverableId)
+    .eq("contracts.creators.user_id", userId).maybeSingle()) : null;
+  if (!target) throw new ApiError(404, "deliverable_not_found", "No encontramos esa Entrega.");
+  const { contract_id } = target as { contract_id: string };
+  const invalidVideo = () => new ApiError(400, "invalid_video_asset_id", "El video no existe o no pertenece a esta Entrega.");
+  if (!isInFolder(videoAssetId, deliverableFolder(contract_id, deliverableId))) throw invalidVideo();
+  await fromStorage(storedFile(videoAssetId), invalidVideo());
+  const [{ outcome, version_id }] = await callServer<{ outcome: string; version_id: string | null }>(
+    "submit_deliverable_version", { submitted_id: deliverableId, video_key: videoAssetId },
+  );
+  if (outcome === "not_found") throw new ApiError(404, "deliverable_not_found", "No encontramos esa Entrega.");
+  if (outcome === "not_open") throw new ApiError(409, "deliverable_not_open", "Esta Entrega no admite un video ahora.");
+  if (outcome === "no_rounds") {
+    throw new ApiError(409, "revision_rounds_exhausted", "Esta Entrega ya no tiene más rondas de cambios.");
+  }
+  return readVersion(db, version_id!);
+}
+
+const decisionRefusals: Record<string, [code: string, message: string]> = {
+  already_decided: ["already_decided", "Esta Versión ya tiene una decisión."],
+  not_waiting: ["version_not_waiting", "Esta Versión no espera una decisión."],
+  no_rounds: ["revision_rounds_exhausted", "Esta Entrega ya no tiene más rondas de cambios."],
+};
+
+/** Records the Brand's decision on a version, only once, and moves its deliverable. */
+export async function decideDeliverableVersion(
+  session: Session,
+  versionId: string,
+  decision: { decision: "approved" | "changes_requested"; decision_comment: string | null },
+) {
+  const { db, userId } = session;
+  const target = isUuid(versionId) ? queryData(await db.from("deliverable_versions")
+    .select("id,deliverables!inner(contracts!inner(brand_id))").eq("id", versionId).maybeSingle()) : null;
+  if (!target) throw new ApiError(404, "version_not_found", "No encontramos esa Versión.");
+  const { brand_id } = (target as unknown as { deliverables: { contracts: { brand_id: string } } }).deliverables.contracts;
+  if (!await findMember(db, brand_id, userId)) {
+    throw new ApiError(404, "version_not_found", "No encontramos esa Versión.");
+  }
+  const [{ outcome }] = await callServer<{ outcome: string }>("decide_deliverable_version", {
+    decided_id: versionId, decider_id: userId, version_decision: decision.decision,
+    version_comment: decision.decision_comment,
+  });
+  if (outcome === "not_found") throw new ApiError(404, "version_not_found", "No encontramos esa Versión.");
+  if (outcome !== "saved") throw new ApiError(409, ...decisionRefusals[outcome]);
+  return readVersion(db, versionId);
 }
 
 // Without frozen_until_limit, which is an internal limit.

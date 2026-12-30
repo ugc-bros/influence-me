@@ -21,7 +21,7 @@ The tables of the three journeys exist. With the API you can already:
 - create more Campaigns as drafts, list, read and edit them, read the current Rate card, and publish, close and archive Campaigns (the Brand's step 5; publishing [does not need a Subscription or a card yet](contracts.md#status-of-a-campaign));
 - list the open Campaigns that a Creator's Level reaches, apply to one with a Price, and list one's own Candidacies (the Creator's steps 5 and 6, without answering Invitations and [without Verification yet](contracts.md#campaigns));
 - accept a Price, which draws up the Contract, and list, read and [sign](contracts.md#drawing-up-and-signing) Contracts (step 7 of both, without charging the Brand);
-- read the Deliverables and the Periods of a Contract, and a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing uploads Versions or moves money yet);
+- read the Deliverables and the Periods of a Contract, upload the Versions of its Classic UGC Deliverables and decide them, and read a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing records Publications, moves money or resolves Objections yet);
 - read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).

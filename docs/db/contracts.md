@@ -332,6 +332,8 @@ Classic UGC only. Round `0` is the original.
 
 The decision is written only once; after that the row does not change.
 
+The Creator adds a Version only while the Deliverable is `pending` or `changes_requested`, the Contract is `active` and Classic UGC, and there are rounds left (`round 0` is the original; each change round up to `max_revision_rounds` adds one). Adding a Version moves the Deliverable to `submitted`. While the Contract is `active` or `paused`, any Member of the Brand can decide the latest Version. The decision writes `decision`, `decision_comment`, `decided_by` and `decided_at`, and moves the Deliverable to `approved` (with `validation = valid` and `validated_by`) or `changes_requested`. It cannot ask for changes once the last round is submitted.
+
 ### `publications`
 
 Canvas only. Unique key: `deliverable_id`.

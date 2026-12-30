@@ -1661,6 +1661,124 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverables/{deliverableId}:
+    parameters:
+      - name: deliverableId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: Read a Deliverable
+      description: For its Creator and the Members of its Brand. Includes its Versions, its Publication and the View readings of that Publication.
+      operationId: readDeliverable
+      responses:
+        "200":
+          description: The Deliverable with its Versions, its Publication and its View readings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliverableDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`deliverable_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to its Contract."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverables/{deliverableId}/versions:
+    parameters:
+      - name: deliverableId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Upload a Version of a Deliverable
+      description: For the Creator of its Contract, while it is active and the Deliverable is Classic UGC and waiting for a video. Adds the next round and moves the Deliverable to `submitted`.
+      operationId: submitDeliverableVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [video_asset_id]
+              properties:
+                video_asset_id:
+                  type: string
+                  description: Key of a video uploaded with `purpose = deliverable_video` to this Deliverable, from `POST /api/v1/uploads/{uploadId}/complete`.
+      responses:
+        "201":
+          description: The Version, in the next round.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Version" }
+        "400":
+          description: "`invalid_video_asset_id`: the key is not of an existing video uploaded to that Deliverable. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`deliverable_not_found`: it does not exist, its identifier is not a UUID or the caller is not its Creator."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`deliverable_not_open`: it is Canvas, its Contract is not active or the Deliverable is not waiting for a video. `revision_rounds_exhausted`: the Contract has no more rounds of changes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverable-versions/{versionId}/decision:
+    parameters:
+      - name: versionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Decide a Version
+      description: For a Member of the Brand of its Contract. Writes the decision only once and moves the Deliverable to `approved` or `changes_requested`.
+      operationId: decideDeliverableVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, changes_requested] }
+                decision_comment:
+                  type: [string, "null"]
+                  description: Required, and not empty, for `changes_requested`; otherwise optional. Up to 2,000 characters.
+      responses:
+        "200":
+          description: The Version, with the decision written.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Version" }
+        "400":
+          description: "`invalid_decision` or `invalid_decision_comment`: the decision is missing or invalid, or a comment is missing or too long. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`version_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member of its Brand."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`already_decided`: this Version already has a decision. `version_not_waiting`: its Contract is neither `active` nor `paused`, its Deliverable is not waiting for a decision or the Version is not the latest. `revision_rounds_exhausted`: there are no more rounds of changes, so it can only be approved."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/contracts/{contractId}/periods:
     parameters:
       - name: contractId
@@ -2538,16 +2656,7 @@ components:
         versions:
           description: By round. Empty in Canvas.
           type: array
-          items:
-            type: object
-            required: [id, round, submitted_at, decision, decision_comment, decided_at]
-            properties:
-              id: { type: string, format: uuid }
-              round: { type: integer, minimum: 0, maximum: 3, description: Round 0 is the original. }
-              submitted_at: { type: string, format: date-time }
-              decision: { type: [string, "null"], enum: [approved, changes_requested, auto_approved, null] }
-              decision_comment: { type: [string, "null"] }
-              decided_at: { type: [string, "null"], format: date-time }
+          items: { $ref: "#/components/schemas/Version" }
         publication:
           description: Null in Classic UGC, and in Canvas until the Creator records it.
           type: [object, "null"]
@@ -2559,6 +2668,37 @@ components:
             url: { type: string }
             external_post_id: { type: string }
             published_at: { type: string, format: date-time }
+    Version:
+      type: object
+      required: [id, round, submitted_at, decision, decision_comment, decided_at]
+      properties:
+        id: { type: string, format: uuid }
+        round: { type: integer, minimum: 0, maximum: 3, description: Round 0 is the original. }
+        submitted_at: { type: string, format: date-time }
+        decision: { type: [string, "null"], enum: [approved, changes_requested, auto_approved, null] }
+        decision_comment: { type: [string, "null"] }
+        decided_at: { type: [string, "null"], format: date-time }
+    ViewReading:
+      type: object
+      required: [id, read_at, views, likes, comments, shares, source]
+      properties:
+        id: { type: string, format: uuid }
+        read_at: { type: string, format: date-time }
+        views: { type: integer }
+        likes: { type: integer }
+        comments: { type: integer }
+        shares: { type: integer }
+        source: { type: string, enum: [public_scrape, connected_api] }
+    DeliverableDetail:
+      allOf:
+        - $ref: "#/components/schemas/Deliverable"
+        - type: object
+          required: [view_readings]
+          properties:
+            view_readings:
+              description: The View readings of its Publication, oldest first. Empty if it has none.
+              type: array
+              items: { $ref: "#/components/schemas/ViewReading" }
     PeriodKind: { type: string, enum: [week, bonus, video], description: "`week` and `bonus` in Canvas, `video` in Classic UGC." }
     Period:
       type: object

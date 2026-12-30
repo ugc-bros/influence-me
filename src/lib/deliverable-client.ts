@@ -2,9 +2,10 @@
 
 import { getAmplifyBrowserClient } from "./amplify-client";
 import { callApi } from "./api-client";
+import type { PublicationPlatform } from "./publication-link";
 import { bytes, mediaType, videoPartBytes } from "./video";
 
-// The Classic UGC files a Creator uploads for a Deliverable, and the Brand's decision.
+// The Classic UGC files a Creator uploads for a Deliverable, the Brand's decision, and the Canvas Publications.
 
 export type DeliverableVersion = {
   id: string;
@@ -17,6 +18,15 @@ export type DeliverableVersion = {
 
 export type DeliverableStatus = "pending" | "submitted" | "changes_requested" | "approved" | "missed" | "excused";
 
+export type Publication = {
+  id: string;
+  social_account_id: string;
+  platform: PublicationPlatform;
+  url: string;
+  external_post_id: string;
+  published_at: string;
+};
+
 export type DeliverableRow = {
   id: string;
   period_id: string;
@@ -28,7 +38,7 @@ export type DeliverableRow = {
   created_at: string;
   updated_at: string;
   versions: DeliverableVersion[];
-  publication: null;
+  publication: Publication | null;
 };
 
 export type Decision = "approved" | "changes_requested";
@@ -85,6 +95,13 @@ export function decideDeliverableVersion(versionId: string, decision: Decision, 
   return api<DeliverableVersion>(`/api/v1/deliverable-versions/${versionId}/decision`, {
     decision, decision_comment: comment,
   });
+}
+
+/** Records the Publication of a Canvas Deliverable. The API reads the id of the post from the link. */
+export function recordPublication(deliverableId: string, input: {
+  social_account_id: string; platform: PublicationPlatform; url: string; published_at: string;
+}) {
+  return api<Publication>(`/api/v1/deliverables/${deliverableId}/publication`, input);
 }
 
 /** Reads the video of a Version, part by part, for a signed-in party of the Contract. */

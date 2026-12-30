@@ -1853,6 +1853,64 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverables/{deliverableId}/publication:
+    parameters:
+      - name: deliverableId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Record the Publication of a Deliverable
+      description: For the Creator of its Contract, while it is active and the Deliverable is Canvas and pending. Stores the Publication and moves the Deliverable to `submitted`. The video id is read from `url`; when `external_post_id` is sent, it must be the same.
+      operationId: recordDeliverablePublication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [social_account_id, platform, url, published_at]
+              properties:
+                social_account_id:
+                  type: string
+                  format: uuid
+                  description: One of the Creator's social accounts, of the same network as `platform`.
+                platform: { type: string, enum: [tiktok, instagram, youtube] }
+                url:
+                  type: string
+                  description: Link of a post of `platform`, with the id of its video, up to 500 characters.
+                published_at:
+                  type: string
+                  format: date-time
+                  description: ISO 8601 with offset. It cannot be in the future or on a day before the Contract's `starts_on`.
+                external_post_id:
+                  type: string
+                  description: Optional. Must match the video id of `url`.
+      responses:
+        "201":
+          description: The Publication.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Publication" }
+        "400":
+          description: "`invalid_social_account_id`: missing, not a UUID or not a social account of the calling Creator. `invalid_platform`: not `tiktok`, `instagram` or `youtube`, or not the network of the social account. `invalid_url`: not an HTTPS link of `platform` up to 500 characters with a video id. `invalid_external_post_id`: it differs from the video id of `url`. `invalid_published_at`: bad format, in the future or a day before the Contract's `starts_on`. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`deliverable_not_found`: it does not exist, its identifier is not a UUID or the caller is not the Creator of its Contract."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`deliverable_already_published`: the Deliverable already has a Publication. `deliverable_not_open`: it is Classic, its Contract is not active or it is not pending. `post_already_recorded`: the same post belongs to another Deliverable."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/deliverable-versions/{versionId}/decision:
     parameters:
       - name: versionId
@@ -2835,6 +2893,16 @@ components:
         requirements_past_due: { type: array, items: { type: string } }
         requirements_deadline: { type: [string, "null"], format: date-time }
         synced_at: { type: string, format: date-time }
+    Publication:
+      type: object
+      required: [id, social_account_id, platform, url, external_post_id, published_at]
+      properties:
+        id: { type: string, format: uuid }
+        social_account_id: { type: string, format: uuid }
+        platform: { type: string, enum: [tiktok, instagram, youtube] }
+        url: { type: string }
+        external_post_id: { type: string }
+        published_at: { type: string, format: date-time }
     Deliverable:
       type: object
       required: [id, period_id, sequence, due_at, status, validation, invalid_reason, created_at, updated_at, versions, publication]
@@ -2854,15 +2922,9 @@ components:
           items: { $ref: "#/components/schemas/Version" }
         publication:
           description: Null in Classic UGC, and in Canvas until the Creator records it.
-          type: [object, "null"]
-          required: [id, social_account_id, platform, url, external_post_id, published_at]
-          properties:
-            id: { type: string, format: uuid }
-            social_account_id: { type: string, format: uuid }
-            platform: { $ref: "#/components/schemas/SocialPlatform" }
-            url: { type: string }
-            external_post_id: { type: string }
-            published_at: { type: string, format: date-time }
+          anyOf:
+            - $ref: "#/components/schemas/Publication"
+            - type: "null"
     Version:
       type: object
       required: [id, round, submitted_at, decision, decision_comment, decided_at]

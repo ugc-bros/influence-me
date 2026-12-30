@@ -155,6 +155,52 @@ export async function submitDeliverableVersion(session: Session, deliverableId: 
   return readVersion(db, version_id!);
 }
 
+const publicationRefusals: Record<string, ApiError> = {
+  invalid_account: new ApiError(400, "invalid_social_account_id", "Elige una de tus cuentas de la lista."),
+  invalid_platform: new ApiError(400, "invalid_platform", "La cuenta y el enlace tienen que ser de la misma red."),
+  invalid_published_at: new ApiError(400, "invalid_published_at", "La fecha de publicación no puede ser futura ni anterior al inicio del Contrato."),
+  already_published: new ApiError(409, "deliverable_already_published", "Esta Entrega ya tiene una Publicación."),
+  not_open: new ApiError(409, "deliverable_not_open", "Esta Entrega no admite una Publicación ahora."),
+  post_recorded: new ApiError(409, "post_already_recorded", "Ese video ya está registrado en otra Entrega."),
+};
+
+/** Records the Publication of a Canvas deliverable of the calling Creator and leaves it submitted. */
+export async function recordPublication(
+  session: Session,
+  deliverableId: string,
+  input: {
+    social_account_id: string;
+    platform: string;
+    url: string;
+    external_post_id: string;
+    published_at: string;
+  },
+) {
+  const { db, userId } = session;
+  const target = isUuid(deliverableId) ? queryData(await db.from("deliverables")
+    .select("id,contracts!inner(creator_id,creators!inner(user_id))").eq("id", deliverableId)
+    .eq("contracts.creators.user_id", userId).maybeSingle()) : null;
+  if (!target) throw new ApiError(404, "deliverable_not_found", "No encontramos esa Entrega.");
+  const { creator_id } = (target as unknown as { contracts: { creator_id: string } }).contracts;
+  const [{ outcome, publication_id }] = await callServer<{ outcome: string; publication_id: string | null }>(
+    "record_deliverable_publication", {
+      recorded_id: deliverableId, owner_id: creator_id, account_id: input.social_account_id,
+      post_platform: input.platform, post_url: input.url, post_external_id: input.external_post_id,
+      posted_at: input.published_at,
+    },
+  );
+  if (outcome === "not_found") throw new ApiError(404, "deliverable_not_found", "No encontramos esa Entrega.");
+  if (outcome !== "saved") {
+    const refusal = publicationRefusals[outcome];
+    if (!refusal) throw new Error(`Unexpected publication outcome: ${outcome}`);
+    throw refusal;
+  }
+  const publication = queryData(await db.from("publications").select(publicationFields)
+    .eq("id", publication_id).maybeSingle());
+  if (!publication) throw new Error(`Publication ${publication_id} was not found after saving it.`);
+  return publication;
+}
+
 const decisionRefusals: Record<string, [code: string, message: string]> = {
   already_decided: ["already_decided", "Esta Versión ya tiene una decisión."],
   not_waiting: ["version_not_waiting", "Esta Versión no espera una decisión."],

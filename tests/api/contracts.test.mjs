@@ -70,12 +70,13 @@ test("accepting draws up a Classic contract, and both signatures make it active"
   assert.deepEqual(await periodsOf(id), [period]);
   assert.equal((await sql(`select status from candidacies where id = '${candidacy}'`))[0].status, "accepted");
 
-  // Only the parties read it.
-  for (const who of [b.user, ana]) {
-    assert.deepEqual((await read(who, id)).body, contract);
-    const path = who === ana ? "/api/v1/me/contracts" : `/api/v1/brands/${b.id}/contracts`;
-    assert.deepEqual((await call(who, path)).body, { contracts: [contract] });
-  }
+  // Only the parties read it. The Brand's routes never include the Brand.
+  for (const who of [b.user, ana]) assert.deepEqual((await read(who, id)).body, contract);
+  assert.deepEqual((await call(b.user, `/api/v1/brands/${b.id}/contracts`)).body, { contracts: [contract] });
+  const mine = (await call(ana, "/api/v1/me/contracts")).body;
+  assert.deepEqual(mine, { contracts: [{ ...contract, brand: { name: "Café Lupita", logo_url: null } }] });
+  assert.deepEqual(Object.keys(mine.contracts[0].brand).sort(), ["logo_url", "name"]);
+  assert.equal(Object.hasOwn((await read(ana, id)).body, "brand"), false);
   refused(await call(other, "/api/v1/me/contracts"), 403, "not_creator");
   refused(await call(ana, `/api/v1/brands/${b.id}/contracts`), 404, "brand_not_found");
   for (const path of ["/api/v1/me/contracts", `/api/v1/brands/${b.id}/contracts`]) refused(await call(null, path), 401, "unauthenticated");
@@ -94,6 +95,19 @@ test("accepting draws up a Classic contract, and both signatures make it active"
   assert.equal(createHash("sha256").update(text).digest("hex"), document.sha256);
   for (const part of [id, "Café Lupita", "Café de olla", `@${ana.username}`, "$700.00 MXN", "$1,015.00 MXN", "ficticio"]) assert.ok(text.includes(part), part);
   assert.ok(!text.includes("{{"));
+
+  // The Creator's list signs the Brand's logo when it has one, with only its name and logo.
+  const logoKey = `onset/brands/${b.id}/logo/test`;
+  await sql(`update brands set logo_file_key = '${logoKey}' where id = '${b.id}'`);
+  const [{ brand: shownBrand }] = (await call(ana, "/api/v1/me/contracts")).body.contracts;
+  assert.deepEqual(Object.keys(shownBrand).sort(), ["logo_url", "name"]);
+  assert.equal(shownBrand.name, "Café Lupita");
+  assert.equal(typeof shownBrand.logo_url, "string");
+  const logoUrl = new URL(shownBrand.logo_url);
+  assert.ok(decodeURIComponent(logoUrl.pathname).endsWith(logoKey));
+  assert.ok(logoUrl.searchParams.has("X-Amz-Signature"));
+  assert.equal(Object.hasOwn((await read(ana, id)).body, "brand"), false);
+  assert.equal(Object.hasOwn((await call(b.user, `/api/v1/brands/${b.id}/contracts`)).body.contracts[0], "brand"), false);
 
   // As if it had waited for five days: the dates count from the last signature.
   await sql(`update contracts set created_at = created_at - interval '5 days', starts_on = starts_on - 5, ends_on = ends_on - 5 where id = '${id}';

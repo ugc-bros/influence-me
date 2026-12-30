@@ -1594,7 +1594,7 @@ paths:
       operationId: listMyContracts
       responses:
         "200":
-          description: The Contracts, the newest first.
+          description: The Contracts, the newest first, each with its Brand's `name` and signed `logo_url`.
           content:
             application/json:
               schema:
@@ -1603,7 +1603,7 @@ paths:
                 properties:
                   contracts:
                     type: array
-                    items: { $ref: "#/components/schemas/Contract" }
+                    items: { $ref: "#/components/schemas/CreatorContract" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/CreatorForbidden" }
         "500": { $ref: "#/components/responses/Internal" }
@@ -2788,6 +2788,19 @@ components:
           description: The sides that have signed.
           type: array
           items: { type: string, enum: [brand, creator] }
+    CreatorContract:
+      allOf:
+        - $ref: "#/components/schemas/Contract"
+        - type: object
+          required: [brand]
+          properties:
+            brand:
+              description: The Brand of the Contract, with only its name and logo.
+              type: object
+              required: [name, logo_url]
+              properties:
+                name: { type: string }
+                logo_url: { type: [string, "null"], format: uri, description: Signed URL valid for 2 minutes, or null if the Brand has no logo. }
     PayoutAccount:
       type: object
       required: [details_submitted, transfers_status, payouts_enabled, requirements_currently_due, requirements_past_due, requirements_deadline, synced_at]

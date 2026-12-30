@@ -104,7 +104,7 @@ Steps 7 and 8 of the Creator and 7 and 8 of the Brand. When the Brand accepts th
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `GET` ✅ | `/api/v1/me/contracts` | Creator | | `{"contracts": [...]}`: their Contracts, the newest first. Each one as in `GET /api/v1/contracts/{contractId}` | [contracts.md](../db/contracts.md), `contracts` |
+| `GET` ✅ | `/api/v1/me/contracts` | Creator | | `{"contracts": [...]}`: their Contracts, the newest first. Each one as in `GET /api/v1/contracts/{contractId}`, plus `brand`: `{ name, logo_url }`, with `logo_url` signed and valid for 2 minutes or null if the Brand has no logo | [contracts.md](../db/contracts.md), `contracts` |
 | `GET` ✅ | `/api/v1/brands/{brandId}/contracts` | Brand | | `{"contracts": [...]}`: the Brand's Contracts, the newest first. Each one as in `GET /api/v1/contracts/{contractId}` | [contracts.md](../db/contracts.md), `contracts` |
 | `GET` ✅ | `/api/v1/contracts/{contractId}` | Creator, Brand | | The Contract with its `status`, its rates and dates, `classic_terms` or `canvas_terms` by `kind` (the other is null), its `add_ons` and `signed_by`, the sides that have signed. `404` `contract_not_found`, also if the caller is not a party to it | [contracts.md](../db/contracts.md), `contracts` |
 | `GET` ✅ | `/api/v1/contracts/{contractId}/document` | Creator, Brand | | The document to sign: `status`, `sha256`, `template_version_id`, `completed_at`, `signers` (`party`, `method`, `signed_at`), `text`, checked against `sha256`, and `url`, signed and valid for 2 minutes. `404` `contract_not_found`, or `document_not_found` if the Contract has none | [compliance.md](../db/compliance.md), `signed_documents` |

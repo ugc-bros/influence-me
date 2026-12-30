@@ -21,6 +21,7 @@ import home from "./brand/home.module.css";
 import hub from "./brand/hub.module.css";
 import styles from "./CreatorOpportunities.module.css";
 import { Checking } from "./SampleOnly";
+import { ContractDeliverables } from "./ContractDeliverables";
 
 /** A contract with the name of its campaign and, for the brand, of its creator. */
 type Row = Contract & { title: string; creator?: string };
@@ -252,6 +253,9 @@ function Detail({ contract, party, onChanged, onClose }: {
               <p className={styles.drawerParagraph}>
                 {es ? `Del ${dayOf(contract.starts_on)} al ${dayOf(contract.ends_on)}` : `From ${dayOf(contract.starts_on)} to ${dayOf(contract.ends_on)}`}
               </p>
+            )}
+            {contract.kind === "classic" && !["pending_signature", "cancelled"].includes(contract.status) && (
+              <ContractDeliverables contract={contract} party={party} />
             )}
             <div className={styles.drawerSection}>
               <h3 className={styles.drawerOverline}>{es ? "Firmas" : "Signatures"}</h3>

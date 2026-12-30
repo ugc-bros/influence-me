@@ -193,5 +193,7 @@ test("only the server runs its functions", async () => {
     ["set_creator_tax_profile", {
       profile_id: randomUUID(), new_rfc: "", new_curp: null, new_legal_name: "", new_tax_regime: "", new_zip_code: "",
     }],
+    ["create_portfolio_video", { profile_id: randomUUID(), new_video: {} }],
+    ["update_portfolio_video", { profile_id: randomUUID(), video_id: randomUUID(), changes: {} }],
   ]) for (const who of [client, anon]) assert.equal((await who.rpc(name, args)).error?.code, "42501", name);
 });

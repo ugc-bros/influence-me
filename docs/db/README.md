@@ -83,6 +83,7 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `listed_creators` | The Creators that a Brand can choose from: complete profile (the state only counts in Mexico), not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |
 | `set_creator_niches`, `set_creator_social_accounts` | Replace the whole list. |
+| `create_portfolio_video`, `update_portfolio_video` | Add or change a [portfolio video](identity.md#portfolio): at most 24 per Creator, ordered by `position`, with at least one file or link. |
 | `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age, and the Tax data. |
 
 There is one view, [`current_breakdowns`](money.md#the-current_breakdowns-view): the current Breakdowns, without the ones that a correction replaced. Reports read from it, never from `breakdowns`.

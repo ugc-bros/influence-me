@@ -15,7 +15,7 @@ The three meet at the Contract: the Brand draws it up, the Creator fulfils it an
 The tables of the three journeys exist. With the API you can already:
 
 - sign in and accept the terms (step 1 of all three);
-- create and edit the Creator's profile, with their niches, social accounts, onboarding answers and private details (step 2, without portfolio or test videos);
+- create and edit the Creator's profile, with their niches, social accounts, onboarding answers, private details and portfolio videos (step 2, without test videos);
 - save and read their Tax data, and open, read and refresh their Payout account (step 3);
 - create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers, and propose and create its first Campaign as a draft (part of the Brand's step 2);
 - create more Campaigns as drafts, list, read and edit them, read the current Rate card, and publish, close and archive Campaigns (the Brand's step 5; publishing [does not need a Subscription or a card yet](contracts.md#status-of-a-campaign));

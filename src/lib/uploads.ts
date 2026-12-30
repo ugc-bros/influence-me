@@ -2,7 +2,7 @@ import { S3ServiceException } from "@aws-sdk/client-s3";
 import { MediaError } from "@/app/api/storage/storage";
 import { ApiError, parseInput, queryData, readBody, requireSession, wholeBody } from "@/lib/api";
 import { findMember, requirePermission } from "@/lib/brand";
-import { deliverableFolder, evidenceFolder, logoFolder, type Upload, uploadRules, uploadShape } from "@/lib/upload-input";
+import { deliverableFolder, evidenceFolder, logoFolder, portfolioFolder, type Upload, uploadRules, uploadShape } from "@/lib/upload-input";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 
@@ -31,6 +31,12 @@ async function folderOf({ db, userId }: Session, upload: Upload) {
       throw new ApiError(409, "contract_not_active", "El Contrato no está activo.");
     }
     return evidenceFolder(upload.contract_id);
+  }
+
+  if (upload.purpose === "portfolio_video") {
+    const creator = queryData(await db.from("creators").select("id").eq("user_id", userId).maybeSingle());
+    if (!creator) throw new ApiError(403, "not_creator", "Crea tu perfil de Creadora para continuar.");
+    return portfolioFolder(creator.id as string);
   }
 
   const deliverable = queryData(await db.from("deliverables")

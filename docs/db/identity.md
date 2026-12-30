@@ -292,6 +292,8 @@ The starting rows of the three catalogs and how to choose among them are in [ugc
 
 A social account is identified by its network and its `handle`, stored in lowercase and without the @: while those stay the same it keeps its `id`, even if its `url` changes. Changing the `handle` means removing one account and adding another. The Creator can have several on the same network, but cannot remove one that already has Publications. The ones they add are `declared`; in a `connected` one, the `url` they send is ignored, so that the label does not vouch for another address.
 
+A portfolio video needs a file, an external link or both. The API creates them as `declared`; `verified` means the platform checked it, such as work done here. The `video_asset_id` is a key under `onset/creators/{creatorId}/portfolio/`, uploaded with purpose `portfolio_video`, and the file must exist in storage. A Creator that changes `position` sends `1` to `1000`. The videos are ordered by `position`, then oldest first; a new one goes at the end. At most 24 per Creator: `create_portfolio_video` locks the `creators` row before counting, so two calls at once cannot go over the limit, and `update_portfolio_video` checks that the row belongs to the Creator.
+
 Figures that can be calculated (rating, median views, % on time, "New") are not stored: they are calculated from contracts and deliverables. If that turns out slow, a summary table is added.
 
 ## The platform's team (staff)

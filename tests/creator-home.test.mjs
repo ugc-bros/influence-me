@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bonusText, earnings, upcoming } from "../src/lib/creator-home.ts";
+import { bonusText, changesRequested, earnings, lateWithoutChanges, upcoming } from "../src/lib/creator-home.ts";
 
-const work = (changes) => ({ id: "c", title: "Café", deliverables: [], periods: [], ...changes });
+const work = (changes) => ({
+  id: "c", title: "Café", brand: { name: "Café Norte", logo_url: null }, deliverables: [], periods: [], ...changes,
+});
 
 test("the deliverables that wait for the creator come by date, after the urgent ones", () => {
   const deliverables = [
@@ -17,6 +19,41 @@ test("the deliverables that wait for the creator come by date, after the urgent 
   // Changes go first even if they are due after the rest.
   const last = { ...changes, due_at: "2027-02-01T12:00:00Z" };
   assert.deepEqual(upcoming([work({ deliverables: [...deliverables, last] })], 0).map(({ id }) => id), ["changes", "later"]);
+  // Each row knows its contract and its brand.
+  assert.deepEqual(found.map(({ contractId, brand }) => [contractId, brand.name]), [["c", "Café Norte"], ["c", "Café Norte"]]);
+});
+
+test("each deliverable with changes asked says the next version and the comment of its last one", () => {
+  const deliverable = (id, sequence, versions, status = "changes_requested") => ({
+    id, sequence, due_at: "2027-01-05T12:00:00Z", status, versions,
+  });
+  const found = changesRequested([work({
+    id: "c1",
+    title: "Café",
+    brand: { name: "Café Norte", logo_url: "https://example.test/logo.png" },
+    deliverables: [
+      // Rounds do not come in order: the last one is the highest.
+      deliverable("d1", 2, [{ round: 1, decision_comment: "Falta el logo" }, { round: 0, decision_comment: null }]),
+      deliverable("d2", 1, [{ round: 0, decision_comment: "Cambia el inicio" }]),
+      deliverable("d3", 3, [{ round: 0, decision_comment: "Otro cambio" }], "pending"),
+    ],
+  })]);
+  assert.deepEqual(found.map(({ id, contractId, title, brand, sequence, version, comment }) =>
+    [id, contractId, title, brand.name, sequence, version, comment]), [
+    ["d1", "c1", "Café", "Café Norte", 2, 3, "Falta el logo"],
+    ["d2", "c1", "Café", "Café Norte", 1, 2, "Cambia el inicio"],
+  ]);
+});
+
+test("late deliveries with changes requested are not counted twice", () => {
+  const deliverable = (id, due_at, status) => ({ id, sequence: 1, due_at, status, versions: [] });
+  const due = upcoming([work({ deliverables: [
+    deliverable("late", "2027-01-01T12:00:00Z", "pending"),
+    deliverable("late-changes", "2027-01-01T12:00:00Z", "changes_requested"),
+    deliverable("later", "2027-02-01T12:00:00Z", "pending"),
+  ] })], Date.parse("2027-01-05T00:00:00Z"));
+  assert.deepEqual(lateWithoutChanges(due).map(({ id }) => id), ["late"]);
+  assert.deepEqual(lateWithoutChanges(due.filter(({ status }) => status === "changes_requested")), []);
 });
 
 test("earnings tell apart what was paid, what is on its way and what is still agreed", () => {

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, FileText } from "lucide-react";
+import { useQueryState } from "nuqs";
 import { toast } from "sonner";
 import { Loading } from "@/app/onboarding/CreatorParts";
 import type { Loaded } from "@/components/BrandPage";
@@ -88,9 +89,13 @@ export function ContractsView({ party }: { party: Party }) {
   return (
     <div className={hub.page}>
       <PageHeader title={es ? "Contratos" : "Contracts"} />
-      {account.kind === "signed-in" && (party === "brand"
-        ? <BrandContracts key={account.id} account={account} />
-        : <Contracts key={account.id} party="creator" owner={account.id} load={loadMine} />)}
+      {account.kind === "signed-in" && (
+        <Suspense fallback={<Checking />}>
+          {party === "brand"
+            ? <BrandContracts key={account.id} account={account} />
+            : <Contracts key={account.id} party="creator" owner={account.id} load={loadMine} />}
+        </Suspense>
+      )}
       {account.kind === "error" && <Loading code="session" what={["your account", "tu cuenta"]} onRetry={() => window.location.reload()} />}
       {(account.kind === "signed-out" || account.kind === "demo") && (
         <div className={hub.empty}>
@@ -124,7 +129,8 @@ function Contracts({ party, owner, load }: { party: Party; owner: string; load: 
     staleTime: 0,
     gcTime: 0,
   });
-  const [openId, setOpenId] = useState<string | null>(null);
+  // The query string opens the contract, so a link from the Home can reach it.
+  const [openId, setOpenId] = useQueryState("contract");
   const code = isFetching ? undefined : data?.code;
 
   if (code === "not_creator") {

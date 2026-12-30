@@ -1,8 +1,8 @@
 import { S3ServiceException } from "@aws-sdk/client-s3";
-import { MediaError } from "@/app/api/storage/storage";
+import { MediaError, storedFile } from "@/app/api/storage/storage";
 import { ApiError, parseInput, queryData, readBody, requireSession, wholeBody } from "@/lib/api";
 import { findMember, requirePermission } from "@/lib/brand";
-import { deliverableFolder, evidenceFolder, logoFolder, portfolioFolder, type Upload, uploadRules, uploadShape } from "@/lib/upload-input";
+import { deliverableFolder, evidenceFolder, isInFolder, logoFolder, portfolioFolder, type Upload, uploadRules, uploadShape } from "@/lib/upload-input";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 
@@ -64,4 +64,15 @@ export async function fromStorage<T>(work: Promise<T>, missing: ApiError) {
     if (status === 422) throw new ApiError(400, "invalid_file", "El archivo no coincide con lo que se anunció o está dañado.");
     throw error;
   }
+}
+
+const invalidLogoKey = () =>
+  new ApiError(400, "invalid_logo_file_key", "Ese logo no está entre los archivos de tu Marca.");
+
+/** Checks that a key belongs to the Brand's logo folder and that its file exists. */
+export async function requireBrandLogoFile(brandId: string, key: string) {
+  const invalid = invalidLogoKey();
+  // The key is made with the Brand's identifier as the database writes it, in lowercase.
+  if (!isInFolder(key, logoFolder(brandId.toLowerCase()))) throw invalid;
+  await fromStorage(storedFile(key), invalid);
 }

@@ -36,6 +36,7 @@ test("a brand is read by its members and changed by its owner", async (t) => {
   const saved = {
     id, name: "Orbit Notes", website_url: "https://orbit-notes.example", category: null, description: null,
     logo_file_key: null, country: "MX", charge_currency: "MXN", onboarding_step: "goal", status: "onboarding",
+    logo_url: null,
   };
 
   await t.test("with a session", async () => {
@@ -66,6 +67,8 @@ test("a brand is read by its members and changed by its owner", async (t) => {
     refused(await call(owner, path, { name: " " }), 400, "invalid_name");
     refused(await call(owner, path, { website_url: "javascript:alert(1)" }), 400, "invalid_website_url");
     refused(await call(owner, path, { category: 7 }), 400, "invalid_body");
+    refused(await call(owner, path, { logo_file_key: 7 }), 400, "invalid_body");
+    refused(await call(owner, path, { name: "Taken", logo_file_key: "x" }), 400, "invalid_logo_file_key");
   });
 
   await t.test("as a member who is not the owner", async () => {
@@ -91,13 +94,13 @@ test("the owner erases fields, moves the onboarding and changes country with its
     category: "Comida",
     description: "Café de altura.",
     onboarding_step: "target",
+    logo_url: null,
   };
   const { website_url, category, description, onboarding_step } = filled;
   const forbidden = {
     status: "active",
     stripe_customer_id: "cus_1",
     referred_by_creator_id: randomUUID(),
-    logo_file_key: "x",
     id: randomUUID(),
   };
   assert.deepEqual(
@@ -203,6 +206,7 @@ test("the onboarding answers are saved one by one, until the onboarding finishes
     description: "Café",
     onboarding_step: null,
     status: "active",
+    logo_url: null,
   });
 });
 
@@ -241,7 +245,7 @@ test("a person creates one brand and owns it", async () => {
     status: "onboarding",
   });
   assert.deepEqual(await brandsOf(user), [{ referrer: null, role: "owner" }]);
-  assert.deepEqual((await call(user, `${brandsPath}/${id}`)).body, { id, ...rest });
+  assert.deepEqual((await call(user, `${brandsPath}/${id}`)).body, { id, ...rest, logo_url: null });
   refused(
     await send(user, creatorPath, {
       method: "POST",

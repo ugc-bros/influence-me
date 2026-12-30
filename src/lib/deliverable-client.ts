@@ -46,18 +46,16 @@ async function api<T>(path: string, body?: object): Promise<T> {
   return result.data;
 }
 
-/** Uploads the video through the signed upload, completes it and saves the Version. */
-export async function uploadDeliverableVersion(deliverableId: string, file: File, signal?: AbortSignal) {
-  if (!mediaType.safeParse(file.type).success || !bytes.safeParse(file.size).success) {
-    throw new DeliverableError("invalid_video_file");
-  }
+type UploadDetails =
+  | { purpose: "deliverable_video"; deliverable_id: string }
+  | { purpose: "logo"; brand_id: string };
+
+/** Uploads a file through the signed upload, completes it and gives its key. */
+export async function uploadFile(details: UploadDetails, file: File, signal?: AbortSignal) {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   const checksum = btoa(String.fromCharCode(...new Uint8Array(digest)));
-  const details = {
-    purpose: "deliverable_video", deliverable_id: deliverableId,
-    content_type: file.type, size: file.size, checksum,
-  };
-  const started = await api<{ upload_id: string; upload_url: string }>("/api/v1/uploads", details);
+  const body = { ...details, content_type: file.type, size: file.size, checksum };
+  const started = await api<{ upload_id: string; upload_url: string }>("/api/v1/uploads", body);
   const uploaded = await fetch(started.upload_url, {
     method: "PUT", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal,
     headers: { "Content-Type": file.type, "If-None-Match": "*" }, body: file,
@@ -65,8 +63,17 @@ export async function uploadDeliverableVersion(deliverableId: string, file: File
   if (!uploaded.ok) {
     throw new DeliverableError(uploadCode(uploaded.status));
   }
-  const { file_key } = await api<{ file_key: string }>(`/api/v1/uploads/${started.upload_id}/complete`, details);
-  return api<DeliverableVersion>(`/api/v1/deliverables/${deliverableId}/versions`, { video_asset_id: file_key });
+  const { file_key } = await api<{ file_key: string }>(`/api/v1/uploads/${started.upload_id}/complete`, body);
+  return file_key;
+}
+
+/** Uploads the video through the signed upload, completes it and saves the Version. */
+export async function uploadDeliverableVersion(deliverableId: string, file: File, signal?: AbortSignal) {
+  if (!mediaType.safeParse(file.type).success || !bytes.safeParse(file.size).success) {
+    throw new DeliverableError("invalid_video_file");
+  }
+  const video_asset_id = await uploadFile({ purpose: "deliverable_video", deliverable_id: deliverableId }, file, signal);
+  return api<DeliverableVersion>(`/api/v1/deliverables/${deliverableId}/versions`, { video_asset_id });
 }
 
 function uploadCode(status: number) {

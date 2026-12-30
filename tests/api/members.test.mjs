@@ -202,8 +202,14 @@ test("invited user matches live auth email, sees minimal brand data and follows 
   t.after(() => Promise.all([ownerA, ownerB, creatorUser, invitee, other].map((u) => ok(u.client.auth.signOut()))));
 
   const [brandA, brandB] = await Promise.all([newBrand(ownerA, "Marca Alfa"), newBrand(ownerB, "Marca Beta")]);
-  await Promise.all([subscribe(brandA.id, "growth"), subscribe(brandB.id, "growth")]);
+  await Promise.all([subscribe(brandA.id, "scale"), subscribe(brandB.id, "scale")]);
   assert.equal((await post(creatorUser, "/api/v1/me/creator", { username: newUsername(), display_name: "Ana" })).status, 201);
+
+  const invite = async (actor, brandId, email, role_key) => {
+    const res = await post(actor, `/api/v1/brands/${brandId}/member-invitations`, { email, role_key });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    return res.body;
+  };
 
   await sql(`update users set display_name = 'Sofía Dueña' where id = '${ownerA.id}'`);
   await call(invitee, "/api/v1/me");
@@ -211,12 +217,8 @@ test("invited user matches live auth email, sees minimal brand data and follows 
   const staleEmail = `stale-${randomUUID().slice(0, 8)}@example.com`;
   await sql(`update users set email = '${staleEmail}' where id = '${invitee.id}'`);
 
-  const invLive = (await post(ownerA, `/api/v1/brands/${brandA.id}/member-invitations`, {
-    email: invitee.email.toUpperCase(), role_key: "member",
-  })).body;
-  const invStale = (await post(ownerA, `/api/v1/brands/${brandA.id}/member-invitations`, {
-    email: staleEmail, role_key: "member",
-  })).body;
+  const invLive = await invite(ownerA, brandA.id, invitee.email.toUpperCase(), "member");
+  const invStale = await invite(ownerA, brandA.id, staleEmail, "member");
 
   // Unauthenticated and invalid UUID checks.
   refused(await call(null, "/api/v1/me/member-invitations"), 401, "unauthenticated");
@@ -250,28 +252,20 @@ test("invited user matches live auth email, sees minimal brand data and follows 
   refused(await post(invitee, `/api/v1/me/member-invitations/${invLive.id}/accept`), 409, "invitation_not_pending");
 
   // Same user can also join Brand B as member (multiple brands allowed as member).
-  const invB = (await post(ownerB, `/api/v1/brands/${brandB.id}/member-invitations`, {
-    email: invitee.email, role_key: "member",
-  })).body;
+  const invB = await invite(ownerB, brandB.id, invitee.email, "member");
   assert.equal((await post(invitee, `/api/v1/me/member-invitations/${invB.id}/accept`)).status, 201);
   assert.equal((await call(invitee, "/api/v1/me/brands")).body.brands.length, 2);
 
   // Creator cannot accept.
-  const creatorInv = (await post(ownerA, `/api/v1/brands/${brandA.id}/member-invitations`, {
-    email: creatorUser.email, role_key: "member",
-  })).body;
+  const creatorInv = await invite(ownerA, brandA.id, creatorUser.email, "member");
   refused(await post(creatorUser, `/api/v1/me/member-invitations/${creatorInv.id}/accept`), 409, "already_creator");
 
   // Owner of Brand A cannot accept an owner invitation to Brand B, but can accept a member invitation to Brand B.
-  const ownerInvB = (await post(ownerB, `/api/v1/brands/${brandB.id}/member-invitations`, {
-    email: ownerA.email, role_key: "owner",
-  })).body;
+  const ownerInvB = await invite(ownerB, brandB.id, ownerA.email, "owner");
   refused(await post(ownerA, `/api/v1/me/member-invitations/${ownerInvB.id}/accept`), 409, "already_brand_owner");
   assert.equal((await del(ownerB, `/api/v1/brands/${brandB.id}/member-invitations/${ownerInvB.id}`)).status, 204);
 
-  const memberInvB = (await post(ownerB, `/api/v1/brands/${brandB.id}/member-invitations`, {
-    email: ownerA.email, role_key: "member",
-  })).body;
+  const memberInvB = await invite(ownerB, brandB.id, ownerA.email, "member");
   assert.equal((await post(ownerA, `/api/v1/me/member-invitations/${memberInvB.id}/accept`)).status, 201);
 });
 

@@ -24,16 +24,18 @@ test("editing a brand keeps what did not arrive and erases only what can be empt
     website_url: null,
     category: null,
     description: null,
+    logo_file_key: null,
     country: null,
     charge_currency: null,
     onboarding_step: null,
   };
   assert.deepEqual(columns({}), {});
   assert.deepEqual(columns(none), {});
-  assert.deepEqual(columns({ website_url: "", category: "  ", description: "" }), {
+  assert.deepEqual(columns({ website_url: "", category: "  ", description: "", logo_file_key: " " }), {
     website_url: null,
     category: null,
     description: null,
+    logo_file_key: null,
   });
   assert.deepEqual(
     columns({
@@ -44,11 +46,13 @@ test("editing a brand keeps what did not arrive and erases only what can be empt
     }),
     {},
   );
+  const logo_file_key = "onset/brands/2f0f4e8a-9c1b-4d5e-8a7b-6c3d2e1f0a9b/logo/7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
   const input = {
     name: " Cafe\u0301 ",
     website_url: " https://cafe.example/a ",
     category: " Comida ",
     description: ` ${"é".repeat(500)} `,
+    logo_file_key: ` ${logo_file_key} `,
     country: "US",
     charge_currency: "USD",
     onboarding_step: "target",
@@ -59,12 +63,14 @@ test("editing a brand keeps what did not arrive and erases only what can be empt
     website_url: "https://cafe.example/a",
     category: "Comida",
     description: "é".repeat(500),
+    logo_file_key,
   });
   const refused = {
     name: ["", " ", "a".repeat(81), "a\0"],
     website_url: ["cafe.example", "javascript:alert(1)", "https://a.example/" + "a".repeat(2048)],
     category: ["a".repeat(81)],
     description: ["a".repeat(501), "a\0"],
+    logo_file_key: ["a".repeat(201), "a\0"],
     country: ["", "mx", "MEX", "ZZ", "UK"],
     charge_currency: ["", "mxn", "EUR"],
     onboarding_step: ["", "done"],
@@ -120,4 +126,5 @@ test("a brand field of the wrong type does not have the shape", () => {
     for (const body of [{ name: 7 }, { country: ["MX"] }, null, []])
       assert.equal(shape.safeParse(body).success, false);
   }
+  assert.equal(brandShape.safeParse({ logo_file_key: 7 }).success, false);
 });

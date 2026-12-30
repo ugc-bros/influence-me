@@ -1,5 +1,6 @@
 import { brandRules, countries, newBrandRules } from "./brand-input.ts";
 import type { Text } from "./creator-onboarding.ts";
+import { logoTypes, maxLogoBytes } from "./upload-input.ts";
 
 // The form of a brand: what it shows, what it sends and what it says when something fails.
 
@@ -14,6 +15,10 @@ export type Brand = {
   /** Null once the onboarding is finished. */
   onboarding_step: string | null;
   role: string;
+  /** The key of the logo, or null when the brand has none. The list of brands carries it. */
+  logo_file_key?: string | null;
+  /** Signed for two minutes: only the GET and the PATCH of one brand return it, not the list. */
+  logo_url?: string | null;
 };
 export type BrandForm = {
   name: string;
@@ -112,4 +117,29 @@ export function refusalOf(code: string): FormErrors {
   const field = code.replace("invalid_", "") as keyof BrandForm;
   if (code !== field && messages[field]) return { [field]: messages[field] };
   return { form: refusals[code] ?? ["We could not save your brand. Please try again.", "No pudimos guardar tu marca. Inténtalo de nuevo."] };
+}
+
+// The logo of a brand: what may be uploaded, and what the API says when it cannot be saved.
+
+const logoNotUploaded: Text = ["We could not upload the logo. Please try again.", "No pudimos subir el logo. Inténtalo de nuevo."];
+const logoMessages: Record<string, Text> = {
+  invalid_content_type: ["Choose a PNG, JPEG or WebP image.", "Elige una imagen PNG, JPEG o WebP."],
+  invalid_size: ["The logo can weigh up to 5 MiB.", "El logo puede pesar hasta 5 MiB."],
+  upload_failed: logoNotUploaded,
+  upload_repeated: logoNotUploaded,
+  invalid_file: logoNotUploaded,
+  upload_not_found: ["The upload expired. Choose the file again.", "La subida expiró. Elige el archivo de nuevo."],
+};
+const logoNotSaved: Text = ["We could not save the logo. Please try again.", "No pudimos guardar el logo. Inténtalo de nuevo."];
+
+/** The message for a file that cannot be a logo, or undefined when it can. */
+export function logoProblemOf(file: { type: string; size: number }): Text | undefined {
+  if (!logoTypes.some((type) => type === file.type)) return logoMessages.invalid_content_type;
+  if (file.size < 1 || file.size > maxLogoBytes) return logoMessages.invalid_size;
+  return undefined;
+}
+
+/** The message for a code of the API while uploading or saving the logo. */
+export function logoRefusalOf(code: string): Text {
+  return logoMessages[code] ?? refusals[code] ?? logoNotSaved;
 }

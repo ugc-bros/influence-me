@@ -7,7 +7,10 @@ import {
   emptyForm,
   errorsOf,
   formOf,
+  logoProblemOf,
+  logoRefusalOf,
   refusalOf,
+  refusals,
   settingsBodyOf,
   settingsErrorsOf,
 } from "../src/lib/brand-form.ts";
@@ -79,4 +82,39 @@ test("every country has a name, in order", () => {
   assert.equal(countryOptions.length, 249);
   assert.ok(countryOptions.every(([code, name]) => name && name !== code));
   assert.equal(countryOptions[0][1], "Afghanistan");
+});
+
+test("a logo is a PNG, JPEG or WebP of up to 5 MiB", () => {
+  assert.equal(logoProblemOf({ type: "image/png", size: 1 }), undefined);
+  assert.equal(logoProblemOf({ type: "image/webp", size: 5 * 1024 * 1024 }), undefined);
+  assert.match(logoProblemOf({ type: "image/gif", size: 1 })[0], /PNG, JPEG or WebP/);
+  assert.match(logoProblemOf({ type: "image/png", size: 5 * 1024 * 1024 + 1 })[0], /5 MiB/);
+  assert.match(logoProblemOf({ type: "image/png", size: 0 })[1], /5 MiB/);
+});
+
+test("an error while saving the logo has its own message, or the refusal of the API", () => {
+  assert.deepEqual(logoRefusalOf("invalid_content_type"), logoProblemOf({ type: "image/gif", size: 1 }));
+  assert.match(logoRefusalOf("upload_failed")[0], /upload the logo/);
+  assert.match(logoRefusalOf("upload_not_found")[1], /expiró/);
+  assert.deepEqual(logoRefusalOf("permission_required"), refusals.permission_required);
+  assert.deepEqual(logoRefusalOf("unauthenticated"), refusals.unauthenticated);
+  assert.deepEqual(logoRefusalOf("terms_pending"), refusals.terms_pending);
+  assert.deepEqual(logoRefusalOf("brand_not_found"), refusals.brand_not_found);
+  assert.match(logoRefusalOf("internal")[0], /try again/);
+  for (const code of [
+    "invalid_content_type",
+    "invalid_size",
+    "upload_failed",
+    "upload_repeated",
+    "invalid_file",
+    "upload_not_found",
+    "permission_required",
+    "unauthenticated",
+    "terms_pending",
+    "brand_not_found",
+    "internal",
+  ]) {
+    const [en, es] = logoRefusalOf(code);
+    assert.ok(en && es && en !== es, code);
+  }
 });

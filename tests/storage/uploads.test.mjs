@@ -10,6 +10,8 @@ import { creator } from "../api/people.mjs";
 const clip = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=10", "-t", "1",
   "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]);
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const otherPng = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=red:size=2x2", "-frames:v", "1",
+  "-c:v", "png", "-f", "image2pipe", "pipe:1"]);
 const pdf = Buffer.from("%PDF-1.4\n%%EOF\n");
 
 const describe = (file, content_type, target) => ({
@@ -145,6 +147,55 @@ test("a logo needs brand.manage and evidence belongs to the creator", async () =
   }
   await set("contracts", contract, "status = 'completed'");
   refused(await start(creator, evidence), 409, "contract_not_active");
+});
+
+test("a brand saves, replaces and removes its logo", async () => {
+  const { owner, member, brand } = await market();
+  const stranger = await market();
+  const path = `/api/v1/brands/${brand}`;
+  const patch = (who, body, to = path) => call(who, to, { method: "PATCH", body });
+  const logo = (file) => describe(file, "image/png", { purpose: "logo", brand_id: brand });
+  const bytesOf = async (url) => {
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    return Buffer.from(await response.arrayBuffer());
+  };
+
+  const first = await upload(owner, logo(png), png);
+  const saved = await patch(owner, { logo_file_key: first.key });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.logo_file_key, first.key);
+  assert.ok((await bytesOf(saved.body.logo_url)).equals(png));
+
+  // A member without brand.manage reads the logo but cannot change it.
+  refused(await patch(member, { logo_file_key: "" }), 403, "permission_required");
+  const seen = await call(member, path);
+  assert.equal(seen.status, 200);
+  assert.equal(seen.body.logo_file_key, first.key);
+  assert.ok((await bytesOf(seen.body.logo_url)).equals(png));
+
+  // The identifier in the path is read in any case; the logo folder is the lowercase one.
+  const second = await upload(owner, logo(otherPng), otherPng);
+  const replaced = await patch(owner, { logo_file_key: second.key }, `/api/v1/brands/${brand.toUpperCase()}`);
+  assert.equal(replaced.status, 200, JSON.stringify(replaced.body));
+  assert.equal(replaced.body.logo_file_key, second.key);
+  assert.ok((await bytesOf(replaced.body.logo_url)).equals(otherPng));
+
+  // Another Brand's logo, a staged file and a key without a file are refused, and nothing else changes.
+  const theirs = await upload(stranger.owner, describe(png, "image/png", { purpose: "logo", brand_id: stranger.brand }), png);
+  const staged = `onset/staging/brands/${brand}/logo/${await send(owner, logo(png), png)}`;
+  for (const logo_file_key of [theirs.key, staged, `onset/brands/${brand}/logo/${randomUUID()}`, "x"]) {
+    refused(await patch(owner, { description: "Nuevo", logo_file_key }), 400, "invalid_logo_file_key");
+  }
+  const kept = await call(owner, path);
+  assert.deepEqual([kept.body.logo_file_key, kept.body.description], [second.key, null]);
+
+  const removed = await patch(owner, { logo_file_key: "" });
+  assert.equal(removed.status, 200, JSON.stringify(removed.body));
+  assert.deepEqual([removed.body.logo_file_key, removed.body.logo_url], [null, null]);
+  const afterwards = await call(owner, path);
+  assert.equal(afterwards.body.logo_url, null);
+  assert.ok((await bytesOf(replaced.body.logo_url)).equals(otherPng), "the previous file stays in storage");
 });
 
 test("a portfolio video belongs to the creator", async () => {

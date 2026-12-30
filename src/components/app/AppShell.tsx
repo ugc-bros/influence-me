@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
@@ -19,6 +20,7 @@ import {
   MessageSquareText,
   Plus,
   Settings2,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   UploadCloud,
@@ -29,6 +31,7 @@ import {
 } from "lucide-react";
 import { OnsetMark } from "@/components/ui";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { meQuery } from "@/lib/api-client";
 import { useLocale } from "@/lib/i18n";
 import { DEMO_CAMPAIGNS, reviewQueue } from "@/lib/brand-demo";
 import { useAccount, type Account } from "@/lib/use-account";
@@ -262,6 +265,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
   const brandDemo = useBrandDemo();
   const account = useAccount();
+  const userId = account.kind === "signed-in" ? account.id : "";
+  const isAdmin = useQuery({ ...meQuery(userId), enabled: userId !== "" }).data?.data?.is_admin;
   // The sample campaigns are only for the demo. A real account gets its own from the API.
   const demo = account.kind === "demo" || account.kind === "signed-out";
   const inBrand = !pathname.startsWith("/app/creator");
@@ -572,6 +577,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className={styles.sidebarFooter}>
+          {isAdmin && (
+            <Link href="/admin/refunds" className={styles.navItem}>
+              <span className={styles.navItemLeft}>
+                <ShieldCheck size={16} aria-hidden="true" />
+                <span>{es ? "Admin · Reembolsos" : "Admin · Refunds"}</span>
+              </span>
+            </Link>
+          )}
           {isCreator ? (
             <>
               <Link

@@ -8,7 +8,7 @@ import { call, refused, tokenOf } from "./call.mjs";
 process.env.AMPLIFY_BACKEND_URL = endpoint;
 process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY = key;
 
-// No route is for Admins yet, so the check runs here against the same database.
+// Runs the check here, against the same database, to also cover what no route uses yet.
 const enter = async (user, options) => requireAdmin(new Request("http://localhost/api/v1/test", {
   headers: { Authorization: "Bearer " + await tokenOf(user) },
 }), options);
@@ -82,4 +82,37 @@ test("a sensitive action needs a sign-in from the last 10 minutes", async () => 
   const identified = await signIn(admin.email);
   await enter(identified, { sensitive: true });
   await assert.rejects(enter(admin, { sensitive: true }), refusal(403, "identification_required"), "only that session");
+});
+
+test("an Admin lists the refunds, and those that failed", async () => {
+  const [admin, user] = await Promise.all([makeAdmin(), register()]);
+  const path = "/api/v1/admin/refunds";
+  refused(await call(null, path), 401, "unauthenticated");
+  refused(await call(user, path), 403, "not_admin");
+  refused(await call(admin, `${path}?status=lost`), 400, "invalid_status");
+
+  const movement = async (kind, status, amount, reverses) => {
+    const [{ id }] = await sql(`insert into money_movements
+      (kind, status, amount_cents, currency, stripe_object_id, idempotency_key, occurred_at, reverses_movement_id)
+      values ('${kind}', '${status}', ${amount}, 'MXN', '${kind}_${randomUUID()}', '${randomUUID()}', now(),
+        ${reverses ? `'${reverses}'` : "null"}) returning id`);
+    return id;
+  };
+  const charge = await movement("charge", "succeeded", 5000);
+  const failedCharge = await movement("charge", "failed", 7000);
+  const returned = await movement("refund", "succeeded", 1000, charge);
+  const failed = await movement("refund", "failed", 2000, charge);
+  // Other tests can add refunds at the same time.
+  const list = async (query = "") => {
+    const { status, body } = await call(admin, path + query);
+    assert.equal(status, 200, JSON.stringify(body));
+    return body.refunds.filter(({ id }) => [charge, failedCharge, returned, failed].includes(id));
+  };
+  assert.deepEqual((await list()).map(({ id }) => id), [failed, returned]);
+  const [only, ...others] = await list("?status=failed");
+  assert.deepEqual(others, []);
+  assert.deepEqual([only.id, only.amount_cents, only.currency, only.status, only.charge.id, only.charge.amount_cents],
+    [failed, 2000, "MXN", "failed", charge, 5000]);
+  assert.deepEqual(Object.keys(only).sort(),
+    ["amount_cents", "charge", "created_at", "currency", "id", "occurred_at", "status", "stripe_object_id"]);
 });

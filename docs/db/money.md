@@ -471,7 +471,7 @@ A one-to-one mirror of Stripe's objects, including subscription charges. It does
 
 Amounts and references are never edited. A refund, a reversal or a correction is always a new Movement that points to the original with `reverses_movement_id`.
 
-The only column that changes is `status`, which goes from `pending` to its final state. It is not a correction: it is the same Stripe object finishing its processing. A charge starts as `pending` and Stripe says later whether it went through or failed. Each event is stored in `stripe_webhook_events`, so the history of states is not lost.
+The only column that changes is `status`, which goes from `pending` to its final state. It is not a correction: it is the same Stripe object finishing its processing. A charge starts as `pending` and Stripe says later whether it went through or failed. Only a refund can change once more, from `succeeded` to `failed`: the bank can return the money after Stripe reported it as sent. Each event is stored in `stripe_webhook_events`, so the history of states is not lost.
 
 Two more rules:
 

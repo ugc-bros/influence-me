@@ -33,6 +33,8 @@ tags:
     description: Invitations and Applications, and their answers before a Contract.
   - name: Contracts
     description: What a Brand and a Creator agreed, and its signature.
+  - name: Admin
+    description: The work queues of the platform's team.
   - name: Stripe
     description: What Stripe calls.
   - name: System
@@ -601,11 +603,43 @@ paths:
         "403": { $ref: "#/components/responses/CreatorForbidden" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/admin/refunds:
+    get:
+      tags: [Admin]
+      summary: List the refunds to Brands
+      description: "Read-only: it does not send or retry them. `status=failed` is the queue of the ones that need attention."
+      operationId: listRefunds
+      parameters:
+        - name: status
+          in: query
+          description: Without it, all of them.
+          schema: { type: string, enum: [pending, succeeded, failed] }
+      responses:
+        "200":
+          description: The refunds, the newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refunds]
+                properties:
+                  refunds:
+                    type: array
+                    items: { $ref: "#/components/schemas/Refund" }
+        "400":
+          description: "`invalid_status`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/webhooks/stripe:
     post:
       tags: [Stripe]
       summary: Receive the events of the platform
-      description: "Stores the event and moves the Movement of a charge or a refund to its final state."
+      description: "Stores the event and moves the Movement of a charge or a refund to its final state. A refund that succeeded can still fail."
       operationId: receiveStripeEvent
       security: []
       parameters:
@@ -1992,6 +2026,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    AdminForbidden:
+      description: "`not_admin`: the User is not an active Admin. `terms_pending`: the terms are not accepted yet."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     BrandNotFound:
       description: "`brand_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member."
       content:
@@ -2624,6 +2663,26 @@ components:
         holdback_release_due_on: { type: [string, "null"], format: date, description: When the Holdback is paid. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    Refund:
+      type: object
+      required: [id, amount_cents, currency, status, stripe_object_id, occurred_at, created_at, charge]
+      properties:
+        id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        currency: { type: string, enum: [MXN, USD] }
+        status: { type: string, enum: [pending, succeeded, failed] }
+        stripe_object_id: { type: string, description: To find it in Stripe. }
+        occurred_at: { type: [string, "null"], format: date-time, description: Always set when `succeeded`. }
+        created_at: { type: string, format: date-time }
+        charge:
+          description: The charge it returns, or null if the Movement does not say.
+          type: [object, "null"]
+          required: [id, amount_cents, stripe_object_id, occurred_at]
+          properties:
+            id: { type: string, format: uuid }
+            amount_cents: { type: integer }
+            stripe_object_id: { type: string }
+            occurred_at: { type: [string, "null"], format: date-time }
     Payout:
       type: object
       required: [id, amount_cents, currency, status, occurred_at, created_at, periods, referral_bonuses]

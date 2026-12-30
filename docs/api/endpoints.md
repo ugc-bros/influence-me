@@ -226,6 +226,7 @@ The work queues of the platform's team. Every action is recorded in `admin_audit
 | `POST` | `/api/v1/admin/ambassador-videos/{videoId}/review` | Admin | `approve` or `reject` | The video. The discount is created at 2 approved in the month | [money.md](../db/money.md), Ambassadors |
 | `GET` | `/api/v1/admin/referral-bonuses` | Admin | `status` | The Referral bonuses; `pending_review` is the queue | [user-flows.md](../db/user-flows.md#admin), Review Referral bonuses |
 | `POST` | `/api/v1/admin/referral-bonuses/{bonusId}/review` | Admin | `approve`, or `reject` with `rejection_reason` | The Referral bonus. Once approved, the Creator is paid | [money.md](../db/money.md), `referral_bonuses` |
+| `GET` ✅ | `/api/v1/admin/refunds` † | Admin | `status`, optional | `{"refunds": [...]}`: the refunds to Brands, the newest first, with their `status` and the `charge` they return; `failed` is the queue. Read-only: it does not send or retry them | [money.md](../db/money.md), `money_movements` |
 | `POST` | `/api/v1/admin/impersonation-sessions` | Admin (`impersonate`) | `target_user_id`, `reason`, `read_only` | `201`. The Impersonation and its session, which lasts at most 60 minutes | [user-flows.md](../db/user-flows.md#admin), Impersonate; [identity.md](../db/identity.md), `impersonation_sessions` |
 | `DELETE` | `/api/v1/admin/impersonation-sessions/{sessionId}` | Admin (`impersonate`) | | `204`. Closes the Impersonation | [identity.md](../db/identity.md), `impersonation_sessions` |
 | `GET` | `/api/v1/admin/staff` | Admin (`staff.manage`) | | The Admins with their Staff roles | [identity.md](../db/identity.md), `staff_members` |
@@ -240,7 +241,7 @@ Stripe calls them, not a client. They store the event and update the state of wh
 
 | Method | Route | Who | Request | Response | Comes from |
 | --- | --- | --- | --- | --- | --- |
-| `POST` ✅ | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, if it is about a charge or a refund, updates the `status` of its Movement while it is `pending` | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
+| `POST` ✅ | `/api/v1/webhooks/stripe` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, if it is about a charge or a refund, updates the `status` of its Movement while it is `pending`. A refund that `succeeded` can still become `failed` | [money.md](../db/money.md), `money_movements`, `stripe_webhook_events` |
 | `POST` ✅ | `/api/v1/webhooks/stripe/connect` | Stripe | The raw body of the event, verified with its signature | `200`. Stores the event and, with `account.updated`, refreshes the Creator's Payout account | [identity.md](../db/identity.md), `creator_payout_accounts` |
 
 ## Files †

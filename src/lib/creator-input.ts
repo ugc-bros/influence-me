@@ -85,12 +85,12 @@ export const socialAccountsShape = z.object({
 const socialUrl = "Escribe el enlace de tu cuenta: empieza con https:// y lleva hasta 300 caracteres.";
 
 /** The address as it was written, with the characters a URL cannot carry encoded, or null. */
-function httpsAddress(value: string) {
+export function httpsAddress(value: string, max = 300) {
   const address = value.trim().toWellFormed()
     .replace(/[^\x21-\x7e]|["<>\\^`{|}]/gu, encodeURIComponent).replace(/^https:/i, "https:");
   const host = address.match(/^https:\/\/([^/?#]+)/)?.[1];
   const valid = host && !host.includes("@") && !/\p{Cc}/u.test(value.trim())
-    && !/%(?![0-9a-f]{2})/i.test(address.split("?")[0]) && address.length <= 300 && URL.canParse(address);
+    && !/%(?![0-9a-f]{2})/i.test(address.split("?")[0]) && address.length <= max && URL.canParse(address);
   return valid ? address : null;
 }
 

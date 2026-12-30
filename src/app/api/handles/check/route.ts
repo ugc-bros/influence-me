@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readCreators } from "@/lib/creator-catalog";
+import { readHandleAvailability } from "@/lib/creator-catalog";
 
 const HANDLE_PATTERN = /^[a-z0-9_-]{3,32}$/;
 
@@ -69,9 +69,9 @@ export async function GET(request: Request) {
     });
   }
 
-  // Checks Amplify PostgreSQL creator_profiles when configured, or demo catalog locally.
-  const catalog = await readCreators({ handle: raw, limit: 1 });
-  if (catalog.source === "error") {
+  // Checks creators.username in Amplify PostgreSQL, or the demo catalog locally.
+  const availability = await readHandleAvailability(raw);
+  if (availability.source === "error") {
     return NextResponse.json({
       handle: raw,
       available: true,
@@ -81,15 +81,13 @@ export async function GET(request: Request) {
     });
   }
 
-  const taken = catalog.creators.some(
-    (creator) => creator.handle.toLowerCase() === raw,
-  );
+  const taken = availability.taken;
 
   return NextResponse.json({
     handle: raw,
     available: !taken,
     reason: taken ? "taken" : "available",
-    source: catalog.source,
+    source: availability.source,
     suggestions: taken ? buildSuggestions(raw) : [],
   });
 }

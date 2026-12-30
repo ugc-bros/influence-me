@@ -11,6 +11,7 @@ import { CreatorPayouts } from "./CreatorPayouts";
 import { useAccount } from "@/lib/use-account";
 import { CreatorHomeLive } from "./CreatorHomeLive";
 import { CreatorPayoutsLive } from "./CreatorPayoutAccount";
+import { CreatorPortfolioLive } from "./CreatorPortfolioLive";
 import { Checking, SampleOnly } from "./SampleOnly";
 import { LiveAssignments } from "./workspace/LiveAssignments";
 
@@ -56,6 +57,9 @@ export function CreatorSubmissionsView() {
 }
 
 export function CreatorPortfolioView() {
+  const account = useAccount();
+  if (account.kind === "signed-in") return <CreatorPortfolioLive key={account.id} account={account} />;
+  if (account.kind === "loading") return <Checking />;
   return <SampleOnly title={["Media Kit", "Media Kit"]}><CreatorMediaKit /></SampleOnly>;
 }
 

@@ -569,6 +569,7 @@
 }
 
 .openKitBtn {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.36rem;

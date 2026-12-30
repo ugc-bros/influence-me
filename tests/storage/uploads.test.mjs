@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { marketSql } from "../fixtures/market.mjs";
 import { register, sql } from "../local/helpers.mjs";
 import { call, origin, refused, tokenOf } from "../api/call.mjs";
+import { creator } from "../api/people.mjs";
 
 const clip = execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=10", "-t", "1",
   "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"]);
@@ -144,6 +145,18 @@ test("a logo needs brand.manage and evidence belongs to the creator", async () =
   }
   await set("contracts", contract, "status = 'completed'");
   refused(await start(creator, evidence), 409, "contract_not_active");
+});
+
+test("a portfolio video belongs to the creator", async () => {
+  const ana = await creator();
+  const outsider = await register();
+  const body = describe(clip, "video/mp4", { purpose: "portfolio_video" });
+  const saved = await upload(ana, body, clip);
+  assert.equal(saved.key, `onset/creators/${ana.creatorId}/portfolio/${saved.id}`);
+  refused(await start(null, body), 401, "unauthenticated");
+  refused(await start(outsider, body), 403, "not_creator");
+  refused(await complete(outsider, saved.id, body), 403, "not_creator");
+  refused(await start(ana, { ...body, content_type: "image/png" }), 400, "invalid_content_type");
 });
 
 test("the file must be what was announced", async () => {

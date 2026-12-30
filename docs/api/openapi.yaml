@@ -456,6 +456,107 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/me/portfolio-videos:
+    get:
+      tags: [Creator]
+      summary: List the portfolio videos
+      description: The calling Creator's portfolio videos, by `position` and then the oldest first.
+      operationId: listPortfolioVideos
+      responses:
+        "200":
+          description: The portfolio videos, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [portfolio_videos]
+                properties:
+                  portfolio_videos:
+                    type: array
+                    items: { $ref: "#/components/schemas/PortfolioVideo" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Creator]
+      summary: Add a portfolio video
+      description: Up to 24 videos per Creator, also with two calls at once. The video starts as `declared`, without a featured mark, at the end. `video_asset_id` must be an existing file uploaded with purpose `portfolio_video` that belongs to the caller.
+      operationId: createPortfolioVideo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortfolioVideoInput" }
+      responses:
+        "201":
+          description: The portfolio video.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioVideo" }
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules. `invalid_video_asset_id`: there is no file or link, or the key is not the caller's or its file does not exist. `invalid_format_id` or `invalid_sector_id`: it does not exist or is inactive. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`portfolio_video_limit_reached`: the Creator already has 24 portfolio videos."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/portfolio-videos/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Creator]
+      summary: Edit a portfolio video
+      description: Changes only the fields that arrive; a null one counts as missing. An empty text erases `video_asset_id` or `source_url`; one of the two must remain. A `video_asset_id` must be an existing file uploaded with purpose `portfolio_video` that belongs to the caller. `verification` and `contract_id` do not change.
+      operationId: updatePortfolioVideo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortfolioVideoChanges" }
+      responses:
+        "200":
+          description: The portfolio video.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioVideo" }
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules. `invalid_video_asset_id`: the key is not the caller's, its file does not exist or the video would have no file or link. `invalid_format_id` or `invalid_sector_id`: it does not exist or is inactive. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`portfolio_video_not_found`: it does not exist, its identifier is not a UUID or it belongs to another Creator."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [Creator]
+      summary: Delete a portfolio video
+      operationId: deletePortfolioVideo
+      responses:
+        "204": { description: The portfolio video was deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`portfolio_video_not_found`: it does not exist, its identifier is not a UUID or it belongs to another Creator."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/me/tax-profile:
     get:
       tags: [Creator]
@@ -1949,7 +2050,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`permission_required`: a logo needs `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1997,7 +2098,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`permission_required`: a logo needs `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -2289,6 +2390,61 @@ components:
         handle: { type: string }
         url: { type: string, format: uri }
         verification: { type: string, enum: [connected, declared] }
+    PortfolioVideoInput:
+      type: object
+      description: At least one of `video_asset_id` or `source_url` is required.
+      required: [brand_name, product_name, format_id, sector_id, language]
+      properties:
+        brand_name: { type: string, minLength: 1, maxLength: 80 }
+        product_name: { type: string, minLength: 1, maxLength: 100 }
+        format_id: { type: string, format: uuid, description: One from `GET /api/v1/formats`. }
+        sector_id: { type: string, format: uuid, description: One from `GET /api/v1/sectors`. }
+        language: { $ref: "#/components/schemas/Language" }
+        video_asset_id:
+          type: [string, "null"]
+          description: Key from `POST /api/v1/uploads/{uploadId}/complete` with purpose `portfolio_video`. It must belong to the calling Creator and its file must exist in storage.
+        source_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 500
+          description: Starts with `https://`.
+    PortfolioVideoChanges:
+      type: object
+      description: Changes only the fields that arrive; a null one counts as missing. An empty text erases `video_asset_id` or `source_url`; one of the two must remain.
+      properties:
+        brand_name: { type: string, minLength: 1, maxLength: 80 }
+        product_name: { type: string, minLength: 1, maxLength: 100 }
+        format_id: { type: string, format: uuid, description: One from `GET /api/v1/formats`. }
+        sector_id: { type: string, format: uuid, description: One from `GET /api/v1/sectors`. }
+        language: { $ref: "#/components/schemas/Language" }
+        video_asset_id:
+          type: [string, "null"]
+          description: Key from `POST /api/v1/uploads/{uploadId}/complete` with purpose `portfolio_video`. It must belong to the calling Creator and its file must exist in storage.
+        source_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 500
+          description: Starts with `https://`.
+        is_featured: { type: [boolean, "null"] }
+        position: { type: [integer, "null"], minimum: 1, maximum: 1000, description: "`1` to `1000`." }
+    PortfolioVideo:
+      type: object
+      required: [id, brand_name, product_name, format_id, sector_id, language, video_asset_id, source_url, verification, is_featured, position, contract_id, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        brand_name: { type: string }
+        product_name: { type: string }
+        format_id: { type: string, format: uuid }
+        sector_id: { type: string, format: uuid }
+        language: { $ref: "#/components/schemas/Language" }
+        video_asset_id: { type: [string, "null"] }
+        source_url: { type: [string, "null"], format: uri }
+        verification: { type: string, enum: [verified, declared] }
+        is_featured: { type: boolean }
+        position: { type: integer, minimum: 1 }
+        contract_id: { type: [string, "null"], format: uuid, description: The Contract it came from, if any. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     PrivateDetailsInput:
       type: object
       required: [legal_first_name, legal_last_name, birth_date]
@@ -2524,15 +2680,18 @@ components:
       description: The file, and what it is for.
       required: [purpose, content_type, size, checksum]
       properties:
-        purpose: { type: string, enum: [logo, evidence, deliverable_video] }
+        purpose:
+          type: string
+          enum: [logo, evidence, deliverable_video, portfolio_video]
+          description: "A `portfolio_video` takes no id: it needs a Creator profile and uses the caller."
         brand_id: { type: string, format: uuid, description: Required for a `logo`. }
         contract_id: { type: string, format: uuid, description: Required for `evidence`. }
         deliverable_id: { type: string, format: uuid, description: Required for a `deliverable_video`. }
         content_type:
           type: string
           enum: [image/png, image/jpeg, image/webp, application/pdf, video/mp4, video/quicktime, video/webm, video/x-m4v]
-          description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video`, a video."
-        size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for a `deliverable_video`." }
+          description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video` or a `portfolio_video`, a video."
+        size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for a `deliverable_video` or a `portfolio_video`." }
         checksum: { type: string, description: The SHA-256 of the file in Base64. }
     Candidacy:
       type: object

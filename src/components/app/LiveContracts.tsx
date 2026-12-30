@@ -22,6 +22,7 @@ import home from "./brand/home.module.css";
 import hub from "./brand/hub.module.css";
 import styles from "./CreatorOpportunities.module.css";
 import { Checking } from "./SampleOnly";
+import { CanvasDeliverables } from "./CanvasDeliverables";
 import { ContractDeliverables } from "./ContractDeliverables";
 
 /** A contract with the name of its campaign and, for the brand, of its creator. */
@@ -262,6 +263,9 @@ function Detail({ contract, party, onChanged, onClose }: {
             )}
             {contract.kind === "classic" && !["pending_signature", "cancelled"].includes(contract.status) && (
               <ContractDeliverables contract={contract} party={party} />
+            )}
+            {contract.kind === "canvas" && !["pending_signature", "cancelled"].includes(contract.status) && (
+              <CanvasDeliverables contract={contract} party={party} />
             )}
             <div className={styles.drawerSection}>
               <h3 className={styles.drawerOverline}>{es ? "Firmas" : "Signatures"}</h3>

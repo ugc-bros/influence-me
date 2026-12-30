@@ -179,6 +179,10 @@ test("only the server runs its functions", async () => {
       signed_id: randomUUID(), signer_id: id, signer_party: "creator", signer_method: "click", client_ip: "203.0.113.7", client_agent: "",
     }],
     ["submit_deliverable_version", { submitted_id: randomUUID(), video_key: "onset/video" }],
+    ["record_deliverable_publication", {
+      recorded_id: randomUUID(), owner_id: randomUUID(), account_id: randomUUID(), post_platform: "tiktok",
+      post_url: "https://www.tiktok.com/@a/video/1", post_external_id: "1", posted_at: "2026-01-01T00:00:00Z",
+    }],
     ["decide_deliverable_version", {
       decided_id: randomUUID(), decider_id: id, version_decision: "approved", version_comment: null,
     }],

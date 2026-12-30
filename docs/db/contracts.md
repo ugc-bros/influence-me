@@ -346,6 +346,8 @@ Canvas only. Unique key: `deliverable_id`.
 | `external_post_id` | `text` | Unique together with `platform`: the same video is not recorded twice. |
 | `published_at` | `timestamptz` | |
 
+The Creator records the Publication of a pending Canvas Deliverable while its Contract is `active`, with one of their own social accounts of the network of `platform`. The link is HTTPS, reaches 500 characters, belongs to `platform` and carries the video id; short links are not accepted. `external_post_id` is that video id, and the same `platform` and `external_post_id` cannot be registered on another Deliverable. `published_at` cannot be in the future nor on a day before `starts_on` of the Contract. The Deliverable becomes `submitted` in the same transaction. Its `due_at` is not checked: a late Deliverable and one of a future week are both accepted while it is `pending`.
+
 ### `view_readings` 🔒
 
 | Column | Type | Note |

@@ -164,7 +164,7 @@ Each signature checks that the Contract could start, so either side can be refus
 
 The Creator's own signature also needs [their Verification and a working Payout account](identity.md#creator_payout_accounts).
 
-The charge is pending: nothing charges the Brand yet. The Periods of an `active` Contract stay `scheduled`, which means "not charged yet", and there is no Breakdown or Movement until there is a real charge. **No real Period reaches `funded` until there are charges**; only tests and the local seed mark one `funded`, with SQL.
+The Brand is charged through the functions of [money.md](money.md#charging-a-period): a Classic UGC Contract gets one charge covering all its `video` Periods, and a Canvas Contract one per `week` on its first day. Until the charge is confirmed the Periods stay `scheduled`, which means "not charged yet", with no Breakdown or Movement. Confirming the charge marks them `funded`, fills `creator_had_rfc` and calls `validate_period`.
 
 | Column | Type | Note |
 | --- | --- | --- |
@@ -185,7 +185,8 @@ The charge is pending: nothing charges the Brand yet. The Periods of an `active`
 | `starts_on`, `ends_on` | `date` | `ends_on` moves with the Justified days. |
 | `signed_at` | `timestamptz?` | |
 | `replaces_contract_id` | `uuid?` | → `contracts`. Filled in by a Replacement. |
-| `failed_charge_count` | `int` | The contract ends at the second failed charge. |
+| `failed_charge_count` | `int` | Automatic failed charges. The contract ends at the second one; a Brand attempt that fails never counts. |
+| `charge_failed_at` | `timestamptz?` | When the charge that is still unpaid first failed; null when nothing is owed. At 24 hours the Contract is `paused`, at 72 hours it is retried, and at the second automatic failure it is `terminated` with `brand_charge_failed`. The Brand can read it. |
 | `termination_reason` | `text?` | Only with `status = terminated`. A closed list: `brand_charge_failed` (second failed charge), `brand_cancelled` (the Brand ended it early), `creator_warning` (step 3 Warning), `creator_abandoned`, `justified_days_exceeded` (more than 7 Justified days) or `fraud`. |
 
 Values of `status`:
@@ -313,7 +314,7 @@ Which states each type of Contract uses:
 
 In both types, `missed` is a Deliverable that did not arrive on time and `excused` is one that fell on a Justified day: it does not count and it moves. An `excused` Deliverable is left as it is when its week is validated and is not paid in that week. See the [validation rules and the exact formula for an incomplete week](money.md#how-a-funded-period-is-validated).
 
-If the rounds of changes (`max_revision_rounds`) run out and the Brand still does not approve, there is no other round: the last Version can only be approved. The approval opens the 48 hours to object, and that is when the Brand claims a reason from the Contract. When the Period of that video is `funded`, approving also calls `validate_period` in the same transaction and issues its settlement. If the Period is not `funded`, the approval is saved and the Period stays as it is; the future charge calls `validate_period` after marking it `funded`, and the 48 hours run from then. Pending: nothing approves a Version on its own when its deadline passes.
+If the rounds of changes (`max_revision_rounds`) run out and the Brand still does not approve, there is no other round: the last Version can only be approved. The approval opens the 48 hours to object, and that is when the Brand claims a reason from the Contract. When the Period of that video is `funded`, approving also calls `validate_period` in the same transaction and issues its settlement. If the Period is not `funded`, the approval is saved and the Period stays as it is; the charge calls `validate_period` after marking it `funded`, and the 48 hours run from then. Pending: nothing approves a Version on its own when its deadline passes.
 
 The status of the Contract does not matter to validation: a charged Period is settled even if the Contract ended.
 
@@ -394,7 +395,7 @@ Raising one (`raise_objection`):
 - It names every Deliverable it objects to, all of them `valid`. The ones of a `week` or `video` belong to that Period. The ones of a `bonus` belong to the weeks of the same Contract and have a Publication.
 - There is one per Period, also after it is resolved, and it cannot be withdrawn.
 
-A `funded` `video` or `week` becomes `validated` through `validate_period`: a video when its Deliverable is approved, a week when its last day has passed (see [money.md](money.md#how-a-funded-period-is-validated)). `validate_ended_weeks` is what a scheduled task would call for weeks, but nothing calls it yet. **No real Period reaches `funded` until there are charges**, so no real Period can be objected to yet.
+A `funded` `video` or `week` becomes `validated` through `validate_period`: a video when its Deliverable is approved, a week when its last day has passed (see [money.md](money.md#how-a-funded-period-is-validated)). `validate_ended_weeks` is what a scheduled task would call for weeks, but nothing calls it yet. A Period reaches `funded` when its charge is confirmed through the database functions ([money.md](money.md#charging-a-period)).
 
 What happens to a Deliverable with `upheld` true depends on the Period objected to:
 

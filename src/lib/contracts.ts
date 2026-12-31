@@ -5,6 +5,8 @@ import { findMember, isUuid, requirePermission } from "@/lib/brand";
 import { candidacyChanged } from "@/lib/candidacies";
 import { type ContractDraft, writeContract } from "@/lib/contract-document";
 import type { Objection, ObjectionReason } from "@/lib/objections";
+import { noCard } from "@/lib/payment-method";
+import { chargePeriod } from "@/lib/period-charge";
 import { markOverdue } from "@/lib/subscription";
 import { readLegalText } from "@/lib/terms";
 import { deliverableFolder, documentFolder, fileKey, isInFolder } from "@/lib/upload-input";
@@ -20,7 +22,8 @@ const documentFields = "status,sha256,completed_at,template_version_id,file_key,
 const fields =
   "id,candidacy_id,campaign_id,brand_id,creator_id,kind,status,charge_currency,rate_card_id,creator_level_at_signing," +
   "brand_fee_rate,creator_fee_rate,creator_fee_rate_without_rfc,processing_fee_rate,processing_fee_fixed_cents," +
-  "vat_rate,holdback_rate,starts_on,ends_on,signed_at,replaces_contract_id,termination_reason,created_at,updated_at," +
+  "vat_rate,holdback_rate,starts_on,ends_on,signed_at,replaces_contract_id,termination_reason,charge_failed_at," +
+  "created_at,updated_at," +
   "classic_terms:contract_classic_terms(video_count,price_per_video_cents,delivery_days,max_revision_rounds," +
   "usage_license_months,fixed_fee_cents)," +
   "canvas_terms:contract_canvas_terms(months,monthly_base_cents,videos_per_month,cpm_cents,bonus_cap_cents,bonus_validation_days)," +
@@ -391,6 +394,22 @@ async function signingParty({ db, userId }: Session, contract: { brand_id: strin
   return "brand";
 }
 
+/** Charges the Periods of a Classic Contract that just became active. A charge problem never fails the signature. */
+async function chargeActivatedContract(db: Session["db"], contractId: string) {
+  try {
+    const periods = queryData(await db.from("periods").select("id,status")
+      .eq("contract_id", contractId).order("sequence")) as { id: string; status: string }[];
+    const first = periods.find(({ status }) => status === "scheduled");
+    if (!first) return;
+    const result = await chargePeriod(first.id, "automatic");
+    if (result.outcome === "failed" || result.outcome === "no_card") {
+      console.error("Could not charge Contract after signing", contractId, result);
+    }
+  } catch (error) {
+    console.error("Could not charge Contract after signing", contractId, error);
+  }
+}
+
 /** Signs for the caller's side. When both sides have signed, the contract becomes active. */
 export async function signContract(
   session: Session,
@@ -403,5 +422,30 @@ export async function signContract(
     signed_id: contract.id, signer_id: session.userId, signer_party: await signingParty(session, contract), ...evidence,
   });
   if (outcome !== "saved") throw new ApiError(409, ...signRefusals[outcome]);
-  return readContract(session.db, contract.id);
+  const signed = await readContract(session.db, contract.id);
+  const { status, kind } = signed as unknown as { status: string; kind: string };
+  if (status !== "active" || kind !== "classic") return signed;
+  await chargeActivatedContract(session.db, signed.id);
+  return readContract(session.db, signed.id);
+}
+
+/** Pays the failed charge of a Contract on-session, so 3D Secure can redirect through Stripe. */
+export async function payContract(session: Session, contractId: string, origin: string) {
+  const contract = await readContract(session.db, contractId);
+  const member = await findMember(session.db, contract.brand_id, session.userId);
+  if (!member) throw contractNotFound();
+  requirePermission(member, "contracts.sign");
+  const periods = queryData(await session.db.from("periods").select("id,status")
+    .eq("contract_id", contract.id).order("sequence")) as { id: string; status: string }[];
+  const failed = periods.find(({ status }) => status === "charge_failed");
+  if (!failed) throw new ApiError(409, "charge_not_failed", "Este Contrato no tiene un cobro rechazado.");
+  const result = await chargePeriod(failed.id, "brand", `${origin}/app/brand/contracts`);
+  if (result.outcome === "paid") return { status: "paid" };
+  if (result.outcome === "requires_action") return { status: "requires_action", url: result.url };
+  if (result.outcome === "failed") {
+    throw new ApiError(402, "payment_failed", "El banco rechazó el cobro. Prueba con otra tarjeta.");
+  }
+  if (result.outcome === "no_card") throw noCard(409);
+  if (result.outcome === "processing") return { status: "requires_action", url: null };
+  throw new ApiError(409, "charge_not_failed", "Este Contrato no tiene un cobro pendiente.");
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ApiError, callServer, parseInput, readBody, route, wholeBody } from "@/lib/api";
 import { type CampaignContext, requireCampaign } from "@/lib/brand-campaigns";
 import { readCandidacy } from "@/lib/candidacies";
+import { markOverdue } from "@/lib/subscription";
 
 const body = wholeBody(z.object({ creator_id: z.string() }));
 const rules = z.object({ creator_id: z.uuid("Esa Creadora no existe.") });
@@ -19,6 +20,7 @@ const refusals: Record<string, [status: number, code: string, message: string]> 
 export const POST = route(async (request, context: CampaignContext) => {
   const { campaign, db, userId } = await requireCampaign(request, context, "campaigns.manage");
   const { creator_id } = parseInput(rules, await readBody(request, body));
+  await markOverdue();
   const [{ outcome, candidacy_id }] = await callServer<{ outcome: string; candidacy_id: string }>(
     "invite_creator",
     { invited_campaign_id: campaign.id, invited_creator_id: creator_id, inviting_user_id: userId },

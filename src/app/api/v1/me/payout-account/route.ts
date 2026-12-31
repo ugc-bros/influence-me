@@ -1,4 +1,4 @@
-import { route } from "@/lib/api";
+import { appOrigin, route } from "@/lib/api";
 import { requireCreator } from "@/lib/creator";
 import { openPayoutAccount, readPayoutAccount } from "@/lib/payout-account";
 
@@ -9,6 +9,5 @@ export const GET = route(async (request) => {
 
 export const POST = route(async (request) => {
   const { creatorId } = await requireCreator(request);
-  const origin = process.env.ONSET_APP_ORIGIN ?? new URL(request.url).origin;
-  return Response.json(await openPayoutAccount(creatorId, origin), { status: 201 });
+  return Response.json(await openPayoutAccount(creatorId, appOrigin(request)), { status: 201 });
 });

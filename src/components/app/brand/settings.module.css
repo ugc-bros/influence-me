@@ -185,6 +185,64 @@
   color: #6b7593;
 }
 
+.trial {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+}
+
+.trial input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-action);
+}
+
+.confirm {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid #e3e9f7;
+  background: #f7f9ff;
+  font-size: 0.86rem;
+}
+
+.chargesTitle {
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.charges {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.charges li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #eef2f9;
+  font-size: 0.82rem;
+}
+
+.charges li:last-child {
+  border-bottom: 0;
+}
+
+.charges li > span:last-child {
+  display: grid;
+  text-align: right;
+}
+
+.charges li > span span {
+  font-size: 0.76rem;
+  color: #6b7593;
+}
+
 .toggles {
   margin: 0;
   padding: 0;

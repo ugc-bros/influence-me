@@ -70,7 +70,7 @@ To publish:
 - The Offered rate, half time and the Add-ons are valid in the current Rate card, which becomes the Campaign's. If they are not, the Brand corrects the draft: publishing never changes an amount.
 - A Canvas Campaign reaches the [Campaign minimum](catalog.md#rate_cards-).
 
-Temporary, until the API can start a Subscription and save a card: a Brand that never had a Subscription publishes with the limit of the current Basic Plan, and the card is not checked.
+Temporary: a Brand that never had a Subscription publishes with the limit of the current Basic Plan, and the card is not checked.
 
 `campaign_add_ons` (`campaign_id`, `add_on_key`) lists the Add-ons that the Campaign asks for; they are copied to the Contract when signing. The Brand defines them once, and they apply equally to every Creator in the Campaign. They are not negotiated with each Creator: the Contract is a template, and negotiating inside the platform would complicate the flow.
 

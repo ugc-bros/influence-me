@@ -85,7 +85,7 @@ The use of each Admin session, to apply its limits. It does not store tokens, an
 | `logo_file_key` | `text?` | Key of the logo in file storage, for example `onset/brands/<id>/logo/<upload>`. |
 | `country` | `text` | ISO 3166-1 alpha-2 code, such as `MX`. |
 | `charge_currency` | `text` | `MXN` if the country is `MX`, `USD` otherwise (`CHECK`). Copied to each Contract when signing. |
-| `stripe_customer_id` | `text?` | Unique. The saved card lives in Stripe. |
+| `stripe_customer_id` | `text?` | Unique. Created the first time the owner saves a card, which lives in Stripe. |
 | `referred_by_creator_id` | `uuid?` | → `creators`. The Creator whose referral link the Brand signed up with. Filled in when the Brand is created and never changed; the Creator cannot be suspended or banned at that moment. The Referral bonus comes from here ([money.md](money.md#referral_bonuses)). |
 | `onboarding_step` | `text?` | The current one of the 7 steps: `goal`, `experience`, `target`, `website`, `research`, `plan` or `build`. Starts at `goal` and is null once finished. Only this column says that the onboarding finished, not `status`: a Brand suspended halfway has not finished it. |
 | `status` | `text` | `onboarding`, `active`, `suspended`, `closed`. |

@@ -44,7 +44,7 @@ The database applies row-level security (RLS) to every table:
 
 - **The browser only reads**, and each person reads their own: the Creator, what belongs to their profile and their Contracts; the Member, what belongs to their Brands. The exception is an [open Campaign](contracts.md#campaigns), which every Creator who meets its minimum Level reads.
 - **Writing belongs to the server**, which skips the policies. That is why each route checks who is calling and filters by that person.
-- **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations`, `stripe_webhook_events` and `subscription_attempts`.
+- **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations`, `stripe_webhook_events`, `subscription_attempts` and `period_charge_attempts`.
 - **Some readable tables have internal columns**, such as `brands.stripe_customer_id` or `warnings.issued_by`. Grants are given column by column.
 - **`can_use_app`** is a restrictive policy added to the others. It hides everything from anyone who is suspended or has not accepted the current terms, except what they need to read and accept them, and the public profiles.
 
@@ -92,6 +92,13 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `validate_period` | Validates a `funded` `video` or `week`: fills `validated_at`, `validated_pay_cents` and `objection_deadline` (48 hours), moves it to `validated` and issues its settlement. A `video` needs its Deliverable approved and valid; a `week` must be over and counts Publications published inside it. A `bonus` is `not_supported`. |
 | `validate_ended_weeks` | Validates every `funded` week whose last day passed and returns how many it validated and how many failed. It skips rows locked by another run and leaves a `WARNING` for each failure. Nothing calls it yet: there is no schedule or route. |
 | `validated_pay_for` | The shared formula for a validated pay: agreed pay times valid Deliverables over all Deliverables of the Period. Used by `validate_period` and `resolve_objection`. |
+| `due_period_charges` | Lists the Periods to charge now, one row per Period, with reason `due`, `retry` (72 h after a failed charge) or `unfinished` (an open attempt older than one minute). |
+| `open_period_charge` | Opens a charge [attempt](money.md#charging-a-period) for a Period or returns the open one, with outcome `open`, `unfinished`, `needs_rate`, `not_due`, `paid` or `not_found`. |
+| `confirm_period_charge` | Records a charge that moved in Stripe: the attempt as `succeeded`, the charge Movement, the charge Breakdown and Allocations of each covered Period, funding them and calling `validate_period`. It answers `saved`, `already_saved`, `not_fundable` or `unknown`. |
+| `fail_period_charge` | Closes an open attempt as `failed`, marks its Periods `charge_failed`, sums `failed_charge_count` and terminates the Contract at the second automatic failure with `brand_charge_failed`. It answers `saved`, `terminated`, `already_closed` or `unknown`. |
+| `pause_unpaid_contracts` | Moves the `active` Contracts whose `charge_failed_at` is 24 hours old to `paused` and returns how many. |
+| `due_period_transfers` | Lists the charged Periods whose money has not been transferred to the Creator's Payout account yet, with the amount in MXN (the Holdback included), the account and the charge id. |
+| `record_period_transfer` | Records the transfer of a charged Period once: one `transfer` Movement and one `third_party`/`regular` Allocation. |
 | `build_first_campaign` | Creates the first Campaign as a draft and finishes the onboarding, unless the Brand already finished it. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `listed_creators` | The Creators that a Brand can choose from: `active`, with a complete profile (the state only counts in Mexico). Also returns their code, which the routes never send. |
@@ -149,6 +156,8 @@ erDiagram
     money_movements ||--|{ movement_allocations : allocates
     obligations ||--o{ movement_allocations : receives
     obligations ||--o{ tax_documents : invoices
+    contracts ||--o{ period_charge_attempts : attempts
+    periods ||--o{ period_charge_attempts : charges
     contracts ||--o{ signed_documents : signs
     creators ||--o{ warnings : receives
 ```
@@ -190,3 +199,4 @@ An Admin will publish the next versions of the Rate card and of the Plans. The l
 - That every Brand has an owner.
 - That an Allocation is positive. A negative one leaves room for the others to add up to more than the Movement without the trigger noticing.
 - That a paused Contract can be resumed when the Creator has already filled their cap with others. What to do in that case is still undefined.
+- What happens to a View `bonus` Period of a Contract that already charged a `week` and then terminated: it is left as it is, undefined.

@@ -25,6 +25,12 @@ export async function openCardSetup(brandId: string, origin: string) {
   return { url, expires_at: new Date(expires_at * 1000).toISOString() };
 }
 
+/** The id of the card that Stripe charges for a customer, or null. A customer Stripe does not know is an error, not a missing card. */
+export async function defaultCardId(customerId: string) {
+  const customer = await stripe().customers.retrieve(customerId, { expand: ["invoice_settings.default_payment_method"] });
+  return customer.deleted ? null : (customer.invoice_settings.default_payment_method as Stripe.PaymentMethod | null)?.id ?? null;
+}
+
 /** The card that Stripe charges for the brand, or null. */
 export async function readCard(brandId: string) {
   const { stripe_customer_id } = await customerOf(brandId);

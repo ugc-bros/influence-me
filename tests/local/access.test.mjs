@@ -33,7 +33,7 @@ const catalogs = [
 const internal = [
   "creator_level_changes", "staff_members", "staff_roles", "staff_permissions", "staff_role_permissions", "staff_member_roles",
   "impersonation_sessions", "admin_audit_log", "admin_sessions", "obligations", "money_movements", "movement_allocations", "stripe_webhook_events",
-  "subscription_attempts",
+  "subscription_attempts", "period_charge_attempts",
 ];
 // Covered by rls.test.mjs.
 const workspace = ["profiles", "creator_profiles", "campaign_assignments", "workspace_campaigns", "workspace_deliverables"];
@@ -82,6 +82,9 @@ test("each table shows a person only the rows of their own brand or creator prof
   await t.test("the brand reads the charge and the creator reads the settlement", async () => {
     for (const [who, kind] of [[owner, "charge"], [member, "charge"], [creator, "settlement"]]) {
       assert.deepEqual(await ok(who.from("current_breakdowns").select("kind")), [{ kind }]);
+    }
+    for (const who of [owner, member]) {
+      assert.deepEqual(await ok(who.from("contracts").select("charge_failed_at")), [{ charge_failed_at: null }]);
     }
     assert.deepEqual(await ok(owner.from("tax_documents").select("kind")), [{ kind: "brand_fee_invoice" }]);
     assert.deepEqual(await ok(creator.from("tax_documents").select("kind")), [{ kind: "withholding_certificate" }]);
@@ -246,6 +249,13 @@ test("only the server runs its functions", async () => {
       charged_id: randomUUID(), invoice_id: "", total: 1, paid_currency: "MXN", covers_start: "2026-01-01", covers_end: "2026-01-02", movement: null,
     }],
     ["pause_subscription", { paused_brand_id: randomUUID() }], ["mark_overdue_subscriptions", {}],
+    ["due_period_charges", {}],
+    ["open_period_charge", { charged_id: randomUUID(), attempt_origin: "automatic", quoted_rate: null, quote_id: null }],
+    ["confirm_period_charge", { confirmed_id: randomUUID(), movement: null }],
+    ["fail_period_charge", { failed_id: randomUUID(), seen_failure_code: "card_declined" }],
+    ["pause_unpaid_contracts", {}],
+    ["due_period_transfers", {}],
+    ["record_period_transfer", { transferred_id: randomUUID(), movement: null }],
     ["update_portfolio_video", { profile_id: randomUUID(), video_id: randomUUID(), changes: {} }],
   ]) for (const who of [client, anon]) assert.equal((await who.rpc(name, args)).error?.code, "42501", name);
 });

@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { ApiError, callServer, queryData, type requireSession, serverData, serverDatabase } from "@/lib/api";
 import { noCard, readCard, saveCard } from "@/lib/payment-method";
+import { handlePaymentIntentEvent, retryFailedCharges } from "@/lib/period-charge";
 import { settleMovement, stripe } from "@/lib/stripe";
 
 type Database = Awaited<ReturnType<typeof requireSession>>["db"];
@@ -219,8 +220,17 @@ export async function handlePlatformEvent(event: Stripe.Event) {
   switch (event.type) {
     case "checkout.session.completed": {
       const brandId = await saveCard(event.data.object.id);
-      if (brandId) await payOverdue(brandId);
+      if (brandId) {
+        await payOverdue(brandId);
+        await retryFailedCharges(brandId);
+      }
       return;
+    }
+    case "payment_intent.succeeded":
+    case "payment_intent.payment_failed":
+    case "payment_intent.canceled": {
+      const intent = event.data.object as Stripe.PaymentIntent;
+      return handlePaymentIntentEvent(intent.id, intent.metadata?.charge_attempt_id);
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":

@@ -1128,7 +1128,7 @@ paths:
     post:
       tags: [Stripe]
       summary: Receive the events of the platform
-      description: "Stores the event. Moves the Movement of a charge or a refund to its final state; a refund that succeeded can still fail. Saves a captured card, and copies the Subscription and its paid invoices as Stripe has them now."
+      description: "Stores the event. Moves the Movement of a charge or a refund to its final state; a refund that succeeded can still fail. Saves a captured card, retries the failed charges of the Brand, and copies the Subscription and its paid invoices as Stripe has them now. A Period PaymentIntent is read again and copied."
       operationId: receiveStripeEvent
       security: []
       parameters:
@@ -2633,7 +2633,7 @@ paths:
     post:
       tags: [Contracts]
       summary: Sign a Contract
-      description: For its Creator, or a Member of its Brand with `contracts.sign`. Each side signs once. Stores the User, the date, the IP and the user agent as evidence. When both sides have signed, the Contract becomes `active` and its dates count from that moment. The Brand is not charged yet.
+      description: For its Creator, or a Member of its Brand with `contracts.sign`. Each side signs once. Stores the User, the date, the IP and the user agent as evidence. When both sides have signed, the Contract becomes `active` and its dates count from that moment. A Classic Contract is charged at once; a charge problem does not fail the signature.
       operationId: signContract
       requestBody:
         required: true
@@ -2668,6 +2668,55 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
           description: "`contract_not_pending`: it no longer waits for signatures. `already_signed`: the caller's side already signed. `brand_not_active`. `subscription_not_current`. `contract_after_subscription`: it would end after the Brand's Subscription. `active_contract_limit_reached`: the limit of the Brand's Plan. `creator_suspended`: the Creator cannot take new Contracts now. `creator_contract_limit_reached`: the cap of the Creator's Level. `creator_not_ready`: the calling Creator is not verified, or has no Payout account that can be paid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/contracts/{contractId}/pay:
+    parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Pay the failed charge of a Contract
+      description: "For a Member of its Brand with `contracts.sign`. Charges the failed Period on-session, with `return_url` on an existing Brand page, so that 3D Secure can redirect through Stripe. Calling it again while it waits for the same card returns the same URL."
+      operationId: payContract
+      responses:
+        "200":
+          description: The result of the payment.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [status]
+                    properties:
+                      status: { type: string, const: paid }
+                  - type: object
+                    required: [status, url]
+                    properties:
+                      status: { type: string, const: requires_action }
+                      url: { type: [string, "null"], format: uri }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "402":
+          description: "`payment_failed`: the bank refused the card."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `contracts.sign`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`charge_not_failed`: the Contract has no failed charge. `payment_method_required`: the Brand has no card saved."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -3990,7 +4039,7 @@ components:
         campaign: { $ref: "#/components/schemas/Campaign" }
     Contract:
       type: object
-      required: [id, candidacy_id, campaign_id, brand_id, creator_id, kind, status, charge_currency, rate_card_id, creator_level_at_signing, brand_fee_rate, creator_fee_rate, creator_fee_rate_without_rfc, processing_fee_rate, processing_fee_fixed_cents, vat_rate, holdback_rate, starts_on, ends_on, signed_at, replaces_contract_id, termination_reason, created_at, updated_at, classic_terms, canvas_terms, add_ons, signed_by]
+      required: [id, candidacy_id, campaign_id, brand_id, creator_id, kind, status, charge_currency, rate_card_id, creator_level_at_signing, brand_fee_rate, creator_fee_rate, creator_fee_rate_without_rfc, processing_fee_rate, processing_fee_fixed_cents, vat_rate, holdback_rate, starts_on, ends_on, signed_at, replaces_contract_id, termination_reason, charge_failed_at, created_at, updated_at, classic_terms, canvas_terms, add_ons, signed_by]
       properties:
         id: { type: string, format: uuid }
         candidacy_id: { type: string, format: uuid }
@@ -4014,6 +4063,7 @@ components:
         signed_at: { type: [string, "null"], format: date-time, description: When the last side signed. }
         replaces_contract_id: { type: [string, "null"], format: uuid }
         termination_reason: { type: [string, "null"], enum: [brand_charge_failed, brand_cancelled, creator_warning, creator_abandoned, justified_days_exceeded, fraud, null] }
+        charge_failed_at: { type: [string, "null"], format: date-time, description: "When the automatic charge of a Period failed, until a later one succeeds." }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         classic_terms:

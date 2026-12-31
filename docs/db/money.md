@@ -2,7 +2,7 @@
 
 Part of the [database design](README.md). Conventions and notation are in the README.
 
-Outside the database, only the Periods and the [Subscription charges](catalog.md#subscriptions) exist. The Periods are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. Stripe's events move a Movement to its final state, and a paid Subscription invoice creates its Subscription charge with its Movement and Allocations. The charges for Periods, the transfers and the Payouts are missing. The API already reads the Periods of a Contract, a Period's Breakdown, a Creator's Payouts and the Brands they referred.
+The Periods are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled` until charged through the functions of [Charging a Period](#charging-a-period). Stripe's events move a Movement to its final state, and a paid Subscription invoice creates its Subscription charge with its Movement and Allocations. The database charges Periods and records the transfer to the Creator's Payout account; the Payouts to their bank are still missing. The API already reads the Periods of a Contract, a Period's Breakdown, a Creator's Payouts and the Brands they referred.
 
 Three pieces, from what was agreed to what really moved:
 
@@ -27,6 +27,8 @@ erDiagram
     obligations ||--o{ tax_documents : invoices
     tax_documents ||--o{ tax_document_lines : itemizes
     periods ||--o{ tax_document_lines : "is covered by"
+    contracts ||--o{ period_charge_attempts : attempts
+    periods ||--o{ period_charge_attempts : charges
 ```
 
 ## Obligations
@@ -172,9 +174,81 @@ How each type of Period starts:
 - **Canvas**: one Period per week, each with its own charge on day 1. A month is 30 days, so it has 4 full weeks and one of 2 days. At the end, a `bonus` Period is charged after the views are validated. That is why its order is different: `scheduled`, `validated` (views validated, 7 to 14 days after the end), `funded` (charged to the Brand and transferred) and `settled`. The Brand has 48 hours to object to the bonus. They run from the moment the views are validated, and the bonus is charged when they pass without an Objection. If it objects, the Period goes through `objected` and what remains validated after resolving it is charged. What it objects to are Publications: the views of the ones the Admin discards stop counting, and their Deliverables stay valid (see [contracts.md](contracts.md#objections-and-objection_deliverables)). That way a bonus that was already charged never has to be returned. Validating a bonus still needs the view readings and a check that the published video belongs to the Creator; until both exist, nothing validates a bonus and `validated_pay_cents` stays null.
 - **Classic UGC**: one Period per video. All are charged together when signing, with a single charge split among them (see the examples). Each one is released separately, 48 hours after its video is approved.
 
+### Charging a Period
+
+**Classic UGC**: one charge when both sides have signed, covering all its `video` Periods. **Canvas**: one charge per `week`, on its first day. `bonus` Periods are out of scope here: nothing charges the View bonus yet.
+
+#### `period_charge_attempts`
+
+Internal: only the server uses it. It has no grants and no client policies.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `contract_id` | `uuid` | → `contracts` |
+| `period_id` | `uuid` | → `periods`. The week in Canvas, or the first `video` in Classic UGC (its charge covers every `video` Period of the Contract). |
+| `origin` | `text` | `automatic` (the platform's charge at signing, the week's first day or the 72-hour retry) or `brand` (the Brand paying a failed charge). |
+| `status` | `text` | `open`, `succeeded`, `failed` or `canceled`. A late success marks a `failed` or `canceled` attempt `succeeded`; it cancels an `open` attempt of the same Period. An attempt is also `canceled` when the server cancels an unfinished charge in Stripe. |
+| `currency`, `amount_cents` | `text`, `bigint` | The Charge currency, and the sum of the `charge_breakdown_lines` of the covered Periods. |
+| `mxn_per_usd`, `stripe_fx_quote_id` | `numeric(18,10)?`, `text?` | Only in USD: the locked quote's MXN per USD rate and its id. |
+| `stripe_payment_intent_id` | `text?` | Unique. Null until the server creates the PaymentIntent, which it does before confirming it. |
+| `failure_code` | `text?` | The code of the failed attempt. |
+
+A partial unique index (`period_charge_attempts_one_open_or_succeeded`, on `period_id` where `status IN ('open', 'succeeded')`) is the database guard against charging twice. `failed` and `canceled` attempts do not block a new one.
+
+#### Finding what to charge
+
+`due_period_charges()` returns `(period_id, reason)` ordered by contract and sequence, one row per Period:
+
+- `due`: Contract `active`, `charge_failed_at` null, Period `scheduled`. Classic UGC returns only its first video; Canvas returns the `week`s with `starts_on <= business_date(now())`.
+- `retry`: Period `charge_failed` and `charge_failed_at` at least 72 hours old, Contract `active` or `paused`.
+- `unfinished`: the Period has an `open` attempt older than one minute, so its result is unknown. It takes precedence over `due` and `retry`.
+
+#### Opening, confirming and failing
+
+`open_period_charge(charged_id, attempt_origin, quoted_rate, quote_id)` returns `(outcome, attempt jsonb)`. It locks the Contract, its Periods by sequence and the attempt. Outcomes: `open` (new attempt), `unfinished` (the open attempt of that Period, whoever opened it), `needs_rate` (USD and no positive rate), `not_due`, `paid` or `not_found`. `automatic` rechecks the conditions of `due` and `retry` under the lock; `brand` only accepts a `charge_failed` Period of an `active` or `paused` Contract. `amount_cents` is the sum of `charge_breakdown_lines` over the covered Periods. The jsonb is the row plus `brand_id`, `stripe_customer_id`, `period_ids` and `stale` (older than one minute).
+
+`confirm_period_charge(attempt_id, movement)` returns `saved`, `already_saved`, `not_fundable` or `unknown`. It raises if the Movement's amount or currency differ from the attempt. In one transaction it:
+
+- marks the attempt `succeeded`;
+- saves one `money_movements` `charge` with `idempotency_key = period-charge-<attempt id>`;
+- for each covered Period, saves its immutable `charge` Breakdown with its lines (computed with the attempt's `mxn_per_usd`; `stripe_exchange_rate` and `stripe_balance_transaction_id` come from the Movement) and its Allocations;
+- sets the Periods `funded` with `creator_had_rfc` from `creators.has_rfc` and `frozen_until_limit` 80 days after the charge, clears `contracts.charge_failed_at`, returns `paused` to `active`, moves the dates if the charge had failed and calls `validate_period`;
+- when the Contract ended or a Period is not chargeable, it is `not_fundable`: the Movement and Allocations are still saved and nothing is funded, so the money is never lost.
+
+A success is recorded even if the attempt was already `failed` or `canceled`. If another attempt of the same Period already succeeded it is not marked `succeeded` (the unique index allows only one) but its Movement and Allocations are still recorded. If an `open` attempt exists meanwhile, it is canceled first.
+
+`fail_period_charge(attempt_id, seen_failure_code)` returns `saved`, `terminated`, `already_closed` or `unknown`. It only acts on an `open` attempt, so repeating never counts twice. An **automatic** failure sets the covered Periods to `charge_failed`, sets `charge_failed_at` if it was null and increments `contracts.failed_charge_count`. At the second automatic failure of the Contract (the 72-hour retry, or a later Canvas week) it ends at once: `terminated` with `termination_reason = brand_charge_failed`, its uncharged `video`/`week` Periods `cancelled`. A failure of an attempt opened by the Brand never counts.
+
+On termination, a `bonus` Period is cancelled only if no `week` was ever charged. If a week was charged before, the bonus is left as it is: what happens to it is still undefined.
+
+`pause_unpaid_contracts()` moves `active` Contracts whose `charge_failed_at` is 24 hours old to `paused` and returns how many it paused.
+
+#### Allocations of the charge
+
+Each Period of the Movement gets one Allocation per non-zero category; together they add up exactly to the Breakdown total (and the Movement):
+
+| Category | Amount |
+| --- | --- |
+| `third_party` | The settlement lines of the Period's Agreed pay, without the Holdback. |
+| `platform_revenue` | `brand_fee` + `fixed_fee` + the Creator fee (`creator_fee`). |
+| `processing` | The `processing_fee` line. |
+| `tax` | The rest, so the Allocations add up to the Breakdown total. |
+
+In USD the same rates are applied to the Agreed pay in USD cents (`base_pay` + `add_on` lines). The settlement lines are reused; zero amounts are skipped. The example of the three videos in the [Examples](#examples) gives 998.80 / 170.00 / 52.50 / 115.60 = 1,336.90 per Period.
+
+#### Moving the dates
+
+When a failed charge is paid, the dates move by the calendar days between the failure and the payment, counted in the business time zone: this Period and the uncharged Periods after it (the `bonus` included), `contracts.ends_on`, and `due_at` of their `pending` or `changes_requested` Deliverables. `contracts.starts_on` does not move, nor do Periods charged before.
+
+#### Transfers to the Creator
+
+`due_period_transfers()` returns the charged Periods whose money has not been transferred to the Creator's Payout account yet: `(period_id, amount_cents, stripe_account_id, charge_id)`. The amount, in MXN, is the settlement of the full `agreed_pay_cents` without subtracting the Holdback, which stays frozen in that account. `charge_id` is the `ch_…` of the charge Movement, and `stripe_account_id` is the active Payout account.
+
+`record_period_transfer(period_id, movement)` returns `saved` or `already_saved`. It records one `transfer` Movement with `stripe_account_id` set from the Creator's Payout account even if that account is no longer active (the money already moved), keyed `period-transfer-<period id>`, and one `third_party`/`regular` Allocation.
+
 ### How a funded Period is validated
 
-Only a `video` or `week` Period in `funded` can be validated. **No real Period reaches `funded` until there are charges**: nothing charges the Brand yet, so today only the local seed and the tests mark a Period `funded`, with SQL. The future charge will fill `creator_had_rfc` and `funded` together and call `validate_period` right after; the 48 hours run from then.
+Only a `video` or `week` Period in `funded` can be validated. A real Period reaches `funded` when `confirm_period_charge` confirms its charge, which fills `creator_had_rfc` and `funded` together and calls `validate_period` right after; the 48 hours run from then. The local seed and the tests can also mark one `funded` with SQL.
 
 `validate_period` runs in one transaction and locks the Period first:
 

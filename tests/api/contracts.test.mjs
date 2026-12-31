@@ -132,8 +132,9 @@ test("accepting draws up a Classic contract, and both signatures make it active"
     from contracts c join deliverables d on d.contract_id = c.id join candidacies k on k.id = c.candidacy_id
     join signed_documents s on s.contract_id = c.id where c.id = '${id}'`);
   assert.deepEqual(dates, { starts: true, due: true, candidacy: "contracted", document: "completed", completed: true });
-  // The charge is pending: the period is still scheduled, and no money moved.
-  assert.deepEqual(await periodsOf(id), [period]);
+  // A Card is needed to charge: without one the Period failed and no money moved.
+  assert.ok(second.body.charge_failed_at);
+  assert.deepEqual(await periodsOf(id), [{ ...period, status: "charge_failed" }]);
   assert.equal(await count("breakdowns b join periods p on p.id = b.period_id", `p.contract_id = '${id}'`), 0);
   for (const who of [ana, b.user]) refused(await sign(who, id), 409, "contract_not_pending");
 

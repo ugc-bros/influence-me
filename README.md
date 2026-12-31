@@ -215,7 +215,7 @@ The server talks to Stripe with these values. Set them only on the server.
 | Setting | Purpose |
 | --- | --- |
 | `STRIPE_SECRET_KEY` | The key of the platform's account, with [Connect](https://dashboard.stripe.com/connect) on. Use a test key outside production. |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe`, for events of your account: `charge.succeeded`, `charge.failed`, `refund.updated`, `refund.failed`, `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe`, for events of your account: `charge.succeeded`, `charge.failed`, `refund.updated`, `refund.failed`, `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `payment_intent.succeeded`, `payment_intent.payment_failed` and `payment_intent.canceled`. |
 | `STRIPE_CONNECT_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe/connect`, for events of connected accounts: `account.updated`. |
 | `ONSET_APP_ORIGIN` | Public origin of the app, such as `https://example.com`, where Stripe sends a Creator or a Brand back. Without it, the origin of the request. |
 

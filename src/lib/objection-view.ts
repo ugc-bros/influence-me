@@ -97,12 +97,14 @@ export const validNote = (value: string) => {
   return length >= noteLength.min && length <= noteLength.max;
 };
 
-export const reasonLabels: Record<ObjectionReason, Text> = {
+export const reasonLabels: Record<ObjectionReason | "not_published" | "published_late", Text> = {
   brief_not_met: ["Does not meet the brief", "No cumple el brief"],
   late: ["It arrived late", "Llegó tarde"],
   add_on_missing: ["An agreed add-on is missing", "Falta un servicio adicional pactado"],
   post_removed: ["Publication deleted or no longer public", "La Publicación se borró o ya no está pública"],
   invalid_views: ["Views are not authentic", "Las vistas no son auténticas"],
+  not_published: ["It was not published", "No se publicó"],
+  published_late: ["It was published after the week", "Se publicó después de la semana"],
 };
 
 export const reasonLabel = (code: string, es: boolean) =>

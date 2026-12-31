@@ -815,7 +815,7 @@ paths:
     post:
       tags: [Admin]
       summary: Resolve an Objection
-      description: "Needs the `objection.resolve` permission and a sign-in in the last 10 minutes. Decides every Deliverable objected to, only once, and returns the Period to `validated` with the same deadline. If the Brand wins any, `validated_pay_cents` becomes null; no money moves. It is recorded in the audit log."
+      description: "Needs the `objection.resolve` permission and a sign-in in the last 10 minutes. Decides every Deliverable objected to, only once, and returns the Period to `validated` with the same deadline. If the Brand wins in a `video` or `week`, `validated_pay_cents` is recalculated and a new settlement Breakdown is issued (the charge is untouched); a `bonus` keeps `validated_pay_cents` null. No money moves. It is recorded in the audit log."
       operationId: resolveObjection
       requestBody:
         required: true
@@ -2302,7 +2302,7 @@ paths:
     post:
       tags: [Contracts]
       summary: Decide a Version
-      description: For a Member of the Brand of its Contract. Writes the decision only once and moves the Deliverable to `approved` or `changes_requested`.
+      description: For a Member of the Brand of its Contract. Writes the decision only once and moves the Deliverable to `approved` or `changes_requested`. Approving a `funded` video Period also validates it and issues its settlement in the same transaction; if the Period is not `funded`, the approval is saved and the Period stays as it is.
       operationId: decideDeliverableVersion
       requestBody:
         required: true
@@ -2380,7 +2380,7 @@ paths:
     post:
       tags: [Contracts]
       summary: Object to a Period
-      description: "For any Member of the Brand of its Contract, once per Period and before its `objection_deadline`. The Period becomes `objected`. No Period reaches `validated` until there are charges, so for now a real one always answers `period_not_validated`."
+      description: "For any Member of the Brand of its Contract, once per Period and before its `objection_deadline`. The Period becomes `objected`. No real Period reaches `funded` until there are charges, so for now a real one created through the API always answers `period_not_validated`; `validate_period` validates funded ones (approval of a video, and `validate_ended_weeks` for weeks, which nothing calls yet)."
       operationId: raiseObjection
       requestBody:
         required: true
@@ -2418,6 +2418,35 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
           description: "`period_already_objected`: it has an Objection, open or resolved. `period_not_validated`. `objection_window_closed`: the 48 hours passed."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/periods/{periodId}/breakdown:
+    parameters:
+      - name: periodId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: Read the current Breakdown of a Period
+      description: The Brand reads the `charge` and the Creator the `settlement`; row policies hide the other one.
+      operationId: getPeriodBreakdown
+      responses:
+        "200":
+          description: The current Breakdown, with its lines by `position`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [breakdown]
+                properties:
+                  breakdown: { $ref: "#/components/schemas/Breakdown" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`period_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to its Contract. `breakdown_not_found`: there is none yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -3387,7 +3416,7 @@ components:
         due_at: { type: string, format: date-time, description: Provisional until both sides sign. }
         status: { type: string, enum: [pending, submitted, changes_requested, approved, missed, excused] }
         validation: { type: [string, "null"], enum: [valid, invalid, null] }
-        invalid_reason: { type: [string, "null"] }
+        invalid_reason: { type: [string, "null"], description: "The reason code after an Objection in the Brand's favor, or `not_published` / `published_late` when a week was validated and the Deliverable did not arrive in time." }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         versions:
@@ -3442,7 +3471,7 @@ components:
         ends_on: { type: string, format: date, description: Provisional until both sides sign. }
         status: { type: string, enum: [scheduled, charge_failed, funded, validated, objected, settled, cancelled] }
         agreed_pay_cents: { type: integer, description: In MXN, with its share of the Add-ons. 0 in a `bonus` Period. }
-        validated_pay_cents: { type: [integer, "null"], description: In MXN. Null again after an Objection the Brand won, until it is recalculated. }
+        validated_pay_cents: { type: [integer, "null"], description: "In MXN. After an Objection the Brand won in a video or week, it is recalculated and a new settlement Breakdown is issued; in a bonus it stays null." }
         validated_at: { type: [string, "null"], format: date-time }
         objection_deadline: { type: [string, "null"], format: date-time }
         settled_at: { type: [string, "null"], format: date-time }
@@ -3479,6 +3508,30 @@ components:
             properties:
               deliverable_id: { type: string, format: uuid }
               upheld: { type: [boolean, "null"], description: Null while the Objection is open. }
+    Breakdown:
+      type: object
+      required: [id, period_id, kind, currency, total_cents, created_at, lines]
+      properties:
+        id: { type: string, format: uuid }
+        period_id: { type: string, format: uuid }
+        kind: { type: string, enum: [charge, settlement] }
+        currency: { type: string, enum: [MXN, USD], description: "`charge`: the Contract's Charge currency. `settlement`: always MXN." }
+        total_cents: { type: integer, description: Sum of its lines. }
+        created_at: { type: string, format: date-time }
+        lines:
+          type: array
+          description: By `position`.
+          items: { $ref: "#/components/schemas/BreakdownLine" }
+    BreakdownLine:
+      type: object
+      required: [line_type, name, rate, base_cents, amount_cents, position]
+      properties:
+        line_type: { type: string, description: Key in `breakdown_line_types`. }
+        name: { type: string, description: "Name from the catalog, in Spanish." }
+        rate: { type: [number, "null"], description: Rate applied. }
+        base_cents: { type: [integer, "null"], description: "Amount the rate was applied to, positive." }
+        amount_cents: { type: integer, description: "Signed: negative subtracts in the settlement." }
+        position: { type: integer }
     AdminObjection:
       type: object
       required: [id, reason_code, description, status, created_at, resolved_at, resolution_note, period, contract, campaign, brand, creator, deliverables]

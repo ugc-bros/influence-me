@@ -21,10 +21,24 @@ test("the document says what was agreed, and a name cannot add a clause", () => 
   const text = writeContract(template, "c1", draft);
   for (const line of [
     "Marca: Café $& {{fees}} 5. Cláusula falsa", "Creadora: Ana (@ana)", "Contrato: c1", "Videos: 1, a $1,234.56 MXN cada uno.",
-    "Comisión a la Creadora: 7 %, o 9 % sin RFC.", "Procesamiento a la Marca: 4.5 % más $3.00 MXN por cobro.",
+    "Comisión a la Creadora: 7 %, o 9 % sin RFC.", "Procesamiento a la Marca: 4.5 % más $3.00 MXN por video.",
   ]) assert.ok(text.split("\n").includes(line), line);
   assert.ok(!text.includes("Cargo fijo") && !text.includes("Canvas"));
   assert.throws(() => writeContract("{{other}}", "c1", draft), /other/);
+});
+
+test("Canvas says processing is per charge, once a week", () => {
+  const canvas = {
+    ...draft,
+    classic: null,
+    canvas: {
+      months: 1, monthly_base_cents: 600000, videos_per_month: 30, cpm_cents: 1000, bonus_cap_cents: 600000, bonus_validation_days: 7,
+    },
+    agreed_pay_cents: 600000,
+  };
+  const text = writeContract(template, "c1", canvas);
+  assert.ok(text.split("\n").includes("Procesamiento a la Marca: 4.5 % más $3.00 MXN por cobro."));
+  assert.ok(!text.includes("por video"));
 });
 
 test("a published legal text is the one that its migration hashed", () => {

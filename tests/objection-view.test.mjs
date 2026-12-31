@@ -117,6 +117,8 @@ test("descriptions, notes and reason names follow the shared rules", () => {
   assert.equal(validNote("a".repeat(2001)), false);
   assert.equal(reasonLabel("brief_not_met", false), "Does not meet the brief");
   assert.equal(reasonLabel("invalid_views", true), "Las vistas no son auténticas");
+  assert.equal(reasonLabel("not_published", false), "It was not published");
+  assert.equal(reasonLabel("published_late", true), "Se publicó después de la semana");
   assert.equal(reasonLabel("future_code", true), "future_code");
   assert.equal(periodLabel("week", 2, true), "Semana 2");
   assert.equal(periodLabel("bonus", 1, false), "View bonus");

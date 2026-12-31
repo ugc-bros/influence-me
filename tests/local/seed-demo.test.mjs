@@ -45,4 +45,10 @@ test("the sample brand and creator can sign in, and a second seed changes nothin
     (select count(*) from money_movements m where idempotency_key like 'seed-%'
       and amount_cents <> (select sum(amount_cents) from movement_allocations where movement_id = m.id)) as movements`);
   assert.deepEqual([Number(wrong.breakdowns), Number(wrong.movements)], [0, 0]);
+  // The sample Creator has no RFC, so every charged Period says so and its Objections can be resolved.
+  const [seeded] = await sql(`select count(*)::int as missing from periods p
+    join contracts c on c.id = p.contract_id
+    join rate_cards r on r.id = c.rate_card_id
+    where r.version = 0 and p.status <> 'scheduled' and p.creator_had_rfc is not false`);
+  assert.equal(Number(seeded.missing), 0);
 });

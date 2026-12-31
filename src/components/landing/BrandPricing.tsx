@@ -271,8 +271,8 @@ export function BrandPricing({
     >
       <p className={styles.intro}>
         {es
-          ? `Empieza con 14 días gratis en cualquier plan. El pago a creadores, la comisión de campaña del ${BRAND_FEE_PCT}% y el procesamiento se calculan aparte.`
-          : `Start with 14 days free on every plan. Creator pay, a ${BRAND_FEE_PCT}% campaign fee and processing are extra.`}
+          ? `Empieza con 1 mes gratis en cualquier plan. El pago a creadores, la comisión de campaña del ${BRAND_FEE_PCT}% y el procesamiento se calculan aparte.`
+          : `Start with 1 month free on every plan. Creator pay, a ${BRAND_FEE_PCT}% campaign fee and processing are extra.`}
       </p>
       <div className={styles.controls}>
         <div
@@ -417,8 +417,8 @@ export function BrandPricing({
         )}
         <strong>
           {es
-            ? "Incluye 14 días gratis · Sin cargos en este demo."
-            : "14-day free trial included · No charges in this demo."}
+            ? "Incluye 1 mes gratis · Sin cargos en este demo."
+            : "1-month free trial included · No charges in this demo."}
         </strong>
       </p>
       <dialog

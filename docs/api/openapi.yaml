@@ -456,6 +456,146 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/me/portfolio-videos:
+    get:
+      tags: [Creator]
+      summary: List the portfolio videos
+      description: The calling Creator's portfolio videos, by `position` and then the oldest first.
+      operationId: listPortfolioVideos
+      responses:
+        "200":
+          description: The portfolio videos, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [portfolio_videos]
+                properties:
+                  portfolio_videos:
+                    type: array
+                    items: { $ref: "#/components/schemas/PortfolioVideo" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Creator]
+      summary: Add a portfolio video
+      description: Up to 24 videos per Creator, also with two calls at once. The video starts as `declared`, without a featured mark, at the end. `video_asset_id` must be an existing file uploaded with purpose `portfolio_video` that belongs to the caller.
+      operationId: createPortfolioVideo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortfolioVideoInput" }
+      responses:
+        "201":
+          description: The portfolio video.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioVideo" }
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules. `invalid_video_asset_id`: there is no file or link, or the key is not the caller's or its file does not exist. `invalid_format_id` or `invalid_sector_id`: it does not exist or is inactive. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`portfolio_video_limit_reached`: the Creator already has 24 portfolio videos."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/portfolio-videos/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [Creator]
+      summary: Edit a portfolio video
+      description: Changes only the fields that arrive; a null one counts as missing. An empty text erases `video_asset_id` or `source_url`; one of the two must remain. A `video_asset_id` must be an existing file uploaded with purpose `portfolio_video` that belongs to the caller. `verification` and `contract_id` do not change.
+      operationId: updatePortfolioVideo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortfolioVideoChanges" }
+      responses:
+        "200":
+          description: The portfolio video.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioVideo" }
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules. `invalid_video_asset_id`: the key is not the caller's, its file does not exist or the video would have no file or link. `invalid_format_id` or `invalid_sector_id`: it does not exist or is inactive. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`portfolio_video_not_found`: it does not exist, its identifier is not a UUID or it belongs to another Creator."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [Creator]
+      summary: Delete a portfolio video
+      operationId: deletePortfolioVideo
+      responses:
+        "204": { description: The portfolio video was deleted. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`portfolio_video_not_found`: it does not exist, its identifier is not a UUID or it belongs to another Creator."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/portfolio-videos/{id}/video:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: part
+        in: query
+        description: Which part to read, of 4 MiB each.
+        schema: { type: integer, minimum: 0, default: 0 }
+    get:
+      tags: [Creator]
+      summary: Read the file of a portfolio video
+      description: Only for the Creator it belongs to. Ask for the parts in order until `X-Video-Bytes` is complete.
+      operationId: readPortfolioVideo
+      responses:
+        "200":
+          description: A part of the video.
+          headers:
+            X-Video-Bytes:
+              description: The size of the whole video.
+              schema: { type: integer }
+          content:
+            video/*:
+              schema: { type: string, format: binary }
+        "400":
+          description: "`invalid_part`: the video has no such part."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "404":
+          description: "`portfolio_video_not_found`: it does not exist, its identifier is not a UUID or it belongs to another Creator. `video_not_found`: it only has a link or its file is not available."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/me/tax-profile:
     get:
       tags: [Creator]
@@ -635,11 +775,101 @@ paths:
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/admin/objections:
+    get:
+      tags: [Admin]
+      summary: List the Objections
+      description: "`status=open` is the queue."
+      operationId: listObjections
+      parameters:
+        - name: status
+          in: query
+          description: Without it, all of them.
+          schema: { type: string, enum: [open, upheld, rejected] }
+      responses:
+        "200":
+          description: The Objections, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [objections]
+                properties:
+                  objections:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminObjection" }
+        "400":
+          description: "`invalid_status`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/admin/objections/{objectionId}/resolve:
+    parameters:
+      - name: objectionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Admin]
+      summary: Resolve an Objection
+      description: "Needs the `objection.resolve` permission and a sign-in in the last 10 minutes. Decides every Deliverable objected to, only once, and returns the Period to `validated` with the same deadline. If the Brand wins in a `video` or `week`, `validated_pay_cents` is recalculated and a new settlement Breakdown is issued (the charge is untouched); a `bonus` keeps `validated_pay_cents` null. No money moves. It is recorded in the audit log."
+      operationId: resolveObjection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliverables, resolution_note]
+              properties:
+                deliverables:
+                  type: array
+                  minItems: 1
+                  description: One for each Deliverable objected to.
+                  items:
+                    type: object
+                    required: [deliverable_id, upheld]
+                    properties:
+                      deliverable_id: { type: string, format: uuid }
+                      upheld: { type: boolean, description: Whether the Brand is right about it. }
+                resolution_note: { type: string, minLength: 1, maxLength: 2000, description: Why. Both sides read it. }
+      responses:
+        "200":
+          description: The Objection, with its result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objection" }
+        "400":
+          description: "`invalid_deliverables`: one is missing, repeated or not objected to. `invalid_resolution_note`. `invalid_body`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_admin`, `permission_required`: no Staff role of the caller grants `objection.resolve`. `identification_required`: the caller has to sign in again. `terms_pending`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`objection_not_found`: it does not exist or its identifier is not a UUID."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`objection_already_resolved`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/webhooks/stripe:
     post:
       tags: [Stripe]
       summary: Receive the events of the platform
-      description: "Stores the event and moves the Movement of a charge or a refund to its final state. A refund that succeeded can still fail."
+      description: "Stores the event. Moves the Movement of a charge or a refund to its final state; a refund that succeeded can still fail. Saves a captured card, and copies the Subscription and its paid invoices as Stripe has them now."
       operationId: receiveStripeEvent
       security: []
       parameters:
@@ -772,10 +1002,18 @@ paths:
       operationId: getBrand
       responses:
         "200":
-          description: The Brand.
+          description: The Brand, with a URL to read its logo.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Brand" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Brand"
+                  - type: object
+                    required: [logo_url]
+                    properties:
+                      logo_url:
+                        type: [string, "null"]
+                        description: Signed for 2 minutes. Null without a logo.
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/TermsPending" }
         "404": { $ref: "#/components/responses/BrandNotFound" }
@@ -793,11 +1031,23 @@ paths:
             example: { name: Café Lupita }
       responses:
         "200":
-          description: The Brand.
+          description: The Brand, with a URL to read its logo.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Brand" }
-        "400": { $ref: "#/components/responses/InvalidField" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Brand"
+                  - type: object
+                    required: [logo_url]
+                    properties:
+                      logo_url:
+                        type: [string, "null"]
+                        description: Signed for 2 minutes. Null without a logo.
+        "400":
+          description: "`invalid_<field>`: a field breaks its rules. `invalid_logo_file_key`: the key is not a file of this Brand's logo folder. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
           description: "`permission_required`: the caller's Role does not grant `brand.manage`. `terms_pending`: the terms are not accepted yet."
@@ -1069,6 +1319,259 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/payment-method:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Read the saved card
+      description: "Needs the `subscription.manage` permission. Read from Stripe each time."
+      operationId: getPaymentMethod
+      responses:
+        "200":
+          description: The card that is charged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentMethod" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`payment_method_not_found`: the Brand has not saved a card. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Brand]
+      summary: Capture a card in Stripe
+      description: "Only for the owner. Returns the Stripe page that captures the card, which never passes through this API. It replaces the saved card once Stripe reports it."
+      operationId: openPaymentMethod
+      responses:
+        "201":
+          description: The page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller is not the owner. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Read the Subscription
+      description: "Any Member can read it. The one that has not ended or, without one, the last one."
+      operationId: getSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`subscription_not_found`: the Brand never had one. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Brand]
+      summary: Subscribe to a Plan
+      description: "Needs the `subscription.manage` permission and a saved card. The first Subscription of a Brand starts with a free month, unless `skip_trial` is true; the others charge the card now. Calling twice charges once."
+      operationId: createSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id, term_months, currency]
+              properties:
+                plan_id: { type: string, format: uuid }
+                term_months: { type: integer, enum: [1, 6, 12] }
+                currency: { type: string, enum: [MXN, USD], description: The `charge_currency` of the Brand. }
+                skip_trial: { type: [boolean, "null"], default: false, description: Whether to pay now instead of starting the free month. }
+      responses:
+        "201":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "402":
+          description: "`payment_failed`: the bank refused the charge. Nothing was created."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "409":
+          description: "`payment_method_required`: there is no saved card. `brand_not_active`: the Brand is suspended or closed. `subscription_exists`: it already has one. `subscription_in_progress`: another call is still waiting for the bank."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription/pause:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Pause the Subscription
+      description: "Needs the `subscription.manage` permission. It starts at once, and the days left of the month are lost."
+      operationId: pauseSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`subscription_not_found`: the Brand has no Subscription that can change. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`subscription_not_active`: it is in its trial or has an unpaid charge. `subscription_not_monthly`: its term is 6 or 12 months. `active_contracts`: the Brand has `active` or `paused` Contracts."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription/resume:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Resume the Subscription
+      description: "Needs the `subscription.manage` permission. Charges a new month at the current price of the Plan."
+      operationId: resumeSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "402":
+          description: "`payment_failed`: the bank refused the charge. Nothing was created."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`subscription_not_found`: the Brand has no Subscription that can change. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`subscription_not_paused`. `payment_method_required`: there is no saved card. `brand_not_active`: the Brand is suspended or closed. `subscription_in_progress`: another call is still waiting for the bank."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription/cancel:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Stop the renewal
+      description: "Needs the `subscription.manage` permission. The Subscription stays current until `paid_through` and then ends. If it is paused or has an unpaid charge, it ends at once."
+      operationId: cancelSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`subscription_not_found`: the Brand has no Subscription that can change. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription-charges:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: List the Subscription charges
+      description: "Any Member can read them. What was paid for every Subscription of the Brand, the newest first."
+      operationId: listSubscriptionCharges
+      responses:
+        "200":
+          description: The charges.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription_charges]
+                properties:
+                  subscription_charges: { type: array, items: { $ref: "#/components/schemas/SubscriptionCharge" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/campaigns:
     get:
       tags: [Campaigns]
@@ -1552,7 +2055,7 @@ paths:
       operationId: listMyContracts
       responses:
         "200":
-          description: The Contracts, the newest first.
+          description: The Contracts, the newest first, each with its Brand's `name` and signed `logo_url`.
           content:
             application/json:
               schema:
@@ -1561,7 +2064,7 @@ paths:
                 properties:
                   contracts:
                     type: array
-                    items: { $ref: "#/components/schemas/Contract" }
+                    items: { $ref: "#/components/schemas/CreatorContract" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/CreatorForbidden" }
         "500": { $ref: "#/components/responses/Internal" }
@@ -1720,6 +2223,182 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverables/{deliverableId}:
+    parameters:
+      - name: deliverableId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: Read a Deliverable
+      description: For its Creator and the Members of its Brand. Includes its Versions, its Publication and the View readings of that Publication.
+      operationId: readDeliverable
+      responses:
+        "200":
+          description: The Deliverable with its Versions, its Publication and its View readings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliverableDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`deliverable_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to its Contract."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverables/{deliverableId}/versions:
+    parameters:
+      - name: deliverableId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Upload a Version of a Deliverable
+      description: For the Creator of its Contract, while it is active and the Deliverable is Classic UGC and waiting for a video. Adds the next round and moves the Deliverable to `submitted`.
+      operationId: submitDeliverableVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [video_asset_id]
+              properties:
+                video_asset_id:
+                  type: string
+                  description: Key of a video uploaded with `purpose = deliverable_video` to this Deliverable, from `POST /api/v1/uploads/{uploadId}/complete`.
+      responses:
+        "201":
+          description: The Version, in the next round.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Version" }
+        "400":
+          description: "`invalid_video_asset_id`: the key is not of an existing video uploaded to that Deliverable. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`deliverable_not_found`: it does not exist, its identifier is not a UUID or the caller is not its Creator."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`deliverable_not_open`: it is Canvas, its Contract is not active or the Deliverable is not waiting for a video. `revision_rounds_exhausted`: the Contract has no more rounds of changes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverables/{deliverableId}/publication:
+    parameters:
+      - name: deliverableId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Record the Publication of a Deliverable
+      description: For the Creator of its Contract, while it is active and the Deliverable is Canvas and pending. Stores the Publication and moves the Deliverable to `submitted`. The video id is read from `url`; when `external_post_id` is sent, it must be the same.
+      operationId: recordDeliverablePublication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [social_account_id, platform, url, published_at]
+              properties:
+                social_account_id:
+                  type: string
+                  format: uuid
+                  description: One of the Creator's social accounts, of the same network as `platform`.
+                platform: { type: string, enum: [tiktok, instagram, youtube] }
+                url:
+                  type: string
+                  description: Link of a post of `platform`, with the id of its video, up to 500 characters.
+                published_at:
+                  type: string
+                  format: date-time
+                  description: ISO 8601 with offset. It cannot be in the future or on a day before the Contract's `starts_on`.
+                external_post_id:
+                  type: string
+                  description: Optional. Must match the video id of `url`.
+      responses:
+        "201":
+          description: The Publication.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Publication" }
+        "400":
+          description: "`invalid_social_account_id`: missing, not a UUID or not a social account of the calling Creator. `invalid_platform`: not `tiktok`, `instagram` or `youtube`, or not the network of the social account. `invalid_url`: not an HTTPS link of `platform` up to 500 characters with a video id. `invalid_external_post_id`: it differs from the video id of `url`. `invalid_published_at`: bad format, in the future or a day before the Contract's `starts_on`. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`deliverable_not_found`: it does not exist, its identifier is not a UUID or the caller is not the Creator of its Contract."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`deliverable_already_published`: the Deliverable already has a Publication. `deliverable_not_open`: it is Classic, its Contract is not active or it is not pending. `post_already_recorded`: the same post belongs to another Deliverable."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/deliverable-versions/{versionId}/decision:
+    parameters:
+      - name: versionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Decide a Version
+      description: For a Member of the Brand of its Contract. Writes the decision only once and moves the Deliverable to `approved` or `changes_requested`. Approving a `funded` video Period also validates it and issues its settlement in the same transaction; if the Period is not `funded`, the approval is saved and the Period stays as it is.
+      operationId: decideDeliverableVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, changes_requested] }
+                decision_comment:
+                  type: [string, "null"]
+                  description: Required, and not empty, for `changes_requested`; otherwise optional. Up to 2,000 characters.
+      responses:
+        "200":
+          description: The Version, with the decision written.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Version" }
+        "400":
+          description: "`invalid_decision` or `invalid_decision_comment`: the decision is missing or invalid, or a comment is missing or too long. `invalid_body`: the body is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`version_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member of its Brand."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`already_decided`: this Version already has a decision. `version_not_waiting`: its Contract is neither `active` nor `paused`, its Deliverable is not waiting for a decision or the Version is not the latest. `revision_rounds_exhausted`: there are no more rounds of changes, so it can only be approved."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/contracts/{contractId}/periods:
     parameters:
       - name: contractId
@@ -1747,6 +2426,86 @@ paths:
         "403": { $ref: "#/components/responses/TermsPending" }
         "404":
           description: "`contract_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to it."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/periods/{periodId}/objections:
+    parameters:
+      - name: periodId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Object to a Period
+      description: "For any Member of the Brand of its Contract, once per Period and before its `objection_deadline`. The Period becomes `objected`. No real Period reaches `funded` until there are charges, so for now a real one created through the API always answers `period_not_validated`; `validate_period` validates funded ones (approval of a video, and `validate_ended_weeks` for weeks, which nothing calls yet)."
+      operationId: raiseObjection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code, description, deliverable_ids]
+              properties:
+                reason_code: { $ref: "#/components/schemas/ObjectionReason" }
+                description: { type: string, minLength: 20, maxLength: 2000, description: What was not met. Both sides and the Admin read it. }
+                deliverable_ids:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                  description: All the Deliverables objected to, which have to be `valid`. In a `bonus` Period, the ones of the same Contract whose Publication is objected to.
+      responses:
+        "201":
+          description: The Objection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objection" }
+        "400":
+          description: "`invalid_reason_code`: the reason is not of the list of that kind of Period. `invalid_description`. `invalid_deliverable_ids`: there are none, or one is repeated, not `valid` or not of that Period. `invalid_body`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`period_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member of its Brand."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`period_already_objected`: it has an Objection, open or resolved. `period_not_validated`. `objection_window_closed`: the 48 hours passed."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/periods/{periodId}/breakdown:
+    parameters:
+      - name: periodId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Contracts]
+      summary: Read the current Breakdown of a Period
+      description: The Brand reads the `charge` and the Creator the `settlement`; row policies hide the other one.
+      operationId: getPeriodBreakdown
+      responses:
+        "200":
+          description: The current Breakdown, with its lines by `position`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [breakdown]
+                properties:
+                  breakdown: { $ref: "#/components/schemas/Breakdown" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`period_not_found`: it does not exist, its identifier is not a UUID or the caller is not a party to its Contract. `breakdown_not_found`: there is none yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1890,7 +2649,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`permission_required`: a logo needs `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1938,7 +2697,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`permission_required`: a logo needs `brand.manage`. `terms_pending`: the terms are not accepted yet."
+          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -2230,6 +2989,61 @@ components:
         handle: { type: string }
         url: { type: string, format: uri }
         verification: { type: string, enum: [connected, declared] }
+    PortfolioVideoInput:
+      type: object
+      description: At least one of `video_asset_id` or `source_url` is required.
+      required: [brand_name, product_name, format_id, sector_id, language]
+      properties:
+        brand_name: { type: string, minLength: 1, maxLength: 80 }
+        product_name: { type: string, minLength: 1, maxLength: 100 }
+        format_id: { type: string, format: uuid, description: One from `GET /api/v1/formats`. }
+        sector_id: { type: string, format: uuid, description: One from `GET /api/v1/sectors`. }
+        language: { $ref: "#/components/schemas/Language" }
+        video_asset_id:
+          type: [string, "null"]
+          description: Key from `POST /api/v1/uploads/{uploadId}/complete` with purpose `portfolio_video`. It must belong to the calling Creator and its file must exist in storage.
+        source_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 500
+          description: Starts with `https://`.
+    PortfolioVideoChanges:
+      type: object
+      description: Changes only the fields that arrive; a null one counts as missing. An empty text erases `video_asset_id` or `source_url`; one of the two must remain.
+      properties:
+        brand_name: { type: string, minLength: 1, maxLength: 80 }
+        product_name: { type: string, minLength: 1, maxLength: 100 }
+        format_id: { type: string, format: uuid, description: One from `GET /api/v1/formats`. }
+        sector_id: { type: string, format: uuid, description: One from `GET /api/v1/sectors`. }
+        language: { $ref: "#/components/schemas/Language" }
+        video_asset_id:
+          type: [string, "null"]
+          description: Key from `POST /api/v1/uploads/{uploadId}/complete` with purpose `portfolio_video`. It must belong to the calling Creator and its file must exist in storage.
+        source_url:
+          type: [string, "null"]
+          format: uri
+          maxLength: 500
+          description: Starts with `https://`.
+        is_featured: { type: [boolean, "null"] }
+        position: { type: [integer, "null"], minimum: 1, maximum: 1000, description: "`1` to `1000`." }
+    PortfolioVideo:
+      type: object
+      required: [id, brand_name, product_name, format_id, sector_id, language, video_asset_id, source_url, verification, is_featured, position, contract_id, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        brand_name: { type: string }
+        product_name: { type: string }
+        format_id: { type: string, format: uuid }
+        sector_id: { type: string, format: uuid }
+        language: { $ref: "#/components/schemas/Language" }
+        video_asset_id: { type: [string, "null"] }
+        source_url: { type: [string, "null"], format: uri }
+        verification: { type: string, enum: [verified, declared] }
+        is_featured: { type: boolean }
+        position: { type: integer, minimum: 1 }
+        contract_id: { type: [string, "null"], format: uuid, description: The Contract it came from, if any. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     PrivateDetailsInput:
       type: object
       required: [legal_first_name, legal_last_name, birth_date]
@@ -2312,6 +3126,9 @@ components:
           description: Starts with `http://` or `https://`. Empty erases it.
         category: { type: [string, "null"], maxLength: 80, description: Empty erases it. }
         description: { type: [string, "null"], maxLength: 500, description: Empty erases it. }
+        logo_file_key:
+          type: [string, "null"]
+          description: "A key of a file uploaded to the Brand's logo folder. Empty erases the logo; a replaced or erased logo stays in storage."
         country: { type: [string, "null"], description: ISO 3166-1 alpha-2 code., examples: [MX] }
         charge_currency:
           type: [string, "null"]
@@ -2384,6 +3201,47 @@ components:
               key: { type: string }
               name: { type: string }
         assigned: { type: boolean, description: Whether they already have the brief of the request. }
+    PaymentMethod:
+      type: object
+      required: [brand, last4, exp_month, exp_year]
+      properties:
+        brand: { type: string, example: visa }
+        last4: { type: string, example: "4242" }
+        exp_month: { type: integer }
+        exp_year: { type: integer }
+    Subscription:
+      type: object
+      required: [id, plan, plan_version_id, term_months, currency, status, current_term_starts_on, paid_through, cancel_at_period_end, payment_failed_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan:
+          type: object
+          required: [id, key, name]
+          properties:
+            id: { type: string, format: uuid }
+            key: { type: string }
+            name: { type: string }
+        plan_version_id: { type: string, format: uuid }
+        term_months: { type: integer, enum: [1, 6, 12] }
+        currency: { type: string, enum: [MXN, USD] }
+        status: { type: string, enum: [trialing, active, paused, past_due, ended] }
+        current_term_starts_on: { type: string, format: date }
+        paid_through: { type: string, format: date, description: No Contract can end after it. }
+        cancel_at_period_end: { type: boolean, description: Whether it ends on `paid_through` instead of renewing. }
+        payment_failed_at: { type: [string, "null"], format: date-time, description: When the unpaid charge failed. After 24 hours the status is `past_due`. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SubscriptionCharge:
+      type: object
+      required: [id, amount_cents, tax_cents, currency, covers_from, covers_to, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        tax_cents: { type: integer, description: The VAT inside the amount. }
+        currency: { type: string, enum: [MXN, USD] }
+        covers_from: { type: string, format: date }
+        covers_to: { type: string, format: date }
+        created_at: { type: string, format: date-time }
     BrandOnboarding:
       type: object
       required: [goal, experience, target_age_ranges, target_description, campaign_id]
@@ -2491,15 +3349,18 @@ components:
       description: The file, and what it is for.
       required: [purpose, content_type, size, checksum]
       properties:
-        purpose: { type: string, enum: [logo, evidence, deliverable_video] }
+        purpose:
+          type: string
+          enum: [logo, evidence, deliverable_video, portfolio_video]
+          description: "A `portfolio_video` takes no id: it needs a Creator profile and uses the caller."
         brand_id: { type: string, format: uuid, description: Required for a `logo`. }
         contract_id: { type: string, format: uuid, description: Required for `evidence`. }
         deliverable_id: { type: string, format: uuid, description: Required for a `deliverable_video`. }
         content_type:
           type: string
           enum: [image/png, image/jpeg, image/webp, application/pdf, video/mp4, video/quicktime, video/webm, video/x-m4v]
-          description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video`, a video."
-        size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for a `deliverable_video`." }
+          description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video` or a `portfolio_video`, a video."
+        size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for a `deliverable_video` or a `portfolio_video`." }
         checksum: { type: string, description: The SHA-256 of the file in Base64. }
     Candidacy:
       type: object
@@ -2596,6 +3457,19 @@ components:
           description: The sides that have signed.
           type: array
           items: { type: string, enum: [brand, creator] }
+    CreatorContract:
+      allOf:
+        - $ref: "#/components/schemas/Contract"
+        - type: object
+          required: [brand]
+          properties:
+            brand:
+              description: The Brand of the Contract, with only its name and logo.
+              type: object
+              required: [name, logo_url]
+              properties:
+                name: { type: string }
+                logo_url: { type: [string, "null"], format: uri, description: Signed URL valid for 2 minutes, or null if the Brand has no logo. }
     PayoutAccount:
       type: object
       required: [details_submitted, transfers_status, payouts_enabled, requirements_currently_due, requirements_past_due, requirements_deadline, synced_at]
@@ -2607,6 +3481,16 @@ components:
         requirements_past_due: { type: array, items: { type: string } }
         requirements_deadline: { type: [string, "null"], format: date-time }
         synced_at: { type: string, format: date-time }
+    Publication:
+      type: object
+      required: [id, social_account_id, platform, url, external_post_id, published_at]
+      properties:
+        id: { type: string, format: uuid }
+        social_account_id: { type: string, format: uuid }
+        platform: { type: string, enum: [tiktok, instagram, youtube] }
+        url: { type: string }
+        external_post_id: { type: string }
+        published_at: { type: string, format: date-time }
     Deliverable:
       type: object
       required: [id, period_id, sequence, due_at, status, validation, invalid_reason, created_at, updated_at, versions, publication]
@@ -2617,37 +3501,53 @@ components:
         due_at: { type: string, format: date-time, description: Provisional until both sides sign. }
         status: { type: string, enum: [pending, submitted, changes_requested, approved, missed, excused] }
         validation: { type: [string, "null"], enum: [valid, invalid, null] }
-        invalid_reason: { type: [string, "null"] }
+        invalid_reason: { type: [string, "null"], description: "The reason code after an Objection in the Brand's favor, or `not_published` / `published_late` when a week was validated and the Deliverable did not arrive in time." }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         versions:
           description: By round. Empty in Canvas.
           type: array
-          items:
-            type: object
-            required: [id, round, submitted_at, decision, decision_comment, decided_at]
-            properties:
-              id: { type: string, format: uuid }
-              round: { type: integer, minimum: 0, maximum: 3, description: Round 0 is the original. }
-              submitted_at: { type: string, format: date-time }
-              decision: { type: [string, "null"], enum: [approved, changes_requested, auto_approved, null] }
-              decision_comment: { type: [string, "null"] }
-              decided_at: { type: [string, "null"], format: date-time }
+          items: { $ref: "#/components/schemas/Version" }
         publication:
           description: Null in Classic UGC, and in Canvas until the Creator records it.
-          type: [object, "null"]
-          required: [id, social_account_id, platform, url, external_post_id, published_at]
+          anyOf:
+            - $ref: "#/components/schemas/Publication"
+            - type: "null"
+    Version:
+      type: object
+      required: [id, round, submitted_at, decision, decision_comment, decided_at]
+      properties:
+        id: { type: string, format: uuid }
+        round: { type: integer, minimum: 0, maximum: 3, description: Round 0 is the original. }
+        submitted_at: { type: string, format: date-time }
+        decision: { type: [string, "null"], enum: [approved, changes_requested, auto_approved, null] }
+        decision_comment: { type: [string, "null"] }
+        decided_at: { type: [string, "null"], format: date-time }
+    ViewReading:
+      type: object
+      required: [id, read_at, views, likes, comments, shares, source]
+      properties:
+        id: { type: string, format: uuid }
+        read_at: { type: string, format: date-time }
+        views: { type: integer }
+        likes: { type: integer }
+        comments: { type: integer }
+        shares: { type: integer }
+        source: { type: string, enum: [public_scrape, connected_api] }
+    DeliverableDetail:
+      allOf:
+        - $ref: "#/components/schemas/Deliverable"
+        - type: object
+          required: [view_readings]
           properties:
-            id: { type: string, format: uuid }
-            social_account_id: { type: string, format: uuid }
-            platform: { $ref: "#/components/schemas/SocialPlatform" }
-            url: { type: string }
-            external_post_id: { type: string }
-            published_at: { type: string, format: date-time }
+            view_readings:
+              description: The View readings of its Publication, oldest first. Empty if it has none.
+              type: array
+              items: { $ref: "#/components/schemas/ViewReading" }
     PeriodKind: { type: string, enum: [week, bonus, video], description: "`week` and `bonus` in Canvas, `video` in Classic UGC." }
     Period:
       type: object
-      required: [id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents, validated_pay_cents, validated_at, objection_deadline, settled_at, holdback_release_due_on, created_at, updated_at]
+      required: [id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents, validated_pay_cents, validated_at, objection_deadline, settled_at, holdback_release_due_on, created_at, updated_at, objection]
       properties:
         id: { type: string, format: uuid }
         period_kind: { $ref: "#/components/schemas/PeriodKind" }
@@ -2656,13 +3556,134 @@ components:
         ends_on: { type: string, format: date, description: Provisional until both sides sign. }
         status: { type: string, enum: [scheduled, charge_failed, funded, validated, objected, settled, cancelled] }
         agreed_pay_cents: { type: integer, description: In MXN, with its share of the Add-ons. 0 in a `bonus` Period. }
-        validated_pay_cents: { type: [integer, "null"], description: In MXN. }
+        validated_pay_cents: { type: [integer, "null"], description: "In MXN. After an Objection the Brand won in a video or week, it is recalculated and a new settlement Breakdown is issued; in a bonus it stays null." }
         validated_at: { type: [string, "null"], format: date-time }
         objection_deadline: { type: [string, "null"], format: date-time }
         settled_at: { type: [string, "null"], format: date-time }
         holdback_release_due_on: { type: [string, "null"], format: date, description: When the Holdback is paid. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        objection:
+          description: The only one it can have, or null.
+          oneOf:
+            - $ref: "#/components/schemas/Objection"
+            - type: "null"
+    ObjectionReason:
+      type: string
+      enum: [brief_not_met, late, add_on_missing, post_removed, invalid_views]
+      description: "`video`: brief_not_met, late or add_on_missing. `week`: those and post_removed. `bonus`: post_removed or invalid_views."
+    Objection:
+      type: object
+      description: Without who raised or resolved it.
+      required: [id, period_id, reason_code, description, status, created_at, resolved_at, resolution_note, deliverables]
+      properties:
+        id: { type: string, format: uuid }
+        period_id: { type: string, format: uuid }
+        reason_code: { $ref: "#/components/schemas/ObjectionReason" }
+        description: { type: string }
+        status: { type: string, enum: [open, upheld, rejected], description: "`upheld` if the Brand is right about at least one Deliverable." }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolution_note: { type: [string, "null"] }
+        deliverables:
+          type: array
+          items:
+            type: object
+            required: [deliverable_id, upheld]
+            properties:
+              deliverable_id: { type: string, format: uuid }
+              upheld: { type: [boolean, "null"], description: Null while the Objection is open. }
+    Breakdown:
+      type: object
+      required: [id, period_id, kind, currency, total_cents, created_at, lines]
+      properties:
+        id: { type: string, format: uuid }
+        period_id: { type: string, format: uuid }
+        kind: { type: string, enum: [charge, settlement] }
+        currency: { type: string, enum: [MXN, USD], description: "`charge`: the Contract's Charge currency. `settlement`: always MXN." }
+        total_cents: { type: integer, description: Sum of its lines. }
+        created_at: { type: string, format: date-time }
+        lines:
+          type: array
+          description: By `position`.
+          items: { $ref: "#/components/schemas/BreakdownLine" }
+    BreakdownLine:
+      type: object
+      required: [line_type, name, rate, base_cents, amount_cents, position]
+      properties:
+        line_type: { type: string, description: Key in `breakdown_line_types`. }
+        name: { type: string, description: "Name from the catalog, in Spanish." }
+        rate: { type: [number, "null"], description: Rate applied. }
+        base_cents: { type: [integer, "null"], description: "Amount the rate was applied to, positive." }
+        amount_cents: { type: integer, description: "Signed: negative subtracts in the settlement." }
+        position: { type: integer }
+    AdminObjection:
+      type: object
+      required: [id, reason_code, description, status, created_at, resolved_at, resolution_note, period, contract, campaign, brand, creator, deliverables]
+      properties:
+        id: { type: string, format: uuid }
+        reason_code: { $ref: "#/components/schemas/ObjectionReason" }
+        description: { type: string }
+        status: { type: string, enum: [open, upheld, rejected] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolution_note: { type: [string, "null"] }
+        period:
+          type: object
+          required: [id, period_kind, sequence, starts_on, ends_on, validated_at, objection_deadline]
+          properties:
+            id: { type: string, format: uuid }
+            period_kind: { $ref: "#/components/schemas/PeriodKind" }
+            sequence: { type: integer }
+            starts_on: { type: string, format: date }
+            ends_on: { type: string, format: date }
+            validated_at: { type: [string, "null"], format: date-time }
+            objection_deadline: { type: [string, "null"], format: date-time }
+        contract:
+          type: object
+          required: [id, kind]
+          properties:
+            id: { type: string, format: uuid }
+            kind: { type: string, enum: [classic, canvas] }
+        campaign:
+          type: object
+          required: [id, title, brief]
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string }
+            brief: { type: string }
+        brand:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        creator:
+          type: object
+          required: [id, username, display_name]
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            display_name: { type: string }
+        deliverables:
+          type: array
+          description: By `sequence`.
+          items:
+            type: object
+            required: [deliverable_id, upheld, sequence, due_at, submitted_at, publication]
+            properties:
+              deliverable_id: { type: string, format: uuid }
+              upheld: { type: [boolean, "null"], description: Null while the Objection is open. }
+              sequence: { type: integer }
+              due_at: { type: string, format: date-time }
+              submitted_at: { type: [string, "null"], format: date-time, description: When the last Version arrived. Null in Canvas. }
+              publication:
+                type: [object, "null"]
+                required: [platform, url, published_at]
+                properties:
+                  platform: { type: string, enum: [tiktok, instagram, youtube] }
+                  url: { type: string }
+                  published_at: { type: string, format: date-time }
     Refund:
       type: object
       required: [id, amount_cents, currency, status, stripe_object_id, occurred_at, created_at, charge]

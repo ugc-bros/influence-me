@@ -902,8 +902,8 @@ export function BrandOnboarding({
 
     toast.success(
       es
-        ? `Workspace de ${finalName} listo con 14 días gratis.`
-        : `${finalName} workspace ready with your 14-day free trial.`,
+        ? `Workspace de ${finalName} listo con 1 mes gratis.`
+        : `${finalName} workspace ready with your 1-month free trial.`,
     );
     router.push("/app/brand");
   }
@@ -2622,7 +2622,7 @@ export function BrandOnboarding({
                         <span className={styles.trialPill}>
                           <Sparkles size={12} />
                           <span>
-                            {es ? "14 días gratis" : "14-day free trial"}
+                            {es ? "1 mes gratis" : "1-month free trial"}
                           </span>
                         </span>
                         <span>
@@ -2646,8 +2646,8 @@ export function BrandOnboarding({
                       >
                         <span>
                           {es
-                            ? "Empezar 14 días gratis"
-                            : "Start 14-day free trial"}
+                            ? "Empezar 1 mes gratis"
+                            : "Start 1-month free trial"}
                         </span>
                         <ButtonAccentIcon>
                           <ArrowRight size={17} />

@@ -1,53 +1,12 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { createServer } from "node:http";
-import { after, before, test } from "node:test";
-import Stripe from "stripe";
+import { test } from "node:test";
+import { accounts, connect, links, notify, platform, secrets, state } from "../fixtures/stripe.mjs";
 import { register, sql } from "../local/helpers.mjs";
-import { call, origin, refused } from "./call.mjs";
+import { call, refused } from "./call.mjs";
 import { creator, post } from "./people.mjs";
 
 const path = "/api/v1/me/payout-account";
-const secrets = { "/api/v1/webhooks/stripe": "whsec_onset_local", "/api/v1/webhooks/stripe/connect": "whsec_onset_local_connect" };
-
-/** Stands in for Stripe, at the address that scripts/local-video.sh gives the app. */
-const accounts = new Map();
-const byKey = new Map();
-let links = [];
-let down = false;
-const fake = createServer(async (request, response) => {
-  let body = "";
-  for await (const part of request) body += part;
-  const form = new URLSearchParams(body);
-  const answer = (status, value) => {
-    response.writeHead(status, { "Content-Type": "application/json" });
-    response.end(JSON.stringify(value));
-  };
-  // Not a 500, which the client would try again.
-  if (down) return answer(400, { error: { type: "invalid_request_error", message: "down" } });
-  if (request.url === "/v1/accounts") {
-    const key = request.headers["idempotency-key"];
-    if (!byKey.has(key)) {
-      const id = `acct_${randomUUID()}`;
-      byKey.set(key, id);
-      accounts.set(id, {
-        id, object: "account", details_submitted: false, payouts_enabled: false, capabilities: { transfers: "inactive" },
-        requirements: { currently_due: ["external_account"], past_due: [], disabled_reason: "requirements.past_due", current_deadline: null },
-        form: Object.fromEntries(form),
-      });
-    }
-    return answer(200, accounts.get(byKey.get(key)));
-  }
-  if (request.url === "/v1/account_links") {
-    links.push(Object.fromEntries(form));
-    return answer(200, { object: "account_link", url: `https://connect.stripe.test/${links.length}`, expires_at: 1800000000 });
-  }
-  const account = accounts.get(request.url.split("/").at(-1));
-  return account ? answer(200, account) : answer(404, { error: { type: "invalid_request_error", message: "no account" } });
-});
-before(() => new Promise((ready, failed) => fake.once("error", failed).listen(12112, "127.0.0.1", ready)));
-after(() => { fake.close(); fake.closeAllConnections(); });
-
 const storedAccount = async (who) =>
   (await sql(`select stripe_account_id as id from creator_payout_accounts where creator_id = '${who.creatorId}'`))[0].id;
 const finish = (id) => Object.assign(accounts.get(id), {
@@ -55,16 +14,7 @@ const finish = (id) => Object.assign(accounts.get(id), {
   requirements: { currently_due: [], past_due: [], disabled_reason: null, current_deadline: null },
 });
 
-/** Sends an event as Stripe does: signed, over the exact text. */
-async function notify(to, event, { secret = secrets[to], timestamp } = {}) {
-  const payload = JSON.stringify({ id: `evt_${randomUUID()}`, object: "event", livemode: false, ...event });
-  const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret, timestamp });
-  const response = await fetch(origin + to, { method: "POST", body: payload, headers: { "Stripe-Signature": signature } });
-  return { status: response.status, body: await response.json() };
-}
 const updated = (id, rest) => ({ type: "account.updated", account: id, data: { object: { id, object: "account" } }, ...rest });
-const connect = "/api/v1/webhooks/stripe/connect";
-const platform = "/api/v1/webhooks/stripe";
 
 test("a creator opens their payout account, resumes its setup and ends up able to be paid", async () => {
   const ana = await creator();
@@ -149,11 +99,11 @@ test("an event that could not be handled is handled on the next attempt", async 
   const id = await storedAccount(ana);
   finish(id);
   const event = updated(id, { id: `evt_${randomUUID()}` });
-  down = true;
+  state.accountsDown = true;
   try {
     refused(await notify(connect, event), 500, "internal");
   } finally {
-    down = false;
+    state.accountsDown = false;
   }
   assert.equal((await call(ana, path)).body.payouts_enabled, false);
   assert.equal((await notify(connect, event)).status, 200);

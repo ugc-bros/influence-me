@@ -1,17 +1,87 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import rows from "../src/lib/demo-creators.json" with { type: "json" };
-import { readCreators } from "../src/lib/creator-catalog.ts";
+import { readCreators, readHandleAvailability } from "../src/lib/creator-catalog.ts";
 
-function backend(respond) {
+function database({ tables, fail } = {}) {
+  const logs = [];
+  let failed = false;
   return {
-    url: "http://127.0.0.1:3001",
-    key: "hpk_v1.local",
-    fetch: async (input) => {
-      const url = new URL(String(input));
-      if (url.pathname === "/auth/get-session") return Response.json(null);
-      return respond(url);
+    logs,
+    db: {
+      from(table) {
+        const selects = [], filters = [], orders = [], limits = [];
+        logs.push({ table, selects, filters, orders, limits });
+        let limit = null;
+        const q = {
+          select(fields) { selects.push(fields); return q; },
+          eq(column, value) { filters.push(["eq", column, value]); return q; },
+          in(column, values) { filters.push(["in", column, values]); return q; },
+          order(column) { orders.push(column); return q; },
+          limit(value) { limit = value; limits.push(value); return q; },
+          then(resolve, reject) {
+            const failing = fail && !failed && (fail.table === undefined || fail.table === table) &&
+              (fail.once ? (failed = true) : true);
+            if (failing) {
+              return Promise.resolve({ data: null, error: { code: "500", message: "Unavailable" } })
+                .then(resolve, reject);
+            }
+            let result = [...(tables[table] ?? [])];
+            for (const [kind, column, value] of filters) {
+              result = result.filter((row) => kind === "eq"
+                ? row[column] === value
+                : (value ?? []).includes(row[column]));
+            }
+            if (limit != null) result = result.slice(0, limit);
+            return Promise.resolve({ data: result, error: null }).then(resolve, reject);
+          },
+        };
+        return q;
+      },
+    },
+  };
+}
+
+function market() {
+  const creatorId = randomUUID();
+  const format = { id: randomUUID(), name: "Testimonio" };
+  const otherFormat = { id: randomUUID(), name: "Reel" };
+  const sector = { id: randomUUID(), name: "Skincare" };
+  const niche = { id: randomUUID(), key: "beauty", name: "Belleza", is_active: true };
+  const inactive = { id: randomUUID(), key: "old", name: "Viejo", is_active: false };
+  return {
+    tables: {
+      creators: [
+        {
+          id: creatorId, username: "ana_ugc", display_name: "Ana García", level: "silver", status: "active",
+          country: "MX", state: "JAL", languages: ["es", "en"], tagline: "Skincare con luz natural",
+          bio: "Bio pública.", accent_color: "#123456", referral_code: "SECRET", has_rfc: true,
+          creator_niches: [{ niches: niche }, { niches: inactive }],
+        },
+        {
+          id: randomUUID(), username: "privada_ugc", display_name: "Privada", level: "bronze", status: "onboarding",
+          country: "MX", state: null, languages: [], tagline: null, bio: null, accent_color: null,
+          creator_niches: [],
+        },
+      ],
+      portfolio_videos: [
+        {
+          id: randomUUID(), creator_id: creatorId, brand_name: "Luma Glow", product_name: "Sérum",
+          format_id: format.id, sector_id: sector.id, language: "es", video_asset_id: "onset/secret",
+          source_url: "https://videos.example/serum", verification: "declared", is_featured: true,
+          position: 2, created_at: "2026-12-02T10:00:00Z",
+        },
+        {
+          id: randomUUID(), creator_id: creatorId, brand_name: "Café Lupita", product_name: "Café",
+          format_id: otherFormat.id, sector_id: sector.id, language: "en", video_asset_id: "onset/other",
+          source_url: null, verification: "verified", is_featured: false,
+          position: 1, created_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      formats: [format, otherFormat],
+      sectors: [sector],
     },
   };
 }
@@ -41,56 +111,80 @@ test("unknown and malformed handles never select the first demo creator", async 
   }
 });
 
-test("the SDK queries a public handle with a projection and preserves fractional prices", async () => {
-  let request;
-  const live = backend((url) => {
-    request = url;
-    return Response.json([{ ...rows[0], ugc_rate_cents: 4299, owner_id: "ignored" }]);
-  });
-  const result = await readCreators({ handle: rows[0].handle, limit: 1 }, live);
+test("live catalog reads active creators and their videos server-side without private fields", async () => {
+  const { tables } = market();
+  const { db, logs } = database({ tables });
+  const result = await readCreators({ handle: "ana_ugc", limit: 1 }, { database: db });
   assert.equal(result.source, "amplify");
-  assert.equal(request.pathname, "/rest/creator_profiles");
-  assert.equal(request.searchParams.get("handle"), "eq." + rows[0].handle);
-  assert.equal(request.searchParams.get("is_public"), "eq.true");
-  assert.equal(request.searchParams.get("limit"), "1");
-  assert.equal(request.searchParams.get("order"), "handle.asc");
-  assert.doesNotMatch(request.searchParams.get("select"), /owner_id|\*/);
-  assert.equal(result.creators[0].ugcRateUsd, 42.99);
-  assert.equal("owner_id" in result.creators[0], false);
+  assert.equal(result.creators.length, 1);
+  const [creator] = result.creators;
+  assert.deepEqual(creator, {
+    handle: "ana_ugc", displayName: "Ana García", location: "JAL, MX", languages: ["es", "en"],
+    tier: "silver", tagline: "Skincare con luz natural", bio: "Bio pública.", accentColor: "#123456",
+    niches: ["Belleza"], formats: ["Reel", "Testimonio"], isVerified: true,
+    featuredClips: [
+      {
+        brand: "Café Lupita", product: "Café", format: "Reel", sector: "Skincare", language: "en",
+        verification: "verified", isFeatured: false, sourceUrl: null,
+      },
+      {
+        brand: "Luma Glow", product: "Sérum", format: "Testimonio", sector: "Skincare", language: "es",
+        verification: "declared", isFeatured: true, sourceUrl: "https://videos.example/serum",
+      },
+    ],
+  });
+  assert.equal("completedJobs" in creator, false);
+  assert.equal("ugcRateUsd" in creator, false);
+  assert.doesNotMatch(JSON.stringify(result), /SECRET|onset\/secret|video_asset_id|referral_code/);
+  const creatorQuery = logs.find((log) => log.table === "creators");
+  assert.ok(creatorQuery.selects.join(",").includes("display_name"));
+  assert.ok(!creatorQuery.selects.join(",").match(/user_id|referral_code|has_rfc/));
+  assert.deepEqual(creatorQuery.filters, [
+    ["eq", "status", "active"], ["eq", "username", "ana_ugc"],
+  ]);
+  assert.deepEqual(creatorQuery.orders, ["username"]);
+  assert.deepEqual(creatorQuery.limits, [1]);
+  const videoQuery = logs.find((log) => log.table === "portfolio_videos");
+  assert.ok(!videoQuery.selects.join(",").includes("video_asset_id"));
+  assert.deepEqual(videoQuery.filters[0], ["in", "creator_id", [tables.creators[0].id]]);
 });
 
-test("a private or unrelated profile cannot appear at the requested URL", async () => {
-  const live = backend(() => Response.json([{ ...rows[0], is_public: false }, rows[1]]));
-  const result = await readCreators({ handle: rows[0].handle }, live);
-  assert.deepEqual(result, { source: "amplify", creators: [] });
-  const list = await readCreators({}, live);
-  assert.deepEqual(list.creators.map((c) => c.handle), [rows[1].handle]);
+test("a private, malformed or unknown creator never appears at the requested URL", async () => {
+  const { tables } = market();
+  const { db } = database({ tables });
+  assert.deepEqual((await readCreators({ handle: "privada_ugc" }, { database: db })),
+    { source: "amplify", creators: [] });
+  assert.deepEqual((await readCreators({ handle: "ana/ugc" }, { database: db })),
+    { source: "amplify", creators: [] });
+  const list = await readCreators({}, { database: db });
+  assert.deepEqual(list.creators.map((creator) => creator.handle), ["ana_ugc"]);
 });
 
 test("an empty live catalog stays empty", async () => {
-  const live = backend(() => Response.json([]));
-  assert.deepEqual(await readCreators({}, live), { source: "amplify", creators: [] });
+  const { db } = database({ tables: { creators: [] } });
+  assert.deepEqual(await readCreators({}, { database: db }), { source: "amplify", creators: [] });
 });
 
-test("an incomplete configuration, invalid data or a failed request never enables demo mode", async () => {
-  for (const config of [
-    { url: "http://127.0.0.1:3001" },
-    { key: "hpk_v1.local" },
-    backend(() => Response.json([{ ...rows[0], tier: "missing" }])),
-    backend(() => Response.json({ message: "Unavailable" }, { status: 503 })),
-    backend(() => { throw new Error("Offline"); }),
-  ]) {
-    assert.deepEqual(await readCreators({}, config), { source: "error" });
-  }
-});
-
-test("a retry can load live data after a temporary failure", async () => {
-  let attempts = 0;
-  const live = backend(() => ++attempts === 1
-    ? Response.json({}, { status: 503 })
-    : Response.json(rows));
-  assert.equal((await readCreators({}, live)).source, "error");
-  const retried = await readCreators({}, live);
+test("invalid data or a failed query never enables demo mode and is not cached", async () => {
+  const bad = database({ tables: { creators: [{ id: randomUUID(), username: "ana_ugc", status: "active" }] } });
+  assert.deepEqual(await readCreators({}, { database: bad.db }), { source: "error" });
+  assert.deepEqual(await readCreators({}, { url: "http://127.0.0.1:3001" }), { source: "error" });
+  assert.deepEqual(await readCreators({}, { key: "hpk_v1.local" }), { source: "error" });
+  const { tables } = market();
+  const failing = database({ tables, fail: { once: true } });
+  assert.deepEqual(await readCreators({}, { database: failing.db }), { source: "error" });
+  const retried = await readCreators({}, { database: failing.db });
   assert.equal(retried.source, "amplify");
-  assert.deepEqual(retried.creators, (await readCreators({}, {})).creators);
+  assert.equal(retried.creators.length, 1);
+});
+
+test("handle availability sees creators of every status, not only public ones", async () => {
+  assert.deepEqual(await readHandleAvailability("mariana-fit", {}), { source: "demo", taken: true });
+  assert.deepEqual(await readHandleAvailability("unknown-handle", {}), { source: "demo", taken: false });
+  const { tables } = market();
+  const { db } = database({ tables });
+  assert.deepEqual(await readHandleAvailability("privada_ugc", { database: db }), { source: "amplify", taken: true });
+  assert.deepEqual(await readHandleAvailability("nadie_ugc", { database: db }), { source: "amplify", taken: false });
+  const broken = database({ tables, fail: {} });
+  assert.deepEqual(await readHandleAvailability("ana_ugc", { database: broken.db }), { source: "error", taken: false });
 });

@@ -32,9 +32,10 @@ async function outcomes(cases) {
     do $cases$
     declare
       failed text; other uuid;
-      period uuid := (select id from periods order by created_at desc limit 1);
+      -- now() is the start of this transaction: other files add their own rows at the same time.
+      period uuid := (select id from periods where created_at = now());
       contract uuid := (select contract_id from periods where id = period);
-      subscription uuid := (select subscription_id from subscription_charges order by created_at desc limit 1);
+      subscription uuid := (select subscription_id from subscription_charges where created_at = now());
       bonus uuid := (select id from referral_bonuses where qualifying_period_id = period);
       movement uuid := (select movement_id from movement_allocations where obligation_id = period);
       bill uuid := (select id from breakdowns where period_id = period and kind = 'charge');
@@ -132,7 +133,11 @@ test("the database refuses what would break money, contracts and records", async
     allocate_more: [allocate(1, "processing"), overdrawn],
     movement_without_date: [`insert into money_movements (kind, amount_cents, currency, status, stripe_object_id, idempotency_key)
       values ('charge', 1, 'MXN', 'succeeded', 'ch_none', 'key_none');`, "23514 money_movements_succeeded_has_date"],
-    // A breakdown is replaced once, with known line types.
+    // One first breakdown per Period and kind, and a breakdown is replaced once, with known line types.
+    first_charge_again: [`insert into breakdowns (period_id, kind, currency, total_cents) values (period, 'charge', 'MXN', 0);`,
+      "23505 breakdowns_first_per_period_kind_key"],
+    first_settlement_again: [`insert into breakdowns (period_id, kind, currency, total_cents) values (period, 'settlement', 'MXN', 0);`,
+      "23505 breakdowns_first_per_period_kind_key"],
     replace_breakdown: [`insert into breakdowns (period_id, kind, currency, total_cents, supersedes_id) values (period, 'settlement', 'MXN', 0, pay);`, "ok"],
     replace_again: [`insert into breakdowns (period_id, kind, currency, total_cents, supersedes_id) values (period, 'settlement', 'MXN', 0, pay);`,
       "23505 breakdowns_supersedes_id_key"],

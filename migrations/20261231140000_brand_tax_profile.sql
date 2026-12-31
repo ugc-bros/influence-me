@@ -1,7 +1,7 @@
--- Datos fiscales de la Marca: guardado y borrado atómico al cambiar de país.
+-- The Brand's Tax data: saved, and deleted atomically when the country changes.
 --
--- Ambas funciones apartan la fila de brands con FOR UPDATE para que guardar los
--- Datos fiscales y cambiar de país a la vez nunca deje datos de otro país.
+-- Both functions lock the brands row with FOR UPDATE, so saving the Tax data and
+-- changing the country at once never leaves data of another country.
 
 CREATE FUNCTION public.set_brand_tax_profile(
     target_brand_id uuid,
@@ -57,8 +57,8 @@ BEGIN
 END
 $$;
 
--- Edita la Marca y, si cambia entre México y otro país, borra sus Datos fiscales
--- en la misma transacción. Entre dos países extranjeros los conserva.
+-- Edits the Brand and, if it changes between Mexico and another country, deletes its
+-- Tax data in the same transaction. Between two foreign countries it keeps them.
 CREATE FUNCTION public.update_brand(target_brand_id uuid, changes jsonb)
 RETURNS TABLE (outcome text, saved jsonb)
 LANGUAGE plpgsql SET search_path = '' AS $$
@@ -88,6 +88,7 @@ BEGIN
                website_url     = CASE WHEN changes ? 'website_url'     THEN changes->>'website_url'     ELSE b.website_url END,
                category        = CASE WHEN changes ? 'category'        THEN changes->>'category'        ELSE b.category END,
                description     = CASE WHEN changes ? 'description'     THEN changes->>'description'     ELSE b.description END,
+               logo_file_key   = CASE WHEN changes ? 'logo_file_key'   THEN changes->>'logo_file_key'   ELSE b.logo_file_key END,
                country         = CASE WHEN changes ? 'country'         THEN changes->>'country'         ELSE b.country END,
                charge_currency = CASE WHEN changes ? 'charge_currency' THEN changes->>'charge_currency' ELSE b.charge_currency END,
                onboarding_step = CASE WHEN changes ? 'onboarding_step' THEN changes->>'onboarding_step' ELSE b.onboarding_step END,

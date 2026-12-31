@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, FileText } from "lucide-react";
+import { useQueryState } from "nuqs";
 import { toast } from "sonner";
 import { Loading } from "@/app/onboarding/CreatorParts";
 import type { Loaded } from "@/components/BrandPage";
@@ -21,6 +22,9 @@ import home from "./brand/home.module.css";
 import hub from "./brand/hub.module.css";
 import styles from "./CreatorOpportunities.module.css";
 import { Checking } from "./SampleOnly";
+import { CanvasDeliverables } from "./CanvasDeliverables";
+import { ContractDeliverables } from "./ContractDeliverables";
+import { ContractPeriods } from "./ContractPeriods";
 
 /** A contract with the name of its campaign and, for the brand, of its creator. */
 type Row = Contract & { title: string; creator?: string };
@@ -87,9 +91,13 @@ export function ContractsView({ party }: { party: Party }) {
   return (
     <div className={hub.page}>
       <PageHeader title={es ? "Contratos" : "Contracts"} />
-      {account.kind === "signed-in" && (party === "brand"
-        ? <BrandContracts key={account.id} account={account} />
-        : <Contracts key={account.id} party="creator" owner={account.id} load={loadMine} />)}
+      {account.kind === "signed-in" && (
+        <Suspense fallback={<Checking />}>
+          {party === "brand"
+            ? <BrandContracts key={account.id} account={account} />
+            : <Contracts key={account.id} party="creator" owner={account.id} load={loadMine} />}
+        </Suspense>
+      )}
       {account.kind === "error" && <Loading code="session" what={["your account", "tu cuenta"]} onRetry={() => window.location.reload()} />}
       {(account.kind === "signed-out" || account.kind === "demo") && (
         <div className={hub.empty}>
@@ -123,7 +131,8 @@ function Contracts({ party, owner, load }: { party: Party; owner: string; load: 
     staleTime: 0,
     gcTime: 0,
   });
-  const [openId, setOpenId] = useState<string | null>(null);
+  // The query string opens the contract, so a link from the Home can reach it.
+  const [openId, setOpenId] = useQueryState("contract");
   const code = isFetching ? undefined : data?.code;
 
   if (code === "not_creator") {
@@ -252,6 +261,15 @@ function Detail({ contract, party, onChanged, onClose }: {
               <p className={styles.drawerParagraph}>
                 {es ? `Del ${dayOf(contract.starts_on)} al ${dayOf(contract.ends_on)}` : `From ${dayOf(contract.starts_on)} to ${dayOf(contract.ends_on)}`}
               </p>
+            )}
+            {contract.kind === "classic" && !["pending_signature", "cancelled"].includes(contract.status) && (
+              <ContractDeliverables contract={contract} party={party} />
+            )}
+            {contract.kind === "canvas" && !["pending_signature", "cancelled"].includes(contract.status) && (
+              <CanvasDeliverables contract={contract} party={party} />
+            )}
+            {!["pending_signature", "cancelled"].includes(contract.status) && (
+              <ContractPeriods contract={contract} party={party} />
             )}
             <div className={styles.drawerSection}>
               <h3 className={styles.drawerOverline}>{es ? "Firmas" : "Signatures"}</h3>

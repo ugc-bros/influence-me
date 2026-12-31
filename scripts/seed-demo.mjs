@@ -229,10 +229,10 @@ begin
         day := (array[-5, 0, 1, 2])[i];
         insert into obligations (obligation_kind) values ('period') returning id into period;
         insert into periods (id, contract_id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents,
-            validated_pay_cents, validated_at, objection_deadline, settled_at)
+            validated_pay_cents, validated_at, objection_deadline, settled_at, creator_had_rfc)
           select period, contract, 'video', i, first_day, today + day, case when done then 'settled' else 'funded' end, (item->>'price')::int,
             case when done then (item->>'price')::int end, case when done then now() - interval '5 days' end,
-            case when done then now() - interval '3 days' end, case when done then now() - interval '3 days' end
+            case when done then now() - interval '3 days' end, case when done then now() - interval '3 days' end, false
             from (select i = 1 as done) x;
         insert into deliverables (contract_id, period_id, sequence, due_at, status, validation)
           values (contract, period, i, now() + day * interval '1 day', (array['approved', 'submitted', 'pending', 'pending'])[i],
@@ -257,12 +257,13 @@ begin
         to_day := from_day + case i % 5 when 4 then 1 else 6 end;
         insert into obligations (obligation_kind) values ('period') returning id into period;
         insert into periods (id, contract_id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents,
-            validated_pay_cents, validated_at, objection_deadline, settled_at)
+            validated_pay_cents, validated_at, objection_deadline, settled_at, creator_had_rfc)
           select period, contract, 'week', i + 1, first_day + from_day, first_day + to_day, state, pay,
             case when state in ('settled', 'validated') then pay end,
             case when state in ('settled', 'validated') then ended end,
             case when state in ('settled', 'validated') then ended + interval '2 days' end,
-            case when state = 'settled' then ended + interval '2 days' end
+            case when state = 'settled' then ended + interval '2 days' end,
+            case when state = 'scheduled' then null else false end
             from (select case when to_day < 73 then 'settled' when to_day = 73 then 'validated' when from_day <= 74 then 'funded' else 'scheduled' end as state,
               (item->>'price')::int / 30 * (to_day - from_day + 1) as pay, now() + (to_day - 74) * interval '1 day' as ended) x;
         for k in from_day..to_day loop

@@ -109,6 +109,9 @@ function connect(token?: string, signal?: AbortSignal) {
 
 const awsCredentialsProvider = fromNodeProviderChain();
 
+/** Where Stripe sends a person back. */
+export const appOrigin = (request: Request) => process.env.ONSET_APP_ORIGIN ?? new URL(request.url).origin;
+
 /** Skips row policies. Filter every query by the verified user, and never return this client's errors. */
 export function serverDatabase() {
   return createClient(backend().url, { awsCredentialsProvider, global: noStore() });
@@ -168,14 +171,34 @@ export async function requireSession(request: Request, { pendingTerms = false } 
 
 type SessionState = { status: string; terms_pending: boolean; is_admin: boolean };
 
-/** Like requireSession, for Admins only. Sensitive actions also need a sign-in in the last 10 minutes. */
-export async function requireAdmin(request: Request, { sensitive = false } = {}) {
+/**
+ * Like requireSession, for Admins only. With a permission, any of the Admin's Staff roles must
+ * grant it. Sensitive actions also need a sign-in in the last 10 minutes.
+ */
+export async function requireAdmin(
+  request: Request,
+  { sensitive = false, permission }: { sensitive?: boolean; permission?: string } = {},
+) {
   const session = await requireSession(request);
   if (!session.isAdmin) throw new ApiError(403, "not_admin", "Esta acción es solo para Admins.");
+  if (permission && !await hasStaffPermission(session.userId, permission)) {
+    throw new ApiError(403, "permission_required", "Tu rol no permite esta acción.");
+  }
   if (sensitive && !session.recentlyIdentified) {
     throw new ApiError(403, "identification_required", "Vuelve a identificarte para continuar.");
   }
   return session;
+}
+
+/** Whether any Staff role of the Admin grants the permission. */
+async function hasStaffPermission(userId: string, permission: string) {
+  const roles = serverData(await serverDatabase().from("staff_member_roles")
+    .select("role_id").eq("staff_user_id", userId)) as { role_id: string }[] | null;
+  if (!roles?.length) return false;
+  const granted = serverData(await serverDatabase().from("staff_role_permissions")
+    .select("permission_key").in("role_id", roles.map(({ role_id }) => role_id))
+    .eq("permission_key", permission)) as { permission_key: string }[] | null;
+  return (granted?.length ?? 0) > 0;
 }
 
 /** Records the use of an Admin session, or ends it after 30 idle minutes or 8 hours. */

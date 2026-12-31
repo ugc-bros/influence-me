@@ -48,12 +48,15 @@ const website = "Escribe una dirección web válida, con http:// o https://.";
 const websiteAddress = textField(2048, website).pipe(z.url({ protocol: /^https?$/ }));
 const category = "Escribe una categoría de hasta 80 caracteres.";
 const description = "La descripción lleva hasta 500 caracteres.";
+// Its folder and its file are checked by the route, once it knows the Brand.
+const logo = "Ese logo no está entre los archivos de tu Marca.";
 
 export const brandShape = z.object({
   name: string,
   website_url: string,
   category: string,
   description: string,
+  logo_file_key: string,
   country: string,
   charge_currency: string,
   onboarding_step: string,
@@ -64,6 +67,7 @@ export const brandRules = z.object({
   website_url: erasable(websiteAddress, website),
   category: erasable(textField(80, category), category),
   description: erasable(textField(500, description), description),
+  logo_file_key: erasable(textField(200, logo), logo),
   country: country.nullish(),
   charge_currency: currency.nullish(),
   onboarding_step: step.nullish(),

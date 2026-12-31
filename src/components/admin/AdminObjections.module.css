@@ -1,0 +1,153 @@
+.section {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.body {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #343a57;
+}
+
+.deliverables {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.deliverable {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem 0.7rem;
+  border-radius: 13px;
+  border: 1px solid #ebf0fa;
+  background: #fafcff;
+}
+
+.deliverableHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+.deliverableDates {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #343a57;
+}
+
+.deliverableDates dd {
+  margin: 0.08rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.publicationLink {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.urlText {
+  color: #6b7593;
+  overflow-wrap: anywhere;
+}
+
+.resolveForm {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #eef2f9;
+}
+
+.notice {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #545f80;
+}
+
+.reidentify {
+  margin-top: 0.5rem;
+}
+
+.decisions {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.fieldset {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.fieldset legend {
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+  font-weight: 620;
+  color: var(--color-ink);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  border: 1px solid #e3e9f7;
+  background: #ffffff;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #343a57;
+  cursor: pointer;
+}
+
+.option:has(input:checked) {
+  border-color: var(--color-action);
+  background: #f3f6ff;
+}
+
+.option:has(:disabled) {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.option input {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+  accent-color: var(--color-action);
+}
+
+@media (max-width: 720px) {
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .option {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .option input {
+    margin-top: 0;
+  }
+}

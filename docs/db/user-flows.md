@@ -15,14 +15,15 @@ The three meet at the Contract: the Brand draws it up, the Creator fulfils it an
 The tables of the three journeys exist. With the API you can already:
 
 - sign in and accept the terms (step 1 of all three);
-- create and edit the Creator's profile, with their niches, social accounts, onboarding answers and private details (step 2, without portfolio or test videos);
+- create and edit the Creator's profile, with their niches, social accounts, onboarding answers, private details and portfolio videos (step 2, without test videos);
 - save and read their Tax data, and open, read and refresh their Payout account (step 3);
 - create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers, and propose and create its first Campaign as a draft (part of the Brand's step 2);
 - create more Campaigns as drafts, list, read and edit them, read the current Rate card, and publish, close and archive Campaigns (the Brand's step 5; publishing [does not need a Subscription or a card yet](contracts.md#status-of-a-campaign));
 - list the open Campaigns that a Creator's Level reaches, apply to one with a Price, and list one's own Candidacies (the Creator's steps 5 and 6, without answering Invitations and [without Verification yet](contracts.md#campaigns));
 - accept a Price, which draws up the Contract, and list, read and [sign](contracts.md#drawing-up-and-signing) Contracts (step 7 of both, without charging the Brand);
-- read the Deliverables and the Periods of a Contract, and a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing uploads Versions or moves money yet);
-- read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
+- read the Deliverables and the Periods of a Contract, upload the Versions of its Classic UGC Deliverables and decide them, record the Publications of its Canvas Deliverables, and read a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing moves money yet);
+- object to a validated Period, and resolve the Objection as an Admin (part of the Brand's step 8). Approving a funded video validates its Period, and resolving a won Objection recalculates the validated pay and issues a new settlement Breakdown; [no real Period reaches `funded` until there are charges](contracts.md#drawing-up-and-signing), and `validate_ended_weeks` is not called yet, so real Periods created through the API cannot be validated or objected to yet;
+- read the Plans and their prices, without signing in, save the Brand's card, and subscribe to a Plan, pause it, resume it or stop its renewal (the Brand's steps 2 and 3, without Tax documents).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
 
@@ -90,7 +91,7 @@ flowchart TD
 | 5. Publishes a Campaign | Writes the brief, the requirements, the minimum Level, the Add-ons and how many Creators it is looking for. The rate comes prefilled with the Level's standard price; the Brand cannot go below the floor and only goes up with the Brand bonus. | `campaigns`, `campaign_add_ons` |
 | 6. Chooses Creators | Accepts Applications or sends Invitations, up to the Plan's daily limit. It sees the amount that each Creator chose and accepts it or not, with no counteroffer. | `candidacies` |
 | 7. Signs and pays | Accepting the Price creates the Contract with what was agreed, copied from the Candidacy (the amount the Creator chose), the Campaign and the Rate card. The Brand signs it. When both sides have signed, the Brand is charged; [until there are charges](contracts.md#drawing-up-and-signing), it stays pending. | `contracts` and its `*_terms`, `contract_add_ons`, `signed_documents`, `periods`, `deliverables`, `breakdowns`, `money_movements`, `tax_documents` (`brand_fee_invoice`). |
-| 8. Reviews the Deliverables | Approves each video or asks for changes. It has 48 hours to object to a validated Period, including the View bonus. | `deliverable_versions.decision`, `deliverables`, `periods`. Objection: `objections`, `objection_deliverables` |
+| 8. Reviews the Deliverables | Approves each video or asks for changes. Approving a `funded` video validates its Period and opens 48 hours to object; a `week` validates when its last day passes. It has 48 hours to object to a validated Period, including the View bonus. | `deliverable_versions.decision`, `deliverables`, `periods`, `breakdowns` (the settlement). Objection: `objections`, `objection_deliverables` |
 | 9. Rates | Rates the Creator at the end of the Contract. | `reviews` |
 | Replacement | If the Creator abandons, a new Contract is drawn up with another one, and the first one's Holdback is discounted to the Brand in the replacement's first week. | `contracts.replaces_contract_id`, `money_movements` (`transfer_reversal`), `breakdown_lines` (`holdback_discount`) |
 
@@ -127,7 +128,7 @@ The `plan` step is the proposal for a Campaign. It is not the **Plan** of the Su
 It needs a current Rate card, and only accepts the Add-ons that have a percentage in it. The Brand can ask for 1 to 100 Creators.
 
 - **Fixed fee.** Charged once per Creator when the Rate card charges it at the Level for a Contract of one video. The Brand's Fee is not calculated on it.
-- **Processing.** 4.5% of everything else in the budget, Fixed fee included, plus MXN 3 per charge. A Creator has one charge in Classic UGC and 5 in a month of Canvas, [one per week](contracts.md#contract_canvas_terms).
+- **Processing.** 4.5% of everything else in the budget, Fixed fee included, plus MXN 3 per video in Classic UGC or per charge in Canvas (5 in a month, [one per week](contracts.md#contract_canvas_terms)).
 
 For example, one Bronze Creator in Classic UGC without Add-ons, with a standard price of 600.00, a Fixed fee of 49.00 and a Fee of 10%:
 
@@ -165,7 +166,7 @@ flowchart LR
 | --- | --- | --- |
 | Sign in | Being active staff | Reads `staff_members` and writes `admin_sessions` |
 | Verify Creators | `creator.verify` | `creators.status` (`active` or back to `onboarding`), `creator_level_changes` (`reason = initial`), `creator_test_videos.reviewed_by`, `reviewed_at` and `review_note` |
-| Resolve Objections | `objection.resolve` | `objections`, `objection_deliverables.upheld`, `deliverables.validation`, `breakdowns`, `money_movements` |
+| Resolve Objections | `objection.resolve` | `objections`, `objection_deliverables.upheld`, `deliverables.validation`, `periods` and, when the Brand wins in a `video` or `week`, a new settlement in `breakdowns`. Money movements are still pending with the charges |
 | Issue Warnings | `warning.issue` | `warnings`, `creator_level_changes` |
 | Review Justified days | `justified_day.review` | `justified_days.status` and `reviewed_by`. If accepted: `periods` and `contracts.ends_on`. Only the ones with evidence; the others are accepted on their own. |
 | Resolve Appeals | `appeal.resolve` | `appeals`, `warnings.status → overturned`, `creator_level_changes` (`reason = appeal`) |

@@ -1,18 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, Clapperboard, Clock3, Copy, FileText, Landmark, Megaphone, Send, Sparkles, Store, Wallet } from "lucide-react";
+import { ArrowRight, Check, Clapperboard, Clock3, Copy, FileText, Landmark, Megaphone, Send, Sparkles, Store, UploadCloud, Wallet } from "lucide-react";
 import { Loading } from "@/app/onboarding/CreatorParts";
 import type { Loaded } from "@/components/BrandPage";
 import { callApi } from "@/lib/api-client";
 import { kinds, pesos } from "@/lib/brand-onboarding";
 import type { Campaign } from "@/lib/campaign-form";
 import {
-  bonusText, earnings, upcoming, type Payout, type Period, type ReferredBrand, type Work,
+  bonusText, changesRequested, earnings, lateWithoutChanges, upcoming,
+  type Brand, type HomeContract, type Payout, type Period, type ReferredBrand, type Work,
 } from "@/lib/creator-home";
-import { waitsFor, type Contract } from "@/lib/contract-view";
+import { waitsFor } from "@/lib/contract-view";
 import type { Text } from "@/lib/creator-onboarding";
 import { useLocale } from "@/lib/i18n";
 import { payoutTexts } from "@/lib/payout-state";
@@ -20,12 +22,13 @@ import type { Account } from "@/lib/use-account";
 import hub from "./brand/hub.module.css";
 import styles from "./CreatorDashboard.module.css";
 import { usePayoutAccount } from "./CreatorPayoutAccount";
+import { CreatorPublicPageCard } from "./CreatorPublicPageCard";
 
 type Mine = {
-  creator: { display_name: string; username: string };
+  creator: { display_name: string; username: string; status: string };
   candidacies: { id: string; campaign_id: string; status: string; campaign: Campaign }[];
   campaigns: Campaign[];
-  contracts: Contract[];
+  contracts: HomeContract[];
   payouts: Payout[];
   referrals: { referral_code: string; brands: ReferredBrand[] };
 };
@@ -61,9 +64,9 @@ async function load(): Promise<Loaded<Data>> {
   for (const [index, [deliverables, periods]] of answers.entries()) {
     if (!deliverables.data) return { code: deliverables.code };
     if (!periods.data) return { code: periods.code };
-    const { id, candidacy_id } = active[index];
+    const { id, candidacy_id, brand } = active[index];
     const title = mine.data.candidacies.find((candidacy) => candidacy.id === candidacy_id)?.campaign.title ?? "";
-    works.push({ id, title, ...deliverables.data, ...periods.data });
+    works.push({ id, title, brand, ...deliverables.data, ...periods.data });
   }
   return {
     data: {
@@ -109,7 +112,8 @@ export function CreatorHomeLive({ account }: { account: Account }) {
   const toSign = count(contracts, "pending_signature");
   const mySignature = contracts.filter((contract) => waitsFor(contract, "creator")).length;
   const due = upcoming(works, readAt);
-  const urgent = due.filter((deliverable) => deliverable.urgent).length;
+  const late = lateWithoutChanges(due).length;
+  const changes = changesRequested(works);
   const { paid, onTheWay, agreed } = earnings(payouts, works);
   const dayOf = (date: string) => new Date(date)
     .toLocaleDateString(es ? "es-MX" : "en-US", { weekday: "short", day: "numeric", month: "short" });
@@ -188,27 +192,31 @@ export function CreatorHomeLive({ account }: { account: Account }) {
                 )}
               </div>
               <ul className={styles.dayList}>
-                {due.slice(0, shown).map(({ id, title, sequence, status, due_at, urgent }) => (
-                  <li key={id} className={`${styles.postCard} ${styles.campaignCard} ${styles.still}`}>
-                    <span className={`${styles.kpiIcon} ${styles.kpiIconIndigo}`} aria-hidden="true"><Clapperboard size={18} /></span>
-                    <div className={styles.postBody}>
-                      <p className={styles.postCaption}>{title}</p>
-                      <div className={styles.postMeta}>
-                        <span className={styles.postTime}>
-                          <Clock3 size={12} aria-hidden="true" />
-                          <time dateTime={due_at}>{dayOf(due_at)}</time>
-                        </span>
-                        <span className={styles.metaDot} aria-hidden="true">·</span>
-                        <span className={styles.postBrand}>{`Video ${sequence}`}</span>
+                {due.slice(0, shown).map(({ id, contractId, title, brand, sequence, status, due_at, urgent }) => (
+                  <li key={id}>
+                    <Link href={`/app/creator/contracts?contract=${contractId}`} className={`${styles.postCard} ${styles.campaignCard}`}>
+                      <BrandThumb brand={brand} />
+                      <div className={styles.postBody}>
+                        <p className={styles.postCaption}>{title}</p>
+                        <div className={styles.postMeta}>
+                          <span className={styles.postBrand}>{brand.name}</span>
+                          <span className={styles.metaDot} aria-hidden="true">·</span>
+                          <span className={styles.postTime}>
+                            <Clock3 size={12} aria-hidden="true" />
+                            <time dateTime={due_at}>{dayOf(due_at)}</time>
+                          </span>
+                          <span className={styles.metaDot} aria-hidden="true">·</span>
+                          <span className={styles.postBrand}>{`Video ${sequence}`}</span>
+                        </div>
                       </div>
-                    </div>
-                    <div className={styles.postRight}>
-                      {urgent && (
-                        <span className={`${hub.chip} ${hub.chip_changes}`}>
-                          {status === "changes_requested" ? (es ? "Pide cambios" : "Changes requested") : (es ? "Atrasada" : "Late")}
-                        </span>
-                      )}
-                    </div>
+                      <div className={styles.postRight}>
+                        {urgent && (
+                          <span className={`${hub.chip} ${hub.chip_changes}`}>
+                            {status === "changes_requested" ? (es ? "Pide cambios" : "Changes requested") : (es ? "Atrasada" : "Late")}
+                          </span>
+                        )}
+                      </div>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -252,16 +260,27 @@ export function CreatorHomeLive({ account }: { account: Account }) {
         <aside className={`${styles.railColumn} ${styles.railSplit}`}>
           <section className={styles.railCard} aria-labelledby="home-today">
             <div className={styles.railCardHead}><h2 id="home-today">{es ? "Pendientes" : "Needs attention"}</h2></div>
-            {!payoutTask && !urgent && !mySignature && invitations.length === 0 && (
+            {!payoutTask && !late && changes.length === 0 && !mySignature && invitations.length === 0 && (
               <p className={styles.railNote}>{es ? "Todo al día. No tienes nada pendiente." : "All caught up. Nothing is waiting for you."}</p>
             )}
             <div className={`${styles.actionList} ${styles.actionWrap}`}>
-              {urgent > 0 && (
+              {changes.map(({ id, contractId, title, brand, sequence, version, comment }) => (
+                <Link key={id} href={`/app/creator/contracts?contract=${contractId}`} className={styles.actionRow}>
+                  <span className={`${styles.actionIcon} ${styles.iconBlue}`} aria-hidden="true"><UploadCloud size={16} /></span>
+                  <div className={styles.actionCopy}>
+                    <strong>{`${brand.name} · ${es ? `Subir V${version}` : `Upload V${version}`}`}</strong>
+                    <span>{`${title} · Video ${sequence}`}</span>
+                    {comment && <span className="line-clamp-3">{comment}</span>}
+                  </div>
+                  <ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" />
+                </Link>
+              ))}
+              {late > 0 && (
                 <a href="#home-deliveries" className={styles.actionRow}>
                   <span className={`${styles.actionIcon} ${styles.iconViolet}`} aria-hidden="true"><Clapperboard size={16} /></span>
                   <div className={styles.actionCopy}>
-                    <strong>{es ? `${urgent} ${urgent === 1 ? "entrega urgente" : "entregas urgentes"}` : `${urgent} urgent ${urgent === 1 ? "delivery" : "deliveries"}`}</strong>
-                    <span>{es ? "Con atraso o con cambios pedidos." : "Late or with changes requested."}</span>
+                    <strong>{es ? `${late} ${late === 1 ? "entrega atrasada" : "entregas atrasadas"}` : `${late} late ${late === 1 ? "delivery" : "deliveries"}`}</strong>
+                    <span>{es ? "Ya pasó la fecha de entrega." : "Past the due date."}</span>
                   </div>
                   <ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" />
                 </a>
@@ -299,6 +318,8 @@ export function CreatorHomeLive({ account }: { account: Account }) {
             </div>
           </section>
 
+          <CreatorPublicPageCard username={creator.username} status={creator.status} />
+
           <section className={styles.railCard} aria-labelledby="home-referral">
             <div className={styles.railCardHead}><h2 id="home-referral">{es ? "Invita a una marca" : "Invite a brand"}</h2></div>
             <p className={styles.railNote}>
@@ -329,5 +350,33 @@ export function CreatorHomeLive({ account }: { account: Account }) {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** The logo of a brand, or its initial when there is none or it does not load. */
+function BrandThumb({ brand }: { brand: Brand }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const logo = brand.logo_url;
+  if (logo && logo !== failed) {
+    return (
+      // A signed URL to storage, so the image optimiser cannot fetch it.
+      <Image
+        src={logo}
+        alt=""
+        width={48}
+        height={48}
+        unoptimized
+        className="w-full aspect-square rounded-xl object-cover bg-subtle"
+        onError={() => setFailed(logo)}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="w-full aspect-square rounded-xl grid place-items-center bg-action-tint text-action text-sm font-semibold"
+    >
+      {[...brand.name.trim()][0]?.toUpperCase() ?? ""}
+    </span>
   );
 }

@@ -20,6 +20,7 @@ import { callApi } from "@/lib/api-client";
 import { useLocale } from "@/lib/i18n";
 import type { Account } from "@/lib/use-account";
 import { PageHeader } from "./brand/bits";
+import { VideoViewer } from "./VideoViewer";
 import hub from "./brand/hub.module.css";
 import styles from "./CreatorPortfolioLive.module.css";
 
@@ -447,6 +448,10 @@ function VideoCard({
             </a>
           )}
         </div>
+      )}
+
+      {!editing && video.video_asset_id && (
+        <VideoViewer path={`${path}/${video.id}/video`} label={`${video.brand_name} · ${video.product_name}`} es={es} />
       )}
 
       {editing && (

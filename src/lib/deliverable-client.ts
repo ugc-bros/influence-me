@@ -104,8 +104,8 @@ export function recordPublication(deliverableId: string, input: {
   return api<Publication>(`/api/v1/deliverables/${deliverableId}/publication`, input);
 }
 
-/** Reads the video of a Version, part by part, for a signed-in party of the Contract. */
-export async function loadDeliverableVideo(versionId: string, signal?: AbortSignal) {
+/** Reads a private video, part by part, from an API path that takes `part`. */
+export async function loadVideoParts(path: string, signal?: AbortSignal) {
   const session = await getAmplifyBrowserClient()?.auth.getSession();
   const token = session?.data.session?.access_token;
   if (!token) throw new DeliverableError("unauthenticated");
@@ -113,7 +113,7 @@ export async function loadDeliverableVideo(versionId: string, signal?: AbortSign
   let total = 0;
   let type = "";
   for (let offset = 0; offset === 0 || offset < total; offset += videoPartBytes) {
-    const response = await fetch(`/api/v1/deliverable-versions/${versionId}/video?part=${parts.length}`, {
+    const response = await fetch(`${path}?part=${parts.length}`, {
       headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal,
     });
     if (!response.ok) {

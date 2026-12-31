@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Play, RefreshCw, UploadCloud, X } from "lucide-react";
+import { Check, RefreshCw, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, ButtonAccentIcon, OnsetButton } from "@/components/ui";
 import { callApi } from "@/lib/api-client";
@@ -10,7 +10,6 @@ import type { Contract, Party } from "@/lib/contract-view";
 import {
   DeliverableError,
   decideDeliverableVersion,
-  loadDeliverableVideo,
   uploadDeliverableVersion,
   type Decision,
   type DeliverableRow,
@@ -22,6 +21,7 @@ import type { Text } from "@/lib/creator-onboarding";
 import { reasonLabel } from "@/lib/objection-view";
 import hub from "./brand/hub.module.css";
 import styles from "./ContractDeliverables.module.css";
+import { VideoViewer } from "./VideoViewer";
 
 const failed = () => ({ data: undefined, code: "internal" });
 
@@ -102,14 +102,6 @@ const errors: Record<string, Text> = {
   invalid_decision_comment: [
     "Write a comment to request changes.",
     "Escribe un comentario para pedir cambios.",
-  ],
-  video_not_found: [
-    "The video of this Version is not available.",
-    "El video de esta Versión no está disponible.",
-  ],
-  video_unavailable: [
-    "The video could not be loaded. Try again.",
-    "No se pudo cargar el video. Inténtalo de nuevo.",
   ],
   unauthenticated: ["Sign in again to continue.", "Inicia sesión de nuevo para continuar."],
   internal: [
@@ -383,7 +375,8 @@ function DeliverableCard({
                   {version.decision_comment}
                 </p>
               )}
-              <VersionVideo version={version} es={es} />
+              <VideoViewer path={`/api/v1/deliverable-versions/${version.id}/video`}
+                label={es ? "Video de la Versión" : "Version video"} es={es} />
             </li>
           ))}
         </ol>
@@ -485,68 +478,5 @@ function DeliverableCard({
         </div>
       )}
     </article>
-  );
-}
-
-function VersionVideo({ version, es }: { version: DeliverableVersion; es: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className={styles.videoBlock}>
-      <button
-        type="button"
-        className={styles.videoToggle}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? <X size={14} aria-hidden="true" /> : <Play size={14} fill="currentColor" aria-hidden="true" />}
-        <span>{open ? es ? "Ocultar video" : "Hide video" : es ? "Ver video" : "View video"}</span>
-      </button>
-      {open && <VersionPlayer versionId={version.id} es={es} />}
-    </div>
-  );
-}
-
-function VersionPlayer({ versionId, es }: { versionId: string; es: boolean }) {
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    let objectUrl = "";
-    loadDeliverableVideo(versionId, controller.signal)
-      .then((blob) => {
-        if (controller.signal.aborted) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) {
-          setError(e instanceof DeliverableError ? e.code : "video_unavailable");
-        }
-      });
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [versionId]);
-
-  if (error) return <Alert tone="error">{errorText(error, es)}</Alert>;
-  if (!url) {
-    return (
-      <p role="status" className={styles.note}>
-        {es ? "Cargando video..." : "Loading video..."}
-      </p>
-    );
-  }
-  return (
-    <div className={styles.playerWrap}>
-      <video
-        className={styles.video}
-        controls
-        playsInline
-        src={url}
-        aria-label={es ? "Video de la Versión" : "Version video"}
-        onError={() => setError("video_unavailable")}
-      />
-    </div>
   );
 }

@@ -1,9 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { ApiError, changedColumns, parseInput, queryData, readBody, requireSession, route, serverDatabase, wholeBody } from "@/lib/api";
+import { ApiError, callServer, changedColumns, parseInput, queryData, readBody, requireSession, route, serverDatabase, wholeBody } from "@/lib/api";
 import { profile, profileFields, requireCreator, savedProfile } from "@/lib/creator";
 import { profileRules, profileShape } from "@/lib/creator-input";
 
 const body = wholeBody(profileShape);
+const refusals: Record<string, [number, string]> = {
+  already_creator: [409, "Ya tienes un perfil de Creadora."],
+  already_brand_member: [409, "Tu cuenta es de una Marca. Entra con otra para crear tu perfil de Creadora."],
+  username_taken: [409, "Ese nombre de usuario ya está tomado. Elige otro."],
+};
 
 /** 50 random bits. A repeated code is so unlikely that it is enough for the database to refuse it. */
 function newReferralCode() {
@@ -13,26 +18,28 @@ function newReferralCode() {
 export const POST = route(async (request) => {
   const { userId, db } = await requireSession(request);
   // Read as the caller, so a session that has ended is refused before writing.
-  const memberships = queryData(
-    await db.from("brand_members").select("id").eq("user_id", userId).limit(1),
-  );
-  // shortcut: a brand created at this same instant is missed; if it matters, create the
-  // profile in a function that locks the user.
-  if (memberships!.length) {
-    throw new ApiError(
-      409,
-      "already_brand_member",
-      "Tu cuenta es de una Marca. Entra con otra para crear tu perfil de Creadora.",
-    );
-  }
+  queryData(await db.from("users").select("id").eq("id", userId).single());
 
   const input = await readBody(request, body);
   const columns = changedColumns(parseInput(profileRules, {
     ...input, username: input.username ?? "", display_name: input.display_name ?? "",
   }));
-  const created = await serverDatabase().from("creators")
-    .insert({ ...columns, user_id: userId, referral_code: newReferralCode() }).select(profileFields).single();
-  return Response.json(savedProfile(created), { status: 201 });
+  const [{ outcome, saved }] = await callServer<{ outcome: string; saved: unknown }>("create_creator", {
+    account_id: userId,
+    new_username: columns.username,
+    new_display_name: columns.display_name,
+    new_country: (columns.country as string | null | undefined) ?? null,
+    new_state: (columns.state as string | null | undefined) ?? null,
+    new_languages: (columns.languages as string[] | undefined) ?? [],
+    new_tagline: (columns.tagline as string | null | undefined) ?? null,
+    new_bio: (columns.bio as string | null | undefined) ?? null,
+    new_referral_code: newReferralCode(),
+  });
+  if (outcome !== "saved") {
+    const [status, message] = refusals[outcome];
+    throw new ApiError(status, outcome, message);
+  }
+  return Response.json(saved, { status: 201 });
 });
 
 export const GET = route(async (request) => {

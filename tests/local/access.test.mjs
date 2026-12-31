@@ -7,7 +7,7 @@ import { anon, authAdmin, local, makeClient, ok, register, sql } from "./helpers
 // Rows each person of one market reads: [brand owner, brand member, creator].
 const both = [1, 1, 1], brand = [1, 1, 0], creator = [0, 0, 1];
 const visible = {
-  users: both, brands: brand, brand_members: [2, 2, 0], brand_tax_profiles: [1, 0, 0], brand_onboarding_answers: brand,
+  users: both, brands: brand, brand_members: [2, 2, 0], brand_member_invitations: [1, 0, 0], brand_tax_profiles: [1, 0, 0], brand_onboarding_answers: brand,
   // Two system roles and their eight permissions, plus the brand's own role.
   brand_roles: [3, 3, 2], brand_role_permissions: [9, 9, 8],
   creators: creator, creator_private_details: creator, creator_tax_profiles: creator, creator_payout_accounts: creator,
@@ -90,7 +90,7 @@ test("each table shows a person only the rows of their own brand or creator prof
   await t.test("internal columns stay on the server", async () => {
     for (const [who, table, column] of [
       [owner, "brands", "stripe_customer_id"], [owner, "rate_cards", "notes"], [owner, "document_signers", "ip"], [owner, "document_signers", "user_agent"],
-      [owner, "objections", "resolved_by"], [creator, "creator_payout_accounts", "disabled_reason"],
+      [owner, "objections", "resolved_by"], [owner, "brand_member_invitations", "responded_by"], [creator, "creator_payout_accounts", "disabled_reason"],
       [creator, "creator_test_videos", "review_note"], [creator, "warnings", "issued_by"],
     ]) await denied(who.from(table).select(column));
   });
@@ -114,6 +114,10 @@ test("each table shows a person only the rows of their own brand or creator prof
     await denied(owner.from("brand_onboarding_answers").insert(answers));
     await denied(owner.from("brand_onboarding_answers").update(answers).eq("brand_id", id));
     await denied(member.from("brand_members").update({ user_id: first[1].id }).eq("brand_id", id));
+    await denied(owner.from("brand_member_invitations").insert({
+      brand_id: id, email: "guest@example.com", role_id: randomUUID(), invited_by: first[0].id,
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+    }));
     await denied(creator.from("creators").update({ level: "gold" }).eq("user_id", first[2].id));
   });
 });
@@ -200,6 +204,21 @@ test("only the server runs its functions", async () => {
     ["validate_ended_weeks", {}],
     ["validated_pay_for", { checked_period_id: randomUUID() }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
+    ["create_creator", {
+      account_id: id, new_username: "ana_test", new_display_name: "Ana", new_country: null, new_state: null,
+      new_languages: [], new_tagline: null, new_bio: null, new_referral_code: "AAAAAAAAAA",
+    }],
+    ["list_brand_members", { target_brand_id: randomUUID() }],
+    ["list_brand_member_invitations", { target_brand_id: randomUUID() }],
+    ["create_brand_member_invitation", {
+      target_brand_id: randomUUID(), actor_user_id: id, target_email: "ana@example.com", target_role_key: "member",
+    }],
+    ["cancel_brand_member_invitation", {
+      target_brand_id: randomUUID(), actor_user_id: id, target_invitation_id: randomUUID(),
+    }],
+    ["list_my_member_invitations", { account_id: id }],
+    ["accept_brand_member_invitation", { account_id: id, target_invitation_id: randomUUID() }],
+    ["decline_brand_member_invitation", { account_id: id, target_invitation_id: randomUUID() }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,
     }],

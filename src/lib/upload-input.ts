@@ -33,7 +33,7 @@ export const uploadRules = z.discriminatedUnion("purpose", [
     checksum: sha256, content_type: z.enum(mediaType.options, chooseType),
   }),
   z.object({
-    purpose: z.literal("portfolio_video"), size: mebibytes(maxVideoBytes / 1024 / 1024),
+    purpose: z.enum(["portfolio_video", "test_video"]), size: mebibytes(maxVideoBytes / 1024 / 1024),
     checksum: sha256, content_type: z.enum(mediaType.options, chooseType),
   }),
 ]);
@@ -44,6 +44,7 @@ export const evidenceFolder = (contractId: string) => `contracts/${contractId}/e
 export const deliverableFolder = (contractId: string, deliverableId: string) =>
   `contracts/${contractId}/deliverables/${deliverableId}`;
 export const portfolioFolder = (creatorId: string) => `creators/${creatorId}/portfolio`;
+export const testVideoFolder = (creatorId: string) => `creators/${creatorId}/test-videos`;
 
 export const documentFolder = (contractId: string) => `contracts/${contractId}/document`;
 

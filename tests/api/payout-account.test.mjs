@@ -42,11 +42,21 @@ test("a creator opens their payout account, resumes its setup and ends up able t
   assert.equal(links.filter((link) => link.account === id).length, 2);
   assert.ok(links.at(-1).return_url.endsWith("/app/creator/earnings?payout_account=return"));
 
+  const details = { legal_first_name: "Ana", legal_last_name: "García", birth_date: "1998-05-01" };
+  const saveDetails = (body) => call(ana, "/api/v1/me/creator/private-details", { method: "PUT", body });
+  const verified = async () => (await call(ana, "/api/v1/me/creator/review")).body.identity_verified_at !== null;
+  assert.equal((await saveDetails(details)).status, 200);
+  assert.equal((await post(ana, `${path}/sync`)).status, 200);
+  assert.equal(await verified(), false, "Stripe still asks for data");
+
   finish(id);
   const synced = await post(ana, `${path}/sync`);
   assert.equal(synced.status, 200);
   assert.deepEqual([synced.body.details_submitted, synced.body.transfers_status, synced.body.payouts_enabled], [true, "active", true]);
   assert.deepEqual((await call(ana, path)).body, synced.body);
+  // An active account verifies the identity, which fixes the legal name.
+  assert.equal(await verified(), true);
+  refused(await saveDetails({ ...details, legal_first_name: "Eva" }), 409, "identity_verified");
 });
 
 test("simultaneous calls open one account", async () => {

@@ -30,7 +30,7 @@ type Candidacy = {
   campaign: Campaign;
 };
 type Band = { min: number; max: number } | null;
-type Data = { campaigns: Campaign[]; candidacies: Candidacy[]; level: CreatorTier; card?: RateCard };
+type Data = { campaigns: Campaign[]; candidacies: Candidacy[]; level: CreatorTier; status: string; card?: RateCard };
 
 const statuses = {
   invited: ["Invitation", "Invitación"],
@@ -47,6 +47,7 @@ const refusals: Record<string, Text> = {
   campaign_not_open: ["This campaign no longer takes applications.", "Esta campaña ya no acepta postulaciones."],
   campaign_not_found: ["We could not find this campaign.", "No encontramos esta campaña."],
   level_not_met: ["Your level does not reach the minimum of this campaign.", "Tu nivel no alcanza el mínimo de esta campaña."],
+  creator_not_active: ["You can apply once your profile is approved.", "Podrás postularte cuando aprobemos tu perfil."],
   not_your_turn: ["You already answered this invitation.", "Ya respondiste esta invitación."],
   candidacy_not_waiting: ["This one no longer waits for an answer.", "Esta ya no espera respuesta."],
   candidacy_changed: ["It changed while you answered. Check it and try again.", "Cambió mientras respondías. Revísala e intenta de nuevo."],
@@ -70,14 +71,14 @@ async function load(): Promise<Loaded<Data>> {
   const [open, mine, creator, card] = await Promise.all([
     callApi<{ campaigns: Campaign[] }>("/api/v1/campaigns").catch(failed),
     callApi<{ candidacies: Candidacy[] }>("/api/v1/me/candidacies").catch(failed),
-    callApi<{ level: CreatorTier }>("/api/v1/me/creator").catch(failed),
+    callApi<{ level: CreatorTier; status: string }>("/api/v1/me/creator").catch(failed),
     callApi<RateCard>("/api/v1/rate-cards/current").catch(failed),
   ]);
   if (!open.data) return { code: open.code };
   if (!mine.data) return { code: mine.code };
   if (!creator.data) return { code: creator.code };
   // Without the card the form has no hint, and the API still checks the price.
-  return { data: { ...open.data, ...mine.data, level: creator.data.level, card: card.data } };
+  return { data: { ...open.data, ...mine.data, level: creator.data.level, status: creator.data.status, card: card.data } };
 }
 
 /** The prices the creator can ask for. Unknown when the campaign has an older rate card than the current one. */
@@ -109,6 +110,7 @@ export function LiveOpportunities({ account }: { account: Account }) {
   const loaded = data?.data;
   const code = isFetching ? undefined : data?.code;
 
+  const unverified = loaded?.status === "onboarding" || loaded?.status === "in_review";
   const mine = new Map(loaded?.candidacies.map((candidacy) => [candidacy.campaign_id, candidacy]));
   const rows = tab === "open" ? (loaded?.campaigns ?? []) : (loaded?.candidacies.map(({ campaign }) => campaign) ?? []);
   const shown = openId ? (loaded?.campaigns.find(({ id }) => id === openId) ?? mine.get(openId)?.campaign) : undefined;
@@ -154,9 +156,14 @@ export function LiveOpportunities({ account }: { account: Account }) {
               <Briefcase size={24} className={styles.emptyIcon} aria-hidden="true" />
               <h3>
                 {tab === "open"
-                  ? es ? "No hay campañas abiertas para tu nivel" : "There are no open campaigns for your level"
+                  ? unverified
+                    ? es ? "Verás las campañas cuando aprobemos tu perfil" : "You will see the campaigns once your profile is approved"
+                    : es ? "No hay campañas abiertas para tu nivel" : "There are no open campaigns for your level"
                   : es ? "Aún no te postulas a una campaña" : "You have not applied to a campaign yet"}
               </h3>
+              {tab === "open" && unverified && (
+                <Link href="/onboarding?role=creator" className={styles.primaryBtn}>{es ? "Ver mi registro" : "See my sign-up"}</Link>
+              )}
               {tab === "mine" && (
                 <button type="button" className={styles.primaryBtn} onClick={() => setTab("open")}>
                   {es ? "Ver campañas abiertas" : "See open campaigns"}

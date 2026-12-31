@@ -15,7 +15,8 @@ async function creatorNamed(display_name) {
   const { body } = await post(user, "/api/v1/me/creator", {
     username, display_name, state: "JAL", languages: ["es"], tagline: "Recetas", bio: "Cocino en casa.",
   });
-  await sql(`insert into creator_niches (creator_id, niche_id) select '${body.id}', id from niches where key = 'food'`);
+  await sql(`insert into creator_niches (creator_id, niche_id) select '${body.id}', id from niches where key = 'food';
+    update creators set status = 'active' where id = '${body.id}'`);
   return { ...user, username, creatorId: body.id };
 }
 
@@ -88,7 +89,8 @@ test("a brand finds a creator and shares a brief with them once", async (t) => {
     const id = creator.creatorId;
     for (const [change, back] of [
       ["update creators set bio = null", "update creators set bio = 'Cocino en casa.'"],
-      ["update creators set status = 'suspended'", "update creators set status = 'onboarding'"],
+      ...["onboarding", "in_review", "suspended"].map((status) =>
+        [`update creators set status = '${status}'`, "update creators set status = 'active'"]),
     ]) {
       await sql(`${change} where id = '${id}'`);
       assert.deepEqual(await find(brand, creator.username), []);

@@ -177,6 +177,25 @@ When a Brand switches its `country` between `MX` and another country, its `brand
 
 ## Creators
 
+### Verification
+
+How a Creator goes from `onboarding` to `active`. The functions `submit_creator_for_review` and `review_creator` apply these rules, and lock the Creator so that two calls at once leave one result.
+
+**Submitting** (`onboarding` → `in_review`) needs all of this:
+
+- a complete profile: country (and state, in Mexico), tagline, bio, languages, at least one active niche and one social account, the private details, and the `goal` and `plan` answers. The Tax data are optional;
+- a validated identity (`creator_private_details.identity_verified_at`);
+- test video `1`, or the academy certificate.
+
+**The identity** is validated when Stripe leaves the Payout account with its setup finished, transfers `active` and nothing due. The trigger `creator_payout_accounts_verify_identity` fills the date, and so does saving the private details if the account was ready first. From then on the legal name and the birth date cannot change. It is not undone if Stripe asks for more data later. Two limits: Stripe does not return the name it checked, so nobody compares it with the legal name; and only a Creator in Mexico can open a Payout account, so the others cannot submit yet.
+
+**Deciding** needs the `creator.verify` permission, and nobody decides on their own profile. Each submission is decided once:
+
+- approved: `active`, at Bronze, with the first row of `creator_level_changes` (`reason = initial`). The note is optional and only the staff reads it;
+- rejected: back to `onboarding`, with a required note that the Creator reads (`creator_private_details.review_note`). They can correct and submit again, without a limit.
+
+Both evaluate the test videos and write `admin_audit_log` (`creator.approved` or `creator.rejected`). Only an `active` Creator sees open Campaigns, applies and appears in the list of the Brands. A Candidacy that already existed continues.
+
 ### `creators`
 
 The Creator's public profile. Nothing in this table is private.
@@ -188,6 +207,7 @@ The Creator's public profile. Nothing in this table is private.
 | `display_name` | `text` | Name with the initial of the surname, with accents. |
 | `level` | `text` | `bronze`, `silver`, `gold`. Current Level. |
 | `status` | `text` | `onboarding`, `in_review`, `active`, `suspended`, `banned`. It becomes `in_review` when they submit their profile for review: they need a complete profile, an identity validated by Stripe, and their test video or the academy certificate. An Admin approves them (`active`, starting at Bronze) or rejects them (back to `onboarding`). `banned` is the permanent ban: for a step 5 Warning, or for fraud. |
+| `submitted_at` | `timestamptz?` | When they last submitted their profile for review. It orders the Verification queue. |
 | `suspended_until` | `timestamptz?` | End of the 90-day suspension of a step 4 Warning. Null if they are not suspended. |
 | `country` | `text?` | ISO 3166-1 alpha-2 code of the country they live in. Null if they have not said it. |
 | `state` | `text?` | Mexican state, as its ISO 3166-2:MX code (`JAL`, `CMX`); never the city. Only needed if `country` is `MX`. |
@@ -220,11 +240,13 @@ Test videos that the Creator records when signing up, with a sample brief. They 
 | `video_asset_id` | `text` | Key of the video in file storage. |
 | `reviewed_by` | `text?` | → `users`. The Admin who evaluated it. Null until someone does. |
 | `reviewed_at` | `timestamptz?` | |
-| `review_note` | `text?` | What the reviewer saw. |
+| `review_note` | `text?` | The note of the decision. The Creator cannot read this column: a rejection reaches them in `creator_private_details.review_note`. |
 
 Rules:
 
 - Submitting a profile for review needs video `1`, or the academy certificate (`creators.academy_certified_at`).
+- It can only be uploaded or replaced in `onboarding`. A new video erases the evaluation of the previous one.
+- The `video_asset_id` is a key under `onset/creators/{creatorId}/test-videos/`, uploaded with purpose `test_video`.
 - Uploading the video does not grant verification. The Admin who reviews the profile grants it: in that same review they evaluate the video and fill in `reviewed_by`, `reviewed_at` and `review_note` (`creator.verify` permission).
 
 ### `creator_private_details`
@@ -238,7 +260,8 @@ Data that never appears in public. Primary key: `creator_id`.
 | `birth_date` | `date` | To check that they are 18: the API compares it with `business_date(now())`. |
 | `phone` | `text?` | 10 digits if it is from Mexico, or `+` and its country code. The API stores it without spaces or hyphens. |
 | `city` | `text?` | Up to 100 characters. |
-| `identity_verified_at` | `timestamptz?` | When Stripe validated their identity. Required to submit the profile for review. |
+| `identity_verified_at` | `timestamptz?` | When their identity was [validated](#verification) through the Payout account. Required to submit the profile for review. |
+| `review_note` | `text?` | Why their last submission was rejected; the Creator reads it. Null if none was, or once approved. |
 
 ### `creator_tax_profiles`
 
@@ -379,7 +402,7 @@ Separate from the Brand roles. If they shared tables, a mistake when assigning a
 | --- | --- | --- |
 | `staff_roles` | `key`, `name` | Starts with `support`, `finance`, `superadmin`. |
 | `staff_permissions` | `key` (primary key), `description` | `creator.verify`, `objection.resolve`, `warning.issue`, `appeal.resolve`, `justified_day.review`, `rate_card.publish`, `tax_data.read`, `impersonate`, `staff.manage`. |
-| `staff_role_permissions` | `role_id`, `permission_key` | Composite primary key. `support` and `superadmin` have `objection.resolve`; which role gets each of the others is still undefined. |
+| `staff_role_permissions` | `role_id`, `permission_key` | Composite primary key. `support` and `superadmin` have `objection.resolve` and `creator.verify`; which role gets each of the others is still undefined. |
 | `staff_member_roles` | `staff_user_id`, `role_id`, `granted_by`, `granted_at` | Granting or removing a role also goes to the audit log. |
 
 ### `impersonation_sessions` 🔒

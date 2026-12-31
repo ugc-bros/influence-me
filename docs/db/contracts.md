@@ -51,7 +51,7 @@ The API accepts an Offered rate from the lower limit to the standard price of th
 
 Only a draft can be edited. A draft belongs to its Brand: a Creator with a Candidacy reads the Campaign only once it is published.
 
-An open Campaign has `visibility = 'open'` and `status = 'published'`. Besides its Brand, the Creators whose Level reaches `min_level` read it, unless they are suspended or banned. Temporary, until Verification exists: a Creator who is not `active` yet reads them and applies too.
+An open Campaign has `visibility = 'open'` and `status = 'published'`. Besides its Brand, the Creators whose Level reaches `min_level` read it and apply, if they are [`active`](identity.md#verification).
 
 #### Status of a Campaign
 

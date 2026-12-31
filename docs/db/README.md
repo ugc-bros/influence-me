@@ -58,9 +58,10 @@ Almost every business rule goes in the application's code. Postgres applies the 
 | --- | --- | --- | --- |
 | The Allocations of a Movement never add up to more than the Movement. | `movement_allocations` | `movement_allocations_within_movement` | [money.md](money.md#trigger-allocations-never-exceed-the-movement) |
 | Every Obligation has its subtype row. Checked at `COMMIT`, not at `INSERT`. | `obligations`, `periods`, `subscription_charges`, `referral_bonuses` | `obligations_has_subtype`, `periods_keep_obligation_subtype`, `subscription_charges_keep_obligation_subtype`, `referral_bonuses_keep_obligation_subtype` | [money.md](money.md#trigger-every-obligation-has-its-subtype) |
+| An active Payout account validates the Creator's identity. It fills a column and refuses nothing. | `creator_payout_accounts` | `creator_payout_accounts_verify_identity` | [identity.md](identity.md#verification) |
 | The admin audit log is never edited or deleted. | `admin_audit_log` | `admin_audit_log_immutable`, `admin_audit_log_no_truncate` | [identity.md](identity.md#trigger-the-audit-log-is-never-edited-or-deleted) |
 
-Each trigger has a `COMMENT ON` in the database, fails with a constraint name of its own and has a test that tries to break its rule, in `tests/local/rules.test.mjs`. Add a new one to this table first.
+Each trigger has a `COMMENT ON` in the database and, if it refuses something, fails with a constraint name of its own and has a test that tries to break its rule, in `tests/local/rules.test.mjs`. Add a new one to this table first.
 
 Only the server runs these functions. The ones that save do it all or nothing and answer with an `outcome` that the route turns into an error code:
 
@@ -77,7 +78,7 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `current_rate_card` | The [current Rate card](catalog.md#rate_cards-), with its Level rates and its Add-ons. |
 | `create_campaign`, `update_draft_campaign` | Create a Campaign as a draft, or change one that is still a draft, together with its Add-ons. |
 | `publish_campaign`, `close_campaign`, `archive_campaign` | [Change the status of a Campaign](contracts.md#status-of-a-campaign), if it is in the right one. Publishing also checks the Brand, its Subscription and the limit of open Campaigns; archiving expires the Candidacies that wait. |
-| `apply_to_campaign` | Creates the [Application](contracts.md#candidacies) of a Creator to an open Campaign, if their Level reaches it, their Price is inside their band and they have no Candidacy in it. |
+| `apply_to_campaign` | Creates the [Application](contracts.md#candidacies) of a Creator to an open Campaign, if they are `active`, their Level reaches it, their Price is inside their band and they have no Candidacy in it. |
 | `contract_draft` | What a Candidacy that waits for the Brand would agree, with the current template. Saves nothing: the route writes the document with it. |
 | `accept_candidacy` | Accepts the Price and [draws up the Contract](contracts.md#drawing-up-and-signing) with its terms, Periods, Deliverables and document, if what the document says is still what would be agreed. |
 | `sign_contract` | Signs a Contract for one side, if it could start. The second signature makes it `active`. |
@@ -93,10 +94,13 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `validated_pay_for` | The shared formula for a validated pay: agreed pay times valid Deliverables over all Deliverables of the Period. Used by `validate_period` and `resolve_objection`. |
 | `build_first_campaign` | Creates the first Campaign as a draft and finishes the onboarding, unless the Brand already finished it. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
-| `listed_creators` | The Creators that a Brand can choose from: complete profile (the state only counts in Mexico), not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |
+| `listed_creators` | The Creators that a Brand can choose from: `active`, with a complete profile (the state only counts in Mexico). Also returns their code, which the routes never send. |
 | `set_creator_niches`, `set_creator_social_accounts` | Replace the whole list. |
 | `create_portfolio_video`, `update_portfolio_video` | Add or change a [portfolio video](identity.md#portfolio): at most 24 per Creator, ordered by `position`, with at least one file or link. |
-| `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age, and the Tax data. |
+| `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age and without changing a [validated identity](identity.md#verification), and the Tax data. |
+| `save_creator_test_video` | Saves or replaces a [test video](identity.md#creator_test_videos), if the Creator is in `onboarding`. |
+| `submit_creator_for_review` | Moves a Creator to `in_review`, if they meet [every requirement](identity.md#verification). |
+| `review_creator` | [Approves or rejects](identity.md#verification) once a profile in review, evaluates its test videos, records the initial Level and writes the audit log. Nobody decides on their own. |
 
 There is one view, [`current_breakdowns`](money.md#the-current_breakdowns-view): the current Breakdowns, without the ones that a correction replaced. Reports read from it, never from `breakdowns`.
 

@@ -577,14 +577,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className={styles.sidebarFooter}>
-          {isAdmin && (
-            <Link href="/admin/refunds" className={styles.navItem}>
+          {isAdmin && [
+            { href: "/admin/objections", name: es ? "Admin · Objeciones" : "Admin · Objections" },
+            { href: "/admin/refunds", name: es ? "Admin · Reembolsos" : "Admin · Refunds" },
+          ].map(({ href, name }) => (
+            <Link key={href} href={href} className={styles.navItem}>
               <span className={styles.navItemLeft}>
                 <ShieldCheck size={16} aria-hidden="true" />
-                <span>{es ? "Admin · Reembolsos" : "Admin · Refunds"}</span>
+                <span>{name}</span>
               </span>
             </Link>
-          )}
+          ))}
           {isCreator ? (
             <>
               <Link

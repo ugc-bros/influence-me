@@ -4,6 +4,7 @@ import { ApiError, callServer, queryData, type requireSession } from "@/lib/api"
 import { findMember, isUuid, requirePermission } from "@/lib/brand";
 import { candidacyChanged } from "@/lib/candidacies";
 import { type ContractDraft, writeContract } from "@/lib/contract-document";
+import type { Objection, ObjectionReason } from "@/lib/objections";
 import { readLegalText } from "@/lib/terms";
 import { deliverableFolder, documentFolder, fileKey, isInFolder } from "@/lib/upload-input";
 import { fromStorage } from "@/lib/uploads";
@@ -12,6 +13,7 @@ type Session = Awaited<ReturnType<typeof requireSession>>;
 export type ContractContext = { params: Promise<{ contractId: string }> };
 export type DeliverableContext = { params: Promise<{ deliverableId: string }> };
 export type VersionContext = { params: Promise<{ versionId: string }> };
+export type PeriodContext = { params: Promise<{ periodId: string }> };
 
 const documentFields = "status,sha256,completed_at,template_version_id,file_key,document_signers(party,method,signed_at)";
 const fields =
@@ -230,14 +232,71 @@ export async function decideDeliverableVersion(
   return readVersion(db, versionId);
 }
 
-// Without frozen_until_limit, which is an internal limit.
-const periodFields = "id,period_kind,sequence,starts_on,ends_on,status,agreed_pay_cents,validated_pay_cents," +
-  "validated_at,objection_deadline,settled_at,holdback_release_due_on,created_at,updated_at";
+// Without who raised or resolved an Objection. Its deliverables come by sequence.
+const objectionFields = "id,period_id,reason_code,description,status,created_at,resolved_at,resolution_note," +
+  "deliverables:objection_deliverables(deliverable_id,upheld,deliverables(sequence))";
 
-/** The periods of a contract, in order. */
+type ObjectionRow = Omit<Objection, "deliverables"> & {
+  deliverables: { deliverable_id: string; upheld: boolean | null; deliverables: { sequence: number } }[];
+};
+
+const objectionOf = ({ deliverables, ...objection }: ObjectionRow): Objection => ({
+  ...objection,
+  deliverables: deliverables.toSorted((a, b) => a.deliverables.sequence - b.deliverables.sequence)
+    .map(({ deliverable_id, upheld }) => ({ deliverable_id, upheld })),
+});
+
+// Without frozen_until_limit, which is an internal limit.
+// objections.period_id is unique, so the embedded Objection is one object, not a list.
+const periodFields = "id,period_kind,sequence,starts_on,ends_on,status,agreed_pay_cents,validated_pay_cents," +
+  "validated_at,objection_deadline,settled_at,holdback_release_due_on,created_at,updated_at," +
+  `objection:objections(${objectionFields})`;
+
+/** The periods of a contract, in order, each with its Objection or null. */
 export async function listPeriods(db: Session["db"], contractId: string) {
   const { id } = await readContract(db, contractId);
-  return queryData(await db.from("periods").select(periodFields).eq("contract_id", id).order("sequence"));
+  const rows = queryData(await db.from("periods").select(periodFields).eq("contract_id", id).order("sequence"));
+  return (rows as unknown as { objection: ObjectionRow | null }[])
+    .map(({ objection, ...period }) => ({ ...period, objection: objection && objectionOf(objection) }));
+}
+
+const objectionRefusals: Record<string, ApiError> = {
+  already_objected: new ApiError(409, "period_already_objected", "Este Periodo ya tiene una Objeción."),
+  not_validated: new ApiError(409, "period_not_validated", "Este Periodo todavía no se valida."),
+  window_closed: new ApiError(409, "objection_window_closed", "El plazo para objetar ya venció."),
+  invalid_reason: new ApiError(400, "invalid_reason_code", "Ese motivo no es de este tipo de Periodo."),
+  invalid_deliverables: new ApiError(400, "invalid_deliverable_ids",
+    "Nombra solo Entregas válidas de este Periodo o, en un bono, de las semanas de su Contrato."),
+};
+
+/** Objects to a validated Period as a Member of its Brand. Only once, within its deadline. */
+export async function raiseObjection(
+  session: Session,
+  periodId: string,
+  objection: { reason_code: ObjectionReason; description: string; deliverable_ids: string[] },
+) {
+  const { db, userId } = session;
+  const periodNotFound = () => new ApiError(404, "period_not_found", "No encontramos ese Periodo.");
+  const target = isUuid(periodId) ? queryData(await db.from("periods")
+    .select("id,contracts!inner(brand_id)").eq("id", periodId).maybeSingle()) : null;
+  if (!target) throw periodNotFound();
+  const { brand_id } = (target as unknown as { contracts: { brand_id: string } }).contracts;
+  if (!await findMember(db, brand_id, userId)) throw periodNotFound();
+  const [{ outcome, objection_id }] = await callServer<{ outcome: string; objection_id: string | null }>(
+    "raise_objection", {
+      objected_id: periodId, raiser_id: userId, objection_reason: objection.reason_code,
+      objection_description: objection.description, delivery_ids: objection.deliverable_ids,
+    },
+  );
+  if (outcome === "not_found") throw periodNotFound();
+  if (outcome !== "saved") {
+    const refusal = objectionRefusals[outcome];
+    if (!refusal) throw new Error(`Unexpected objection outcome: ${outcome}`);
+    throw refusal;
+  }
+  const row = queryData(await db.from("objections").select(objectionFields).eq("id", objection_id).maybeSingle());
+  if (!row) throw new Error(`Objection ${objection_id} was not found after saving it.`);
+  return objectionOf(row as unknown as ObjectionRow);
 }
 
 const acceptRefusals: Record<string, [code: string, message: string]> = {

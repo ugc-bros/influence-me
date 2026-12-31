@@ -302,7 +302,7 @@ When a Justified day is accepted:
 | `status` | `text` | `pending`, `submitted`, `changes_requested`, `approved`, `missed`, `excused`. |
 | `validation` | `text?` | `valid` or `invalid`. Filled in when validating. |
 | `validated_by` | `text?` | → `users`. Null if it was automatic. |
-| `invalid_reason` | `text?` | |
+| `invalid_reason` | `text?` | After an Objection resolved in the Brand's favor, its `reason_code`. |
 
 Which states each type of Contract uses:
 
@@ -313,7 +313,7 @@ Which states each type of Contract uses:
 
 In both types, `missed` is a Deliverable that did not arrive on time and `excused` is one that fell on a Justified day: it does not count and it moves.
 
-If the rounds of changes (`max_revision_rounds`) run out and the Brand still does not approve, there is no other round: it approves, or it opens an Objection with a reason from the Contract.
+If the rounds of changes (`max_revision_rounds`) run out and the Brand still does not approve, there is no other round: the last Version can only be approved. The approval opens the 48 hours to object, and that is when the Brand claims a reason from the Contract. Pending: nothing approves a Version on its own when its deadline passes.
 
 ### `deliverable_versions` 🔒
 
@@ -363,9 +363,9 @@ This table will grow the most: about 2 to 4 rows a day per Publication.
 
 | Column | Type | Note |
 | --- | --- | --- |
-| `period_id` | `uuid` | → `periods` |
+| `period_id` | `uuid` | → `periods`. Unique: a Period is objected to only once. |
 | `raised_by` | `text` | → `users` |
-| `reason_code` | `text` | A reason from the contract; "I didn't like it" is not an option. |
+| `reason_code` | `text` | A reason from the Contract, from the closed list below; "I didn't like it" is not an option. |
 | `description` | `text` | |
 | `status` | `text` | `open`, `upheld`, `rejected`. |
 | `resolved_by` | `text?` | → `users` |
@@ -373,6 +373,26 @@ This table will grow the most: about 2 to 4 rows a day per Publication.
 | `resolution_note` | `text?` | |
 
 `objection_deliverables` (`objection_id`, `deliverable_id`, `upheld?`) lists the Deliverables objected to and the result of each one. `upheld` is null while the Objection is open, true if the Admin sided with the Brand on that Deliverable and false if not.
+
+Reasons, by the kind of Period:
+
+| `reason_code` | Meaning | `video` | `week` | `bonus` |
+| --- | --- | --- | --- | --- |
+| `brief_not_met` | It does not meet the brief. | Yes | Yes | |
+| `late` | It arrived late. | Yes | Yes | |
+| `add_on_missing` | An agreed Add-on is missing. | Yes | Yes | |
+| `post_removed` | The Publication was deleted or is no longer public. | | Yes | Yes |
+| `invalid_views` | The views are not authentic. | | | Yes |
+
+The template of the Contract is still fictional and does not list them; the real one must.
+
+Raising one (`raise_objection`):
+
+- Any Member of the Brand can, while the Period is `validated` and before its `objection_deadline`. The Period becomes `objected` in the same transaction.
+- It names every Deliverable it objects to, all of them `valid`. The ones of a `week` or `video` belong to that Period. The ones of a `bonus` belong to the weeks of the same Contract and have a Publication.
+- There is one per Period, also after it is resolved, and it cannot be withdrawn.
+
+Nothing moves a Period to `validated` yet: that comes with the charges. Until then no real Period can be objected to.
 
 What happens to a Deliverable with `upheld` true depends on the Period objected to:
 
@@ -382,5 +402,7 @@ What happens to a Deliverable with `upheld` true depends on the Period objected 
 | `bonus` | The Publication of that Deliverable: its views should not count. | The views of that Publication stop counting for the View bonus. The Deliverable stays `valid` and its week is not touched. |
 
 The Objection becomes `upheld` if at least one of its Deliverables is, and `rejected` if none is.
+
+Resolving one (`resolve_objection`) happens only once. It decides every Deliverable objected to, writes the [audit log](identity.md#admin_audit_log-) and returns the Period to `validated` with the same `objection_deadline`: there are no other 48 hours. It does not calculate money. If the Brand wins anything, `periods.validated_pay_cents` becomes null, and [recalculating it](money.md#periods) and issuing the new Breakdown are pending.
 
 An Objection to a View bonus needs no other table: each Canvas Deliverable has a single Publication, so the `objection_deliverables` row says which one it is. The bonus is charged after resolving it, on the views that remained, so there is nothing to return.

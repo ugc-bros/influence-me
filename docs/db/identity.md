@@ -320,7 +320,7 @@ Access rules that the application applies, not the database:
 
 - An Admin is anyone with an active row in `staff_members`. The first one is inserted by hand in the database; the others are added with the `staff.manage` permission.
 - The staff signs in with the same methods as any User: Google, Apple or an email code.
-- Sensitive actions require having signed in within the last 10 minutes: resolving an Objection, publishing a Rate card, opening an Impersonation, reading Tax data and managing the staff. After that, the API rejects the action with an answer that the client recognizes, and the client asks the Admin to sign in again. `requireAdmin`, in `src/lib/api.ts`, already checks it; the Admin routes are pending.
+- Sensitive actions require having signed in within the last 10 minutes: resolving an Objection, publishing a Rate card, opening an Impersonation, reading Tax data and managing the staff. After that, the API rejects the action with an answer that the client recognizes, and the client asks the Admin to sign in again. `requireAdmin`, in `src/lib/api.ts`, already checks it, and also the permission of the action. Resolving an Objection uses both; the other sensitive routes are pending.
 - An Admin session is shorter than a normal User's (see [Access and sessions](#access-and-sessions)).
 
 **The first Admin.** They first sign in to the platform once, so that their User exists. Then, in the database:
@@ -332,7 +332,15 @@ WHERE lower(email) = lower('ana@example.com') AND status = 'active'
 RETURNING user_id;
 ```
 
-It must return one row; if it returns none, that email has no active User. They are recorded as added by themselves, because there is no other Admin yet. It takes effect immediately; if their Session was already past an Admin's limits, they have to sign in again. Staff roles are assigned separately, in `staff_member_roles`.
+It must return one row; if it returns none, that email has no active User. They are recorded as added by themselves, because there is no other Admin yet. It takes effect immediately; if their Session was already past an Admin's limits, they have to sign in again. Staff roles are assigned separately, in `staff_member_roles`. Without one, an Admin has no permissions. Until there is a route for it, also by hand:
+
+```sql
+INSERT INTO staff_member_roles (staff_user_id, role_id, granted_by)
+SELECT s.user_id, r.id, s.user_id
+  FROM staff_members s JOIN users u ON u.id = s.user_id, staff_roles r
+ WHERE lower(u.email) = lower('ana@example.com') AND r.key = 'support'
+RETURNING staff_user_id;
+```
 
 ### `staff_roles`, `staff_permissions`, `staff_role_permissions`, `staff_member_roles`
 
@@ -342,7 +350,7 @@ Separate from the Brand roles. If they shared tables, a mistake when assigning a
 | --- | --- | --- |
 | `staff_roles` | `key`, `name` | Starts with `support`, `finance`, `superadmin`. |
 | `staff_permissions` | `key` (primary key), `description` | `creator.verify`, `objection.resolve`, `warning.issue`, `appeal.resolve`, `justified_day.review`, `rate_card.publish`, `tax_data.read`, `impersonate`, `staff.manage`. |
-| `staff_role_permissions` | `role_id`, `permission_key` | Composite primary key. |
+| `staff_role_permissions` | `role_id`, `permission_key` | Composite primary key. `support` and `superadmin` have `objection.resolve`; which role gets each of the others is still undefined. |
 | `staff_member_roles` | `staff_user_id`, `role_id`, `granted_by`, `granted_at` | Granting or removing a role also goes to the audit log. |
 
 ### `impersonation_sessions` 🔒

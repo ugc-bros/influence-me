@@ -60,12 +60,20 @@ test("both parties of a contract read its deliverables and its periods, and nobo
 
   const { periods } = await read(mine.ana, path(contract, "periods"));
   assert.deepEqual(periods.map(({ sequence }) => sequence), [1, 2]);
-  const { created_at, updated_at, ...second } = periods[1];
+  assert.equal(periods[0].objection, null);
+  const { created_at, updated_at, objection, ...second } = periods[1];
   assert.ok(created_at && updated_at);
   assert.deepEqual(second, {
     id: period, period_kind: "video", sequence: 2, starts_on: "2026-11-02", ends_on: "2026-11-09", status: "scheduled",
     agreed_pay_cents: 60000, validated_pay_cents: null, validated_at: null, objection_deadline: null, settled_at: null,
     holdback_release_due_on: null,
+  });
+  // The fixture left its Objection on the Period, without who raised it.
+  const { id: objectionId, created_at: objected_at, ...objected } = objection;
+  assert.ok(objectionId && objected_at);
+  assert.deepEqual(objected, {
+    period_id: period, reason_code: "late", description: "Late", status: "open", resolved_at: null, resolution_note: null,
+    deliverables: [{ deliverable_id: deliverable, upheld: null }],
   });
 
   for (const [what, expected] of Object.entries({ deliverables: { deliverables }, periods: { periods } })) {

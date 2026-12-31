@@ -80,6 +80,8 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `submit_deliverable_version` | Adds the next Version of a Classic UGC Deliverable and leaves it `submitted`, if its Contract is active, it waits for a video and rounds remain. |
 | `decide_deliverable_version` | Writes the Brand's decision on a Version once and moves its Deliverable to `approved` (valid) or `changes_requested`, if the Contract is `active` or `paused`, the Version is the latest and the rounds allow it. |
 | `record_deliverable_publication` | Records the [Publication](contracts.md#publications) of a pending Canvas Deliverable and leaves it `submitted`, if the social account is the Creator's and of the same network, the link and date are valid and the post is not in another Deliverable. |
+| `raise_objection` | Creates the [Objection](contracts.md#objections-and-objection_deliverables) to a validated Period and leaves it `objected`, if its deadline has not passed, it has none yet, and the reason and the Deliverables are of that Period. |
+| `resolve_objection` | Decides each Deliverable of an Objection once, returns its Period to `validated` and writes the audit log. It moves no money. |
 | `build_first_campaign` | Creates the first Campaign as a draft and finishes the onboarding, unless the Brand already finished it. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `listed_creators` | The Creators that a Brand can choose from: complete profile (the state only counts in Mexico), not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |
@@ -156,7 +158,7 @@ The browser does write to these, under their own policies.
 
 The migrations insert `breakdown_line_types`, `add_on_types`, `plans` with the first version of each one and its prices, version 1 of the [Rate card](catalog.md#rate_cards-), `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` and `contract` templates with their version 1, which is fictional.
 
-An Admin will publish the next versions of the Rate card and of the Plans. The local seed `pnpm seed:demo` adds a fictional Rate card, with version 0. There are no rows in `staff_role_permissions`: which permissions each Staff role gets is still undefined.
+An Admin will publish the next versions of the Rate card and of the Plans. The local seed `pnpm seed:demo` adds a fictional Rate card, with version 0. In `staff_role_permissions`, only `objection.resolve` is assigned, to `support` and `superadmin`; which Staff role gets the other permissions is still undefined.
 
 ## Without a table yet
 

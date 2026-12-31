@@ -186,6 +186,12 @@ test("only the server runs its functions", async () => {
     ["decide_deliverable_version", {
       decided_id: randomUUID(), decider_id: id, version_decision: "approved", version_comment: null,
     }],
+    ["raise_objection", {
+      objected_id: randomUUID(), raiser_id: id, objection_reason: "late", objection_description: "", delivery_ids: [],
+    }],
+    ["resolve_objection", {
+      resolved_id: randomUUID(), admin_id: id, decisions: [], note: "", client_ip: "203.0.113.7", client_agent: "", call_id: "x",
+    }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

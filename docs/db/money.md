@@ -147,7 +147,7 @@ A subtype of Obligation: a stretch of a Contract with its own cycle of validatio
 | `starts_on`, `ends_on` | `date` | The Period's month, for the Ambassador discount, comes from `starts_on`. |
 | `status` | `text` | See the cycle below. |
 | `agreed_pay_cents` | `bigint` | Agreed pay of this Period, in MXN. In Canvas, the days of the week times the base divided by 30: an incomplete week is paid in proportion (see [contracts.md](contracts.md#contract_canvas_terms)). It includes this Period's share of the Add-ons. In a `bonus` Period it is 0: the bonus is known when the views are validated. |
-| `validated_pay_cents` | `bigint?` | Filled in when validating. |
+| `validated_pay_cents` | `bigint?` | Filled in when validating. An [Objection](contracts.md#objections-and-objection_deliverables) resolved in the Brand's favor sets it back to null, because the amount is no longer right. A `validated` Period with a null amount must not be released or charged: it is first recalculated, without the `invalid` Deliverables or, in a `bonus`, without the views of the Publications with `upheld` true, and its new settlement Breakdown is issued. That is pending, with the charges. |
 | `validated_at` | `timestamptz?` | |
 | `objection_deadline` | `timestamptz?` | Validation plus 48 hours. It applies to all three types of Period, `bonus` included. |
 | `settled_at` | `timestamptz?` | |
@@ -161,7 +161,7 @@ Cycle of `status`:
 | `scheduled` | Not charged yet. |
 | `charge_failed` | The charge did not go through; the Period does not start. |
 | `funded` | Charged and frozen in the Creator's account. |
-| `validated` | Validated; the 48-hour window is running. |
+| `validated` | Validated; the 48-hour window is running, or it passed and the Period waits to be released. An Objection returns here when resolved, with the same deadline. |
 | `objected` | There is an open Objection. |
 | `settled` | What was validated was released and the rest was returned. |
 | `cancelled` | The contract ended before it was charged. |

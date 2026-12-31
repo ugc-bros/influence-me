@@ -6,7 +6,7 @@ import { call } from "./call.mjs";
 export const post = (user, path, body) => call(user, path, { method: "POST", body });
 export const invite = (user, campaignId, creator_id) => post(user, `/api/v1/campaigns/${campaignId}/invitations`, { creator_id });
 
-/** A creator that a brand can choose: with a complete profile and a niche. */
+/** A creator that a brand can choose: verified, with a complete profile and a niche. */
 export async function creator() {
   const user = await register();
   await ok(user.client.from("profiles").insert({ role: "creator", display_name: "Ana" }));
@@ -14,7 +14,8 @@ export async function creator() {
   const { body } = await post(user, "/api/v1/me/creator", {
     username, display_name: "Ana", state: "JAL", languages: ["es"], tagline: "Recetas", bio: "Cocino en casa.",
   });
-  await sql(`insert into creator_niches (creator_id, niche_id) select '${body.id}', id from niches where key = 'food'`);
+  await sql(`insert into creator_niches (creator_id, niche_id) select '${body.id}', id from niches where key = 'food';
+    update creators set status = 'active' where id = '${body.id}'`);
   return { ...user, username, creatorId: body.id };
 }
 

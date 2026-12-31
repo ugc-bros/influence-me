@@ -15,11 +15,12 @@ The three meet at the Contract: the Brand draws it up, the Creator fulfils it an
 The tables of the three journeys exist. With the API you can already:
 
 - sign in and accept the terms (step 1 of all three);
-- create and edit the Creator's profile, with their niches, social accounts, onboarding answers, private details and portfolio videos (step 2, without test videos);
+- create and edit the Creator's profile, with their niches, social accounts, onboarding answers, private details, portfolio videos and test videos (step 2);
 - save and read their Tax data, and open, read and refresh their Payout account (step 3);
+- submit the profile for review, and approve or reject it as an Admin (step 4), also from the screens: the end of `/onboarding?role=creator` and `/admin/creators`;
 - create a Brand, list one's own, and edit its data, its onboarding step and its onboarding answers, and propose and create its first Campaign as a draft (part of the Brand's step 2);
 - create more Campaigns as drafts, list, read and edit them, read the current Rate card, and publish, close and archive Campaigns (the Brand's step 5; publishing [does not need a Subscription or a card yet](contracts.md#status-of-a-campaign));
-- list the open Campaigns that a Creator's Level reaches, apply to one with a Price, and list one's own Candidacies (the Creator's steps 5 and 6, without answering Invitations and [without Verification yet](contracts.md#campaigns));
+- list the open Campaigns that a Creator's Level reaches, apply to one with a Price, and list one's own Candidacies (the Creator's steps 5 and 6, without answering Invitations);
 - accept a Price, which draws up the Contract, and list, read and [sign](contracts.md#drawing-up-and-signing) Contracts (step 7 of both, without charging the Brand);
 - read the Deliverables and the Periods of a Contract, upload the Versions of its Classic UGC Deliverables and decide them, record the Publications of its Canvas Deliverables, and read a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing moves money yet);
 - object to a validated Period, and resolve the Objection as an Admin (part of the Brand's step 8). Approving a funded video validates its Period, and resolving a won Objection recalculates the validated pay and issues a new settlement Breakdown; [no real Period reaches `funded` until there are charges](contracts.md#drawing-up-and-signing), and `validate_ended_weeks` is not called yet, so real Periods created through the API cannot be validated or objected to yet;
@@ -53,7 +54,7 @@ flowchart TD
 | 1. Signs in | Signs in with Google, Apple or an email code, and accepts the terms. | `users`, `terms_acceptances` |
 | 2. Builds their profile | Says what they want the platform for and which plan interests them, chooses their username and fills in country, tagline, bio, niches, social accounts and portfolio. Records their test video with a sample brief, or enters with the academy certificate. | `creators` (`status = onboarding`), `creator_onboarding_answers`, `creator_private_details`, `creator_niches`, `social_accounts`, `portfolio_videos`, `creator_test_videos` |
 | 3. Tax data and Payout account | Gives their RFC (optional) and opens their Payout account in Stripe, where their bank account number (CLABE) lives. | `creator_tax_profiles`, `creators.has_rfc`, `creator_payout_accounts` |
-| 4. Submits for review | Submits once they have a complete profile, an identity validated by Stripe and a test video (or the academy certificate). An Admin reviews the profile and the video, and approves or rejects them. If rejected, they go back to building their profile. | `creators.status → in_review`. When approved: `→ active`, the first row of `creator_level_changes` (`reason = initial`, Bronze) and `creator_test_videos.reviewed_by`. When rejected: `→ onboarding`. |
+| 4. Submits for review | Submits once they have a complete profile, an identity [validated through the Payout account](identity.md#verification) and a test video (or the academy certificate). An Admin reviews the profile and the video, and approves or rejects them. If rejected, they read why, go back to building their profile and can submit again. | `creators.status → in_review`. When approved: `→ active`, the first row of `creator_level_changes` (`reason = initial`, Bronze) and `creator_test_videos.reviewed_by`. When rejected: `→ onboarding` and `creator_private_details.review_note`. |
 | 5. Looks for Campaigns | Sees the open Campaigns whose minimum Level they meet. | Only reads `campaigns` |
 | 6. Applies or answers | Applies, or answers an Invitation, with an amount they choose inside the band of their Level. That amount is what they get paid if the Brand accepts them; there is no counteroffer. | `candidacies` (`proposed_amount_cents`) |
 | 7. Signs the Contract | Signs the document that was drawn up when the Brand accepted. The second signature of the two starts the Contract. | `document_signers`, `signed_documents`, `contracts.status → active`, `candidacies.status → contracted`, and the dates of `periods` and `deliverables` |
@@ -165,7 +166,7 @@ flowchart LR
 | Action | Permission | Tables that change |
 | --- | --- | --- |
 | Sign in | Being active staff | Reads `staff_members` and writes `admin_sessions` |
-| Verify Creators | `creator.verify` | `creators.status` (`active` or back to `onboarding`), `creator_level_changes` (`reason = initial`), `creator_test_videos.reviewed_by`, `reviewed_at` and `review_note` |
+| Verify Creators | `creator.verify` | `creators.status` (`active` or back to `onboarding`), `creator_private_details.review_note`, `creator_level_changes` (`reason = initial`), `creator_test_videos.reviewed_by`, `reviewed_at` and `review_note` |
 | Resolve Objections | `objection.resolve` | `objections`, `objection_deliverables.upheld`, `deliverables.validation`, `periods` and, when the Brand wins in a `video` or `week`, a new settlement in `breakdowns`. Money movements are still pending with the charges |
 | Issue Warnings | `warning.issue` | `warnings`, `creator_level_changes` |
 | Review Justified days | `justified_day.review` | `justified_days.status` and `reviewed_by`. If accepted: `periods` and `contracts.ends_on`. Only the ones with evidence; the others are accepted on their own. |

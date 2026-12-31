@@ -211,8 +211,11 @@ test("private details are replaced as a whole and need 18 years", async () => {
 
   await sql(`update creator_private_details set identity_verified_at = now() where creator_id = '${user.profile.id}'`);
   const required = { legal_first_name: "Ana", legal_last_name: "García" };
-  const again = await put(user, privatePath, { ...required, birth_date: days.adult.slice(0, 10) });
-  assert.deepEqual(again.body, { ...required, birth_date: days.adult.slice(0, 10), phone: null, city: null });
+  for (const change of [{ legal_first_name: "Eva" }, { legal_last_name: "Ruiz" }, { birth_date: days.adult.slice(0, 10) }]) {
+    refused(await put(user, privatePath, { ...details, ...change }), 409, "identity_verified");
+  }
+  const again = await put(user, privatePath, { ...required, birth_date: details.birth_date });
+  assert.deepEqual(again.body, { ...required, birth_date: details.birth_date, phone: null, city: null });
   const [row] = await sql(`select identity_verified_at from creator_private_details where creator_id = '${user.profile.id}'`);
   assert.ok(row.identity_verified_at);
   assert.doesNotMatch(JSON.stringify((await call(user, creatorPath)).body), /García|legal|birth/);

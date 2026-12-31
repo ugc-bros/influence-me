@@ -58,7 +58,8 @@ async function api<T>(path: string, body?: object): Promise<T> {
 
 type UploadDetails =
   | { purpose: "deliverable_video"; deliverable_id: string }
-  | { purpose: "logo"; brand_id: string };
+  | { purpose: "logo"; brand_id: string }
+  | { purpose: "test_video" };
 
 /** Uploads a file through the signed upload, completes it and gives its key. */
 export async function uploadFile(details: UploadDetails, file: File, signal?: AbortSignal) {

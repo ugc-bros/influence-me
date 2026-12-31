@@ -119,6 +119,9 @@ test("each table shows a person only the rows of their own brand or creator prof
       expires_at: new Date(Date.now() + 86400000).toISOString(),
     }));
     await denied(creator.from("creators").update({ level: "gold" }).eq("user_id", first[2].id));
+    await denied(creator.from("creators").update({ status: "active" }).eq("user_id", first[2].id));
+    await denied(creator.from("creator_private_details").update({ identity_verified_at: "2026-01-01" }).neq("legal_first_name", ""));
+    await denied(creator.from("creator_test_videos").update({ video_asset_id: "other" }).eq("position", 1));
   });
 });
 
@@ -228,6 +231,11 @@ test("only the server runs its functions", async () => {
     ["set_creator_private_details", { profile_id: randomUUID(), first_name: "", last_name: "", born_on: "2000-01-01", new_phone: null, new_city: null }],
     ["set_creator_tax_profile", {
       profile_id: randomUUID(), new_rfc: "", new_curp: null, new_legal_name: "", new_tax_regime: "", new_zip_code: "",
+    }],
+    ["save_creator_test_video", { profile_id: randomUUID(), video_position: 1, video_key: "onset/video" }],
+    ["submit_creator_for_review", { profile_id: randomUUID() }],
+    ["review_creator", {
+      reviewed_id: randomUUID(), admin_id: id, approved: true, note: null, client_ip: "203.0.113.7", client_agent: "", call_id: "x",
     }],
     ["create_portfolio_video", { profile_id: randomUUID(), new_video: {} }],
     ["open_subscription_attempt", { subscribing_id: randomUUID(), chosen_plan_id: randomUUID(), chosen_months: 1, skip_trial: true }],

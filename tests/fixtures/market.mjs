@@ -13,8 +13,8 @@ begin
     select id, id || '@users.example', 'Test' from unnest(array[owner_id, member_id, creator_user, admin_id]) id
     on conflict (id) do nothing;
 
-  insert into public.creators (user_id, username, display_name, referral_code)
-    values (creator_user, 'ana_' || tag, 'Ana G.', 'ref-' || tag) returning id into creator;
+  insert into public.creators (user_id, username, display_name, status, referral_code)
+    values (creator_user, 'ana_' || tag, 'Ana G.', 'active', 'ref-' || tag) returning id into creator;
   insert into public.creator_test_videos (creator_id, position, video_asset_id, reviewed_by, review_note)
     values (creator, 1, 'video', admin_id, 'Internal note');
   insert into public.creator_private_details (creator_id, legal_first_name, legal_last_name, birth_date)

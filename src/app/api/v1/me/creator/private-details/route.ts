@@ -20,6 +20,9 @@ export const PUT = route(async (request) => {
     born_on: details.birth_date, new_phone: details.phone, new_city: details.city,
   });
   if (outcome === "invalid_birth_date") throw new ApiError(400, "invalid_birth_date", birthDate);
+  if (outcome === "identity_verified") {
+    throw new ApiError(409, "identity_verified", "Tu identidad ya está validada: tu nombre legal y tu fecha de nacimiento no cambian.");
+  }
   if (outcome === "underage") {
     throw new ApiError(400, "underage", "Para ser Creadora necesitas tener 18 años cumplidos.");
   }

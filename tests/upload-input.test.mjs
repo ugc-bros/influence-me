@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { deliverableFolder, evidenceFolder, fileKey, isDocument, isInFolder, portfolioFolder, stagingKey } from "../src/lib/upload-input.ts";
+import { deliverableFolder, evidenceFolder, fileKey, isDocument, isInFolder, portfolioFolder, stagingKey, testVideoFolder } from "../src/lib/upload-input.ts";
 
 test("a key belongs only to the folder it was uploaded to", () => {
   const [contract, deliverable, upload] = [randomUUID(), randomUUID(), randomUUID()];
@@ -22,6 +22,7 @@ test("a key belongs only to the folder it was uploaded to", () => {
   assert.ok(isInFolder(portfolioKey, portfolio));
   assert.equal(isInFolder(portfolioKey, portfolioFolder(randomUUID())), false);
   assert.equal(isInFolder(fileKey(evidenceFolder(contract), upload), portfolio), false);
+  assert.equal(isInFolder(portfolioKey, testVideoFolder(creator)), false, "a portfolio video is not a test video");
 });
 
 test("a document must start like its declared type", () => {

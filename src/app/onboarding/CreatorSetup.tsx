@@ -15,6 +15,7 @@ import { loadProfile, saveStep, type Loaded } from "./creator-api";
 import { nicheOptions, steps } from "./creator-options";
 import { CreatorFields } from "./CreatorFields";
 import { CreatorKit, KitBuild } from "./CreatorKit";
+import { CreatorReview } from "./CreatorReview";
 import { FocusOptions, Loading, PlanPicker, SetupFrame, SetupPhase, Shell, STEP_VARIANTS, Title, usePlanCurrency } from "./CreatorParts";
 import styles from "./CreatorOnboarding.module.css";
 
@@ -153,6 +154,7 @@ function CreatorSteps({ userId, initialCurrency, onSwitchToBrand, initial, catal
             </header>
           )}
           {!building && !key && <CreatorKit draft={saved} niches={niches} unsaved={unsaved} onOpen={(name) => go(stepKeys.indexOf(name))} />}
+          {!building && !key && exists && <CreatorReview userId={userId} draft={saved} />}
           {!building && key && (
             <form ref={form} onSubmit={submit} noValidate>
               <fieldset disabled={busy} className="grid min-w-0 gap-5">

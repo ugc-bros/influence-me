@@ -123,6 +123,18 @@ export function CreatorHomeLive({ account }: { account: Account }) {
     ? payoutTexts[payout.state].action !== undefined && payoutTexts[payout.state]
     : { title: ["We could not check your payout account", "No pudimos revisar tu cuenta de pago"], body: ["Open Payouts to try again.", "Abre Pagos para intentar de nuevo."] };
 
+  const signUpTasks: Record<string, { title: Text; body: Text }> = {
+    onboarding: {
+      title: ["Send your profile for review", "Envía tu perfil a revisión"],
+      body: ["You can apply to campaigns once it is approved.", "Podrás postularte a campañas cuando lo aprobemos."],
+    },
+    in_review: {
+      title: ["Your profile is under review", "Tu perfil está en revisión"],
+      body: ["You can apply to campaigns once it is approved.", "Podrás postularte a campañas cuando lo aprobemos."],
+    },
+  };
+  const signUpTask = signUpTasks[creator.status];
+
   const kpis: { label: Text; value: number | string; sub: Text; card: string; icon: string; Icon: typeof Send }[] = [
     {
       label: ["Applications", "Postulaciones"], value: pending, Icon: Send,
@@ -230,8 +242,10 @@ export function CreatorHomeLive({ account }: { account: Account }) {
             </div>
             {fresh.length === 0 && (
               <div className={hub.empty}>
-                <strong>{es ? "No hay campañas nuevas para tu nivel" : "No new campaigns for your level"}</strong>
-                <p>{es ? "Cuando una marca publique una, aparecerá aquí." : "When a brand publishes one, it will show up here."}</p>
+                <strong>{signUpTask
+                  ? es ? "Verás las campañas cuando aprobemos tu perfil" : "You will see the campaigns once your profile is approved"
+                  : es ? "No hay campañas nuevas para tu nivel" : "No new campaigns for your level"}</strong>
+                {!signUpTask && <p>{es ? "Cuando una marca publique una, aparecerá aquí." : "When a brand publishes one, it will show up here."}</p>}
               </div>
             )}
             <div className={styles.dayList}>
@@ -260,10 +274,20 @@ export function CreatorHomeLive({ account }: { account: Account }) {
         <aside className={`${styles.railColumn} ${styles.railSplit}`}>
           <section className={styles.railCard} aria-labelledby="home-today">
             <div className={styles.railCardHead}><h2 id="home-today">{es ? "Pendientes" : "Needs attention"}</h2></div>
-            {!payoutTask && !late && changes.length === 0 && !mySignature && invitations.length === 0 && (
+            {!signUpTask && !payoutTask && !late && changes.length === 0 && !mySignature && invitations.length === 0 && (
               <p className={styles.railNote}>{es ? "Todo al día. No tienes nada pendiente." : "All caught up. Nothing is waiting for you."}</p>
             )}
             <div className={`${styles.actionList} ${styles.actionWrap}`}>
+              {signUpTask && (
+                <Link href="/onboarding?role=creator" className={styles.actionRow}>
+                  <span className={`${styles.actionIcon} ${styles.iconViolet}`} aria-hidden="true"><Sparkles size={16} /></span>
+                  <div className={styles.actionCopy}>
+                    <strong>{signUpTask.title[lang]}</strong>
+                    <span>{signUpTask.body[lang]}</span>
+                  </div>
+                  <ArrowRight size={15} className={styles.rowArrow} aria-hidden="true" />
+                </Link>
+              )}
               {changes.map(({ id, contractId, title, brand, sequence, version, comment }) => (
                 <Link key={id} href={`/app/creator/contracts?contract=${contractId}`} className={styles.actionRow}>
                   <span className={`${styles.actionIcon} ${styles.iconBlue}`} aria-hidden="true"><UploadCloud size={16} /></span>

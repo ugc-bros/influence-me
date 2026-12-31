@@ -170,6 +170,10 @@ export function refusalOf(key: Key, code: string): Errors {
 }
 
 const refusals: Errors = {
+  identity_verified: [
+    "Your identity is already verified, so your legal name and date of birth cannot change.",
+    "Tu identidad ya está validada, así que tu nombre legal y tu fecha de nacimiento no pueden cambiar.",
+  ],
   already_creator: ["You already have a creator profile. Reload the page to see it.", "Ya tienes un perfil de Creadora. Recarga la página para verlo."],
   already_brand_member: [
     "This account belongs to a brand. Sign in with another email to create a creator profile.",

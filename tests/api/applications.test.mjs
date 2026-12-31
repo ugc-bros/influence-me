@@ -28,7 +28,7 @@ async function creator(level = "bronze") {
   });
   assert.equal(status, 201, JSON.stringify(body));
   const set = (changes) => sql(`update creators set ${changes} where id = '${body.id}'`);
-  await set(`level = '${level}'`);
+  await set(`level = '${level}', status = 'active'`);
   return { user, id: body.id, set };
 }
 
@@ -67,11 +67,7 @@ test("a creator sees the open campaigns that their level reaches", async () => {
   assert.deepEqual(await seen(), [silver.id, bronze.id], "the last published first");
   await ana.set("level = 'gold'");
   assert.deepEqual(await seen(), [gold.id, silver.id, bronze.id]);
-  for (const status of ["onboarding", "in_review", "active"]) {
-    await ana.set(`status = '${status}'`);
-    assert.equal((await seen()).length, 3, status);
-  }
-  for (const status of ["suspended", "banned"]) {
+  for (const status of ["onboarding", "in_review", "suspended", "banned"]) {
     await ana.set(`status = '${status}'`);
     assert.deepEqual(await seen(), [], status);
   }
@@ -143,7 +139,12 @@ test("only the creators who can read an open campaign apply to it", async () => 
   await ana.set("status = 'suspended'");
   await notFound(open);
   assert.equal(await outcome(ana.id, open.id, 45000), "suspended");
-  await ana.set("status = 'onboarding'");
+  for (const status of ["onboarding", "in_review"]) {
+    await ana.set(`status = '${status}'`);
+    await notFound(open);
+    assert.equal(await outcome(ana.id, open.id, 45000), "not_active");
+  }
+  await ana.set("status = 'active'");
 
   // What the database refuses if the campaign or the creator changes after the route read them.
   assert.equal(await outcome(ana.id, (await b.campaign({ min_level: "silver" })).id, 45000), "level_not_met");

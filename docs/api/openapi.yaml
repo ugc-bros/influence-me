@@ -415,6 +415,93 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`identity_verified`: the legal name and the birth date no longer change once the identity is validated."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/test-videos/{position}:
+    parameters:
+      - name: position
+        in: path
+        required: true
+        schema: { type: integer, enum: [1, 2] }
+    put:
+      tags: [Creator]
+      summary: Save a test video
+      description: Only while the Creator is in `onboarding`. It replaces the previous one and erases its evaluation. The first is required to submit the profile, unless they have the academy certificate; the second is optional.
+      operationId: setTestVideo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [video_asset_id]
+              properties:
+                video_asset_id: { type: string, description: "Key from `POST /api/v1/uploads/{uploadId}/complete` with purpose `test_video`." }
+      responses:
+        "200":
+          description: The test video.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [position, video_asset_id, updated_at]
+                properties:
+                  position: { type: integer, enum: [1, 2] }
+                  video_asset_id: { type: string }
+                  updated_at: { type: string, format: date-time }
+        "400":
+          description: "`invalid_position`. `invalid_video_asset_id`: it is not a test video of the caller or its file does not exist. `invalid_body`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`creator_not_onboarding`: the profile was already sent or decided."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/creator/submit-for-review:
+    post:
+      tags: [Creator]
+      summary: Submit the profile for review
+      description: Needs a complete profile (everything the onboarding asks for except the Tax data), an identity validated through the Payout account, and test video 1 or the academy certificate. After a rejection it can be submitted again, without a limit.
+      operationId: submitCreatorForReview
+      responses:
+        "200":
+          description: The Creator, with `status` `in_review`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Creator" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
+        "409":
+          description: "`creator_not_onboarding`: it was already sent or decided. `profile_incomplete`. `identity_not_verified`. `test_video_missing`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/me/creator/review:
+    get:
+      tags: [Creator]
+      summary: Read where the Verification is
+      operationId: getCreatorReview
+      responses:
+        "200":
+          description: Its state, what was already given and why the last submission was rejected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatorReview" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/CreatorForbidden" }
         "500": { $ref: "#/components/responses/Internal" }
 
   /api/v1/me/social-accounts:
@@ -775,6 +862,178 @@ paths:
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/admin/creators:
+    get:
+      tags: [Admin]
+      summary: List the Creators
+      description: "`status=in_review` is the Verification queue. Without private details or Tax data."
+      operationId: listCreatorsToReview
+      parameters:
+        - name: status
+          in: query
+          description: Without it, all of them.
+          schema: { type: string, enum: [onboarding, in_review, active, suspended, banned] }
+      responses:
+        "200":
+          description: Up to 200 Creators, the one that has waited longest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [creators]
+                properties:
+                  creators:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminCreator" }
+        "400":
+          description: "`invalid_status`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/admin/creators/{creatorId}/approve:
+    parameters:
+      - name: creatorId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Admin]
+      summary: Approve a Creator
+      description: "Needs the `creator.verify` permission. The Creator becomes `active` at Bronze, with the first row of their Level history. Recorded in the audit log."
+      operationId: approveCreator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                review_note: { type: [string, "null"], maxLength: 2000, description: Only the staff reads it. }
+      responses:
+        "200":
+          description: The Creator, with `status` `active`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminCreator" }
+        "400":
+          description: "`invalid_review_note` or `invalid_body`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_admin`. `permission_required`: no Staff role of the caller grants `creator.verify`. `own_profile`: it is the caller's own. `terms_pending`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`creator_not_found`: it does not exist or its identifier is not a UUID."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`creator_not_in_review`: it was already decided or was not submitted."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/admin/creators/{creatorId}/reject:
+    parameters:
+      - name: creatorId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Admin]
+      summary: Reject a Creator
+      description: "Needs the `creator.verify` permission. The Creator goes back to `onboarding`, reads the note and can submit again. Recorded in the audit log."
+      operationId: rejectCreator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [review_note]
+              properties:
+                review_note: { type: string, minLength: 1, maxLength: 2000, description: What to correct. The Creator reads it. }
+      responses:
+        "200":
+          description: The Creator, back to `status` `onboarding`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminCreator" }
+        "400":
+          description: "`invalid_review_note` or `invalid_body`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_admin`. `permission_required`: no Staff role of the caller grants `creator.verify`. `own_profile`: it is the caller's own. `terms_pending`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`creator_not_found`: it does not exist or its identifier is not a UUID."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`creator_not_in_review`: it was already decided or was not submitted."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/admin/creators/{creatorId}/test-videos/{position}/video:
+    parameters:
+      - name: creatorId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: position
+        in: path
+        required: true
+        schema: { type: integer, enum: [1, 2] }
+      - name: part
+        in: query
+        description: Which part to read, of 4 MiB each.
+        schema: { type: integer, minimum: 0, default: 0 }
+    get:
+      tags: [Admin]
+      summary: Read a test video
+      description: Needs the `creator.verify` permission. Ask for the parts in order until `X-Video-Bytes` is complete.
+      operationId: readTestVideo
+      responses:
+        "200":
+          description: A part of the video.
+          headers:
+            X-Video-Bytes:
+              description: The size of the whole video.
+              schema: { type: integer }
+          content:
+            video/*:
+              schema: { type: string, format: binary }
+        "400":
+          description: "`invalid_position`, or `invalid_part`: the video has no such part."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_admin`. `permission_required`: no Staff role of the caller grants `creator.verify`. `terms_pending`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`test_video_not_found`, or `video_not_found`: its file is not available."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/admin/objections:
     get:
       tags: [Admin]
@@ -1797,7 +2056,7 @@ paths:
     get:
       tags: [Campaigns]
       summary: List the open Campaigns for a Creator
-      description: The published Campaigns that accept Applications and whose minimum Level the Creator meets. Until Verification exists, every Creator who is not suspended or banned looks for work; those two get an empty list.
+      description: The published Campaigns that accept Applications and whose minimum Level the Creator meets. Empty until their profile is `active`.
       operationId: listOpenCampaigns
       responses:
         "200":
@@ -2097,7 +2356,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`not_creator`: the User has no Creator profile. `terms_pending`: the terms are not accepted yet. `level_not_met` or `creator_suspended`: the Creator changed while applying."
+          description: "`not_creator`: the User has no Creator profile. `terms_pending`: the terms are not accepted yet. `level_not_met`, `creator_suspended` or `creator_not_active`: the Creator changed while applying."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -2760,7 +3019,7 @@ paths:
     get:
       tags: [Brand]
       summary: Find Creators to choose from
-      description: Needs the `campaigns.manage` permission. Creators with a complete profile who are not suspended or banned, by username and 50 at most. Until Verification exists, they may be unverified.
+      description: Needs the `campaigns.manage` permission. Active Creators with a complete profile, by username and 50 at most.
       operationId: listBrandCreators
       parameters:
         - name: search
@@ -2870,7 +3129,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
+          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` or a `test_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -2918,7 +3177,7 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
-          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
+          description: "`permission_required`: a logo needs `brand.manage`. `not_creator`: a `portfolio_video` or a `test_video` needs a Creator profile. `terms_pending`: the terms are not accepted yet."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -3252,6 +3511,52 @@ components:
           description: Starts with `https://`.
         is_featured: { type: [boolean, "null"] }
         position: { type: [integer, "null"], minimum: 1, maximum: 1000, description: "`1` to `1000`." }
+    CreatorReview:
+      type: object
+      required: [status, submitted_at, academy_certified_at, identity_verified_at, review_note, test_videos]
+      properties:
+        status: { type: string, enum: [onboarding, in_review, active, suspended, banned] }
+        submitted_at: { type: [string, "null"], format: date-time }
+        academy_certified_at: { type: [string, "null"], format: date-time, description: The certificate replaces the test video. }
+        identity_verified_at: { type: [string, "null"], format: date-time }
+        review_note: { type: [string, "null"], description: Why the last submission was rejected. Null if none was or once approved. }
+        test_videos:
+          type: array
+          items:
+            type: object
+            required: [position, updated_at]
+            properties:
+              position: { type: integer, enum: [1, 2] }
+              updated_at: { type: string, format: date-time }
+    AdminCreator:
+      type: object
+      required: [id, username, display_name, status, level, country, state, languages, tagline, bio, academy_certified_at, submitted_at, niches, social_accounts, review_note, test_videos]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        status: { type: string, enum: [onboarding, in_review, active, suspended, banned] }
+        level: { type: string, enum: [bronze, silver, gold] }
+        country: { type: [string, "null"] }
+        state: { type: [string, "null"] }
+        languages: { type: array, items: { type: string } }
+        tagline: { type: [string, "null"] }
+        bio: { type: [string, "null"] }
+        academy_certified_at: { type: [string, "null"], format: date-time }
+        submitted_at: { type: [string, "null"], format: date-time }
+        niches: { type: array, items: { $ref: "#/components/schemas/CatalogItem" } }
+        social_accounts: { type: array, items: { $ref: "#/components/schemas/SocialAccount" } }
+        review_note: { type: [string, "null"], description: Why the last submission was rejected. }
+        test_videos:
+          type: array
+          items:
+            type: object
+            required: [position, updated_at, reviewed_at, review_note]
+            properties:
+              position: { type: integer, enum: [1, 2] }
+              updated_at: { type: string, format: date-time }
+              reviewed_at: { type: [string, "null"], format: date-time }
+              review_note: { type: [string, "null"] }
     PortfolioVideo:
       type: object
       required: [id, brand_name, product_name, format_id, sector_id, language, video_asset_id, source_url, verification, is_featured, position, contract_id, created_at, updated_at]
@@ -3641,16 +3946,16 @@ components:
       properties:
         purpose:
           type: string
-          enum: [logo, evidence, deliverable_video, portfolio_video]
-          description: "A `portfolio_video` takes no id: it needs a Creator profile and uses the caller."
+          enum: [logo, evidence, deliverable_video, portfolio_video, test_video]
+          description: "A `portfolio_video` or a `test_video` takes no id: it needs a Creator profile and uses the caller."
         brand_id: { type: string, format: uuid, description: Required for a `logo`. }
         contract_id: { type: string, format: uuid, description: Required for `evidence`. }
         deliverable_id: { type: string, format: uuid, description: Required for a `deliverable_video`. }
         content_type:
           type: string
           enum: [image/png, image/jpeg, image/webp, application/pdf, video/mp4, video/quicktime, video/webm, video/x-m4v]
-          description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video` or a `portfolio_video`, a video."
-        size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for a `deliverable_video` or a `portfolio_video`." }
+          description: "A `logo` is an image; `evidence`, an image or a PDF; a `deliverable_video`, a `portfolio_video` or a `test_video`, a video."
+        size: { type: integer, minimum: 1, description: "In bytes. Up to 5 MiB for a `logo`, 10 for `evidence` and 100 for the videos." }
         checksum: { type: string, description: The SHA-256 of the file in Base64. }
     Candidacy:
       type: object

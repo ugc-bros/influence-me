@@ -56,8 +56,7 @@ export async function listCampaigns(db: Database, brandId: string) {
 
 /** The open campaigns that a creator can apply to, the last published first. */
 export async function listOpenCampaigns(db: Database, { level, status }: { level: string; status: string }) {
-  // Until Verification exists, everyone who is not suspended or banned looks for work.
-  if (status === "suspended" || status === "banned") return [];
+  if (status !== "active") return [];
   const levels = ["bronze", "silver", "gold"];
   // The row policy has the same rule, but it also shows a member the campaigns of their brand.
   const rows = await db

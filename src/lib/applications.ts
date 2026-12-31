@@ -19,6 +19,7 @@ export async function listCandidacies(db: Database, creatorId: string, id?: stri
 
 const refusals: Record<string, [status: number, code: string, message: string]> = {
   suspended: [403, "creator_suspended", "Tu perfil está suspendido y no puede postularse."],
+  not_active: [403, "creator_not_active", "Podrás postularte cuando aprobemos tu perfil."],
   not_open: [409, "campaign_not_open", "La Campaña ya no acepta Postulaciones."],
   level_not_met: [403, "level_not_met", "Tu Nivel no alcanza el mínimo de la Campaña."],
   exists: [409, "candidacy_exists", "Ya tienes una Candidatura en esta Campaña."],

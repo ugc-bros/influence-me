@@ -630,6 +630,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className={styles.sidebarFooter}>
           {isAdmin && [
+            { href: "/admin/creators", name: es ? "Admin · Creadoras" : "Admin · Creators" },
             { href: "/admin/objections", name: es ? "Admin · Objeciones" : "Admin · Objections" },
             { href: "/admin/refunds", name: es ? "Admin · Reembolsos" : "Admin · Refunds" },
           ].map(({ href, name }) => (

@@ -33,6 +33,7 @@ const catalogs = [
 const internal = [
   "creator_level_changes", "staff_members", "staff_roles", "staff_permissions", "staff_role_permissions", "staff_member_roles",
   "impersonation_sessions", "admin_audit_log", "admin_sessions", "obligations", "money_movements", "movement_allocations", "stripe_webhook_events",
+  "subscription_attempts",
 ];
 // Covered by rls.test.mjs.
 const workspace = ["profiles", "creator_profiles", "campaign_assignments", "workspace_campaigns", "workspace_deliverables"];
@@ -204,6 +205,14 @@ test("only the server runs its functions", async () => {
       profile_id: randomUUID(), new_rfc: "", new_curp: null, new_legal_name: "", new_tax_regime: "", new_zip_code: "",
     }],
     ["create_portfolio_video", { profile_id: randomUUID(), new_video: {} }],
+    ["open_subscription_attempt", { subscribing_id: randomUUID(), chosen_plan_id: randomUUID(), chosen_months: 1, skip_trial: true }],
+    ["save_subscription", {
+      stripe_id: "", seen_attempt_id: randomUUID(), read_at: "2026-01-01", stripe_status: "active", ending: false, paid_from: null, paid_to: null,
+    }],
+    ["record_subscription_charge", {
+      charged_id: randomUUID(), invoice_id: "", total: 1, paid_currency: "MXN", covers_start: "2026-01-01", covers_end: "2026-01-02", movement: null,
+    }],
+    ["pause_subscription", { paused_brand_id: randomUUID() }], ["mark_overdue_subscriptions", {}],
     ["update_portfolio_video", { profile_id: randomUUID(), video_id: randomUUID(), changes: {} }],
   ]) for (const who of [client, anon]) assert.equal((await who.rpc(name, args)).error?.code, "42501", name);
 });

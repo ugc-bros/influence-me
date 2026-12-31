@@ -765,11 +765,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {es ? "14 días gratis" : "14-day trial"}
                 </span>
               </Link>
-            ) : (
+            ) : demo && (
               <Link href="/app/brand/settings#plan" className={styles.trialBadgeLink}>
                 <Sparkles size={13} aria-hidden="true" />
                 <span>
-                  {es ? "PRO · 14 días gratis" : "PRO · 14-day trial"}
+                  {es ? "PRO · 1 mes gratis" : "PRO · 1-month trial"}
                 </span>
               </Link>
             )}

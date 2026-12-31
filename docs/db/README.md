@@ -44,7 +44,7 @@ The database applies row-level security (RLS) to every table:
 
 - **The browser only reads**, and each person reads their own: the Creator, what belongs to their profile and their Contracts; the Member, what belongs to their Brands. The exception is an [open Campaign](contracts.md#campaigns), which every Creator who meets its minimum Level reads.
 - **Writing belongs to the server**, which skips the policies. That is why each route checks who is calling and filters by that person.
-- **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations` and `stripe_webhook_events`.
+- **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations`, `stripe_webhook_events` and `subscription_attempts`.
 - **Some readable tables have internal columns**, such as `brands.stripe_customer_id` or `warnings.issued_by`. Grants are given column by column.
 - **`can_use_app`** is a restrictive policy added to the others. It hides everything from anyone who is suspended or has not accepted the current terms, except what they need to read and accept them, and the public profiles.
 
@@ -70,6 +70,10 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `use_admin_session` | Records the use of an Admin's session and says whether it has expired. |
 | `current_terms`, `accept_terms` | The current version of the terms and its acceptance. |
 | `current_plans` | The Plans with their [current version](catalog.md#plan_versions-) and its prices. |
+| `open_subscription_attempt` | Opens an [attempt](catalog.md#subscription_attempts) to subscribe or resume, or returns the open one, if the Brand can and the Plan has a price. |
+| `save_subscription`, `record_subscription_charge` | Copy a [Subscription](catalog.md#subscriptions) from Stripe unless a later read already did, and record a paid invoice once, with its Obligation, Movement and Allocations. |
+| `pause_subscription` | Pauses a monthly Subscription that is paid, if the Brand has no active Contracts. |
+| `mark_overdue_subscriptions` | Moves the Subscriptions whose charge failed 24 hours ago to `past_due`. |
 | `current_rate_card` | The [current Rate card](catalog.md#rate_cards-), with its Level rates and its Add-ons. |
 | `create_campaign`, `update_draft_campaign` | Create a Campaign as a draft, or change one that is still a draft, together with its Add-ons. |
 | `publish_campaign`, `close_campaign`, `archive_campaign` | [Change the status of a Campaign](contracts.md#status-of-a-campaign), if it is in the right one. Publishing also checks the Brand, its Subscription and the limit of open Campaigns; archiving expires the Candidacies that wait. |

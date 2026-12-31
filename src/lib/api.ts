@@ -109,6 +109,9 @@ function connect(token?: string, signal?: AbortSignal) {
 
 const awsCredentialsProvider = fromNodeProviderChain();
 
+/** Where Stripe sends a person back. */
+export const appOrigin = (request: Request) => process.env.ONSET_APP_ORIGIN ?? new URL(request.url).origin;
+
 /** Skips row policies. Filter every query by the verified user, and never return this client's errors. */
 export function serverDatabase() {
   return createClient(backend().url, { awsCredentialsProvider, global: noStore() });

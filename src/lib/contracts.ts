@@ -5,6 +5,7 @@ import { findMember, isUuid, requirePermission } from "@/lib/brand";
 import { candidacyChanged } from "@/lib/candidacies";
 import { type ContractDraft, writeContract } from "@/lib/contract-document";
 import type { Objection, ObjectionReason } from "@/lib/objections";
+import { markOverdue } from "@/lib/subscription";
 import { readLegalText } from "@/lib/terms";
 import { deliverableFolder, documentFolder, fileKey, isInFolder } from "@/lib/upload-input";
 import { fromStorage } from "@/lib/uploads";
@@ -354,6 +355,7 @@ export async function signContract(
   evidence: { signer_method: string; client_ip: string; client_agent: string },
 ) {
   const contract = await readContract(session.db, contractId);
+  await markOverdue();
   const [{ outcome }] = await callServer<{ outcome: string }>("sign_contract", {
     signed_id: contract.id, signer_id: session.userId, signer_party: await signingParty(session, contract), ...evidence,
   });

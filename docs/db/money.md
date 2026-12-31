@@ -2,7 +2,7 @@
 
 Part of the [database design](README.md). Conventions and notation are in the README.
 
-Outside the database, only the Periods exist: they are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. Stripe's events are received and move a Movement to its final state, but nothing creates Movements: the charges, the transfers and the Payouts are missing. The API already reads the Periods of a Contract, a Creator's Payouts and the Brands they referred; the route that reads a Breakdown is missing.
+Outside the database, only the Periods and the [Subscription charges](catalog.md#subscriptions) exist. The Periods are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. Stripe's events move a Movement to its final state, and a paid Subscription invoice creates its Subscription charge with its Movement and Allocations. The charges for Periods, the transfers and the Payouts are missing. The API already reads the Periods of a Contract, a Creator's Payouts and the Brands they referred; the route that reads a Breakdown is missing.
 
 Three pieces, from what was agreed to what really moved:
 

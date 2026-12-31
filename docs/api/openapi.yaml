@@ -830,7 +830,7 @@ paths:
     post:
       tags: [Stripe]
       summary: Receive the events of the platform
-      description: "Stores the event and moves the Movement of a charge or a refund to its final state. A refund that succeeded can still fail."
+      description: "Stores the event. Moves the Movement of a charge or a refund to its final state; a refund that succeeded can still fail. Saves a captured card, and copies the Subscription and its paid invoices as Stripe has them now."
       operationId: receiveStripeEvent
       security: []
       parameters:
@@ -1221,6 +1221,259 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/payment-method:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Read the saved card
+      description: "Needs the `subscription.manage` permission. Read from Stripe each time."
+      operationId: getPaymentMethod
+      responses:
+        "200":
+          description: The card that is charged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentMethod" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`payment_method_not_found`: the Brand has not saved a card. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Brand]
+      summary: Capture a card in Stripe
+      description: "Only for the owner. Returns the Stripe page that captures the card, which never passes through this API. It replaces the saved card once Stripe reports it."
+      operationId: openPaymentMethod
+      responses:
+        "201":
+          description: The page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller is not the owner. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Read the Subscription
+      description: "Any Member can read it. The one that has not ended or, without one, the last one."
+      operationId: getSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`subscription_not_found`: the Brand never had one. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      tags: [Brand]
+      summary: Subscribe to a Plan
+      description: "Needs the `subscription.manage` permission and a saved card. The first Subscription of a Brand starts with a free month, unless `skip_trial` is true; the others charge the card now. Calling twice charges once."
+      operationId: createSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id, term_months, currency]
+              properties:
+                plan_id: { type: string, format: uuid }
+                term_months: { type: integer, enum: [1, 6, 12] }
+                currency: { type: string, enum: [MXN, USD], description: The `charge_currency` of the Brand. }
+                skip_trial: { type: [boolean, "null"], default: false, description: Whether to pay now instead of starting the free month. }
+      responses:
+        "201":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "402":
+          description: "`payment_failed`: the bank refused the charge. Nothing was created."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "409":
+          description: "`payment_method_required`: there is no saved card. `brand_not_active`: the Brand is suspended or closed. `subscription_exists`: it already has one. `subscription_in_progress`: another call is still waiting for the bank."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription/pause:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Pause the Subscription
+      description: "Needs the `subscription.manage` permission. It starts at once, and the days left of the month are lost."
+      operationId: pauseSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`subscription_not_found`: the Brand has no Subscription that can change. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`subscription_not_active`: it is in its trial or has an unpaid charge. `subscription_not_monthly`: its term is 6 or 12 months. `active_contracts`: the Brand has `active` or `paused` Contracts."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription/resume:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Resume the Subscription
+      description: "Needs the `subscription.manage` permission. Charges a new month at the current price of the Plan."
+      operationId: resumeSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "402":
+          description: "`payment_failed`: the bank refused the charge. Nothing was created."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`subscription_not_found`: the Brand has no Subscription that can change. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`subscription_not_paused`. `payment_method_required`: there is no saved card. `brand_not_active`: the Brand is suspended or closed. `subscription_in_progress`: another call is still waiting for the bank."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription/cancel:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Brand]
+      summary: Stop the renewal
+      description: "Needs the `subscription.manage` permission. The Subscription stays current until `paid_through` and then ends. If it is paused or has an unpaid charge, it ends at once."
+      operationId: cancelSubscription
+      responses:
+        "200":
+          description: The Subscription.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `subscription.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`subscription_not_found`: the Brand has no Subscription that can change. `brand_not_found`: it does not exist or the caller is not a Member."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /api/v1/brands/{brandId}/subscription-charges:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: List the Subscription charges
+      description: "Any Member can read them. What was paid for every Subscription of the Brand, the newest first."
+      operationId: listSubscriptionCharges
+      responses:
+        "200":
+          description: The charges.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription_charges]
+                properties:
+                  subscription_charges: { type: array, items: { $ref: "#/components/schemas/SubscriptionCharge" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/campaigns:
     get:
       tags: [Campaigns]
@@ -2795,6 +3048,47 @@ components:
               key: { type: string }
               name: { type: string }
         assigned: { type: boolean, description: Whether they already have the brief of the request. }
+    PaymentMethod:
+      type: object
+      required: [brand, last4, exp_month, exp_year]
+      properties:
+        brand: { type: string, example: visa }
+        last4: { type: string, example: "4242" }
+        exp_month: { type: integer }
+        exp_year: { type: integer }
+    Subscription:
+      type: object
+      required: [id, plan, plan_version_id, term_months, currency, status, current_term_starts_on, paid_through, cancel_at_period_end, payment_failed_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        plan:
+          type: object
+          required: [id, key, name]
+          properties:
+            id: { type: string, format: uuid }
+            key: { type: string }
+            name: { type: string }
+        plan_version_id: { type: string, format: uuid }
+        term_months: { type: integer, enum: [1, 6, 12] }
+        currency: { type: string, enum: [MXN, USD] }
+        status: { type: string, enum: [trialing, active, paused, past_due, ended] }
+        current_term_starts_on: { type: string, format: date }
+        paid_through: { type: string, format: date, description: No Contract can end after it. }
+        cancel_at_period_end: { type: boolean, description: Whether it ends on `paid_through` instead of renewing. }
+        payment_failed_at: { type: [string, "null"], format: date-time, description: When the unpaid charge failed. After 24 hours the status is `past_due`. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SubscriptionCharge:
+      type: object
+      required: [id, amount_cents, tax_cents, currency, covers_from, covers_to, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        tax_cents: { type: integer, description: The VAT inside the amount. }
+        currency: { type: string, enum: [MXN, USD] }
+        covers_from: { type: string, format: date }
+        covers_to: { type: string, format: date }
+        created_at: { type: string, format: date-time }
     BrandOnboarding:
       type: object
       required: [goal, experience, target_age_ranges, target_description, campaign_id]

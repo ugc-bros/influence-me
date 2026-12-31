@@ -14,6 +14,7 @@ import {
   subscribeWorkspaceProfile,
   type WorkspaceProfile,
 } from "@/lib/workspace-preview";
+import { BrandPlanCard } from "./BrandPlanCard";
 import { BrandProfileCard, useBrands } from "./BrandProfileCard";
 import { PageHeader } from "./bits";
 import hub from "./hub.module.css";
@@ -47,7 +48,7 @@ export function BrandSettings() {
           <TeamCard es={es} />
         </div>
         <div className={styles.column}>
-          <PlanCard es={es} />
+          {demo ? <PlanCard es={es} /> : <BrandPlanCard {...brands} />}
           <NotifyCard es={es} />
           <section className={hub.card}>
             <div className={hub.cardHead}>
@@ -211,7 +212,7 @@ function TeamCard({ es }: { es: boolean }) {
 
 function PlanCard({ es }: { es: boolean }) {
   const today = useToday();
-  const ends = fmtDay(dayDate(today, 14), es);
+  const ends = fmtDay(dayDate(today, 30), es);
   return (
     <section id="plan" className={hub.card} aria-label={es ? "Plan y tarjeta" : "Plan and card"}>
       <div className={hub.cardHead}>

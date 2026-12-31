@@ -23,7 +23,7 @@ The tables of the three journeys exist. With the API you can already:
 - accept a Price, which draws up the Contract, and list, read and [sign](contracts.md#drawing-up-and-signing) Contracts (step 7 of both, without charging the Brand);
 - read the Deliverables and the Periods of a Contract, upload the Versions of its Classic UGC Deliverables and decide them, record the Publications of its Canvas Deliverables, and read a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing moves money yet);
 - object to a validated Period, and resolve the Objection as an Admin (part of the Brand's step 8; [nothing validates a Period yet](contracts.md#objections-and-objection_deliverables), so no real Period can be objected to);
-- read the Plans and their prices, without signing in (part of the Brand's step 3, without the Subscription).
+- read the Plans and their prices, without signing in, save the Brand's card, and subscribe to a Plan, pause it, resume it or stop its renewal (the Brand's steps 2 and 3, without Tax documents).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
 

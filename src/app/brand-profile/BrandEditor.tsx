@@ -5,6 +5,7 @@ import { AreaField, SelectField, TextField } from "@/components/Fields";
 import { callApi } from "@/lib/api-client";
 import {
   bodyOf,
+  clearsTaxProfile,
   countryOptions,
   currencyOf,
   errorsOf,
@@ -47,11 +48,21 @@ export function BrandEditor({ brand, onEdit, onSaved }: Props) {
     setAttempts(attempts + 1);
   }
 
+  const dropsTaxProfile = clearsTaxProfile(brand.country, form.country);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     const invalid = errorsOf(form, false);
     if (Object.keys(invalid).length) return refuse(invalid);
+    if (
+      dropsTaxProfile &&
+      !window.confirm(
+        "Changing between Mexico and another country deletes your saved tax details, if you already added them. Continue?",
+      )
+    ) {
+      return;
+    }
 
     setBusy(true);
     const result = await callApi<Omit<Brand, "role">>(
@@ -101,6 +112,12 @@ export function BrandEditor({ brand, onEdit, onSaved }: Props) {
           hint={form.country ? `We will charge you in ${currencyOf(form.country)}.` : undefined}
           {...field("country")}
         />
+        {dropsTaxProfile && (
+          <p role="status" className="rounded-md bg-pending-bg px-3 py-2 text-sm text-pending">
+            Changing between Mexico and another country deletes your saved tax details, if you
+            already added them.
+          </p>
+        )}
         {errors.form && (
           <p role="alert" className="rounded-md bg-error-bg px-3 py-2 text-sm text-error">
             {errors.form[0]}

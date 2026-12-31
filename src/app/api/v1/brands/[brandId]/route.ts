@@ -1,10 +1,12 @@
 import { signDownload } from "@/app/api/storage/storage";
 import {
+  ApiError,
   changedColumns,
   parseInput,
   queryData,
   readBody,
   route,
+  serverData,
   serverDatabase,
   wholeBody,
 } from "@/lib/api";
@@ -13,12 +15,13 @@ import {
   brandFields,
   onboardingFinished,
   requireBrandMember,
-  savedBrand,
 } from "@/lib/brand";
 import { brandRules, brandShape } from "@/lib/brand-input";
 import { requireBrandLogoFile } from "@/lib/uploads";
 
 const body = wholeBody(brandShape);
+
+type UpdatedBrand = { outcome: string; saved: { logo_file_key: string | null } | null };
 
 /** The Brand, with a URL to read its logo that lasts 2 minutes. */
 async function withLogoUrl(brand: { logo_file_key: string | null } | null) {
@@ -38,14 +41,22 @@ export const PATCH = route(async (request, context: BrandContext) => {
   const input = parseInput(brandRules, await readBody(request, body));
   if (input.logo_file_key) await requireBrandLogoFile(brandId, input.logo_file_key);
 
-  let update = serverDatabase()
-    .from("brands")
-    .update({ ...changedColumns(input), updated_at: new Date().toISOString() })
-    .eq("id", brandId);
-  // Checked by the write itself, so it cannot reopen an onboarding that has just finished.
-  if (input.onboarding_step) update = update.not("onboarding_step", "is", null);
-
-  const brand = savedBrand(await update.select(brandFields).maybeSingle());
-  if (!brand) throw onboardingFinished();
-  return Response.json(await withLogoUrl(brand));
+  const [result] = serverData(
+    await serverDatabase().rpc("update_brand", {
+      target_brand_id: brandId,
+      changes: changedColumns(input),
+    }),
+  ) as UpdatedBrand[];
+  if (result.outcome === "onboarding_finished") throw onboardingFinished();
+  if (result.outcome === "invalid_charge_currency") {
+    throw new ApiError(
+      400,
+      "invalid_charge_currency",
+      "Una Marca de México cobra en MXN; una de otro país, en USD.",
+    );
+  }
+  if (result.outcome === "brand_not_found" || !result.saved) {
+    throw new ApiError(404, "brand_not_found", "No encontramos esa Marca.");
+  }
+  return Response.json(await withLogoUrl(result.saved));
 });

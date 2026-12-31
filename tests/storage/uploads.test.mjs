@@ -191,6 +191,16 @@ test("a brand saves, replaces and removes its logo", async () => {
   const kept = await call(owner, path);
   assert.deepEqual([kept.body.logo_file_key, kept.body.description], [second.key, null]);
 
+  // Editing other fields, even the country, keeps the logo.
+  const [{ country }] = await sql(`select country from brands where id = '${brand}'`);
+  const moved = country === "MX" ? { country: "US", charge_currency: "USD" } : { country: "MX", charge_currency: "MXN" };
+  for (const changes of [{ description: "Nuevo" }, moved]) {
+    const edited = await patch(owner, changes);
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    assert.equal(edited.body.logo_file_key, second.key);
+    assert.ok((await bytesOf(edited.body.logo_url)).equals(otherPng));
+  }
+
   const removed = await patch(owner, { logo_file_key: "" });
   assert.equal(removed.status, 200, JSON.stringify(removed.body));
   assert.deepEqual([removed.body.logo_file_key, removed.body.logo_url], [null, null]);

@@ -50,6 +50,10 @@ export const formOf = ({ name, website_url, category, description, country }: Br
 
 export const currencyOf = (country: string) => (country === "MX" ? "MXN" : "USD");
 
+/** Changing between Mexico and another country deletes the brand's saved tax details. */
+export const clearsTaxProfile = (fromCountry: string, toCountry: string) =>
+  Boolean(fromCountry && toCountry && (fromCountry === "MX") !== (toCountry === "MX"));
+
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 export const countryName = (code: string) => names.of(code) ?? code;
 /** Code and English name, by name. */

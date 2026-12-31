@@ -1021,7 +1021,7 @@ paths:
     patch:
       tags: [Brand]
       summary: Edit a Brand
-      description: Needs the `brand.manage` permission, which the owner has. Changes the fields that arrive; a null one counts as missing.
+      description: Needs the `brand.manage` permission, which the owner has. Changes the fields that arrive; a null one counts as missing. Switching between Mexico and another country deletes saved Tax data in the same operation; switching between two foreign countries keeps them.
       operationId: updateBrand
       requestBody:
         required: true
@@ -1056,6 +1056,65 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "404": { $ref: "#/components/responses/BrandNotFound" }
         "409": { $ref: "#/components/responses/OnboardingFinished" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/brands/{brandId}/tax-profile:
+    parameters:
+      - name: brandId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Brand]
+      summary: Read the Brand's Tax data
+      description: Needs the `tax_profile.manage` permission, which the owner has.
+      operationId: getBrandTaxProfile
+      responses:
+        "200":
+          description: The Brand's Tax data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandTaxProfile" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `tax_profile.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`brand_not_found`: the Brand does not exist or the caller is not a Member. `tax_profile_not_found`: the Brand has not given Tax data yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    put:
+      tags: [Brand]
+      summary: Save the Brand's Tax data
+      description: Needs the `tax_profile.manage` permission, which the owner has. Replaces all previous Tax data. Validation depends on whether the Brand is in Mexico (`MX`) or abroad.
+      operationId: setBrandTaxProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrandTaxProfileInput" }
+      responses:
+        "200":
+          description: The Brand's Tax data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrandTaxProfile" }
+        "400": { $ref: "#/components/responses/InvalidField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`permission_required`: the caller's Role does not grant `tax_profile.manage`. `terms_pending`: the terms are not accepted yet."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/BrandNotFound" }
+        "409":
+          description: "`brand_changed`: the Brand changed country concurrently while saving."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
   /api/v1/brands/{brandId}/onboarding:
     parameters:
@@ -3030,6 +3089,32 @@ components:
         tax_regime: { $ref: "#/components/schemas/TaxRegime" }
         zip_code: { type: string }
         consented_at: { type: string, format: date-time }
+    BrandTaxProfileInput:
+      type: object
+      required: [rfc, legal_name, tax_regime, zip_code, cfdi_use]
+      properties:
+        rfc:
+          type: string
+          description: "Stored uppercase. For Mexico: 12-character company or 13-character individual RFC (no generic RFCs). For foreign Brands: `XEXX010101000`."
+        legal_name: { type: string, minLength: 1, maxLength: 300, description: Registered company or individual name. }
+        tax_regime:
+          type: string
+          description: "SAT regime matching the RFC entity type for Mexico, or `616` for foreign Brands."
+        zip_code:
+          type: string
+          description: "5 digits for Mexico, or up to 20 characters for foreign Brands."
+        cfdi_use:
+          type: string
+          description: "SAT CFDI use matching the RFC entity type for Mexico, or `S01` for foreign Brands."
+    BrandTaxProfile:
+      type: object
+      required: [rfc, legal_name, tax_regime, zip_code, cfdi_use]
+      properties:
+        rfc: { type: string }
+        legal_name: { type: string }
+        tax_regime: { type: string }
+        zip_code: { type: string }
+        cfdi_use: { type: string }
     BrandInput:
       type: object
       properties:

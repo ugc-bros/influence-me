@@ -41,7 +41,7 @@ async function makeAdmin(roleKey) {
 async function object(m, { kind = "video", validatedPay = 60000, deadline = "2027-02-01T15:30:00Z" } = {}) {
   await sql(`update periods set status = 'objected', period_kind = '${kind}',
       agreed_pay_cents = ${kind === "bonus" ? 0 : 60000}, validated_pay_cents = ${validatedPay},
-      validated_at = '2027-01-08T12:00:00Z', objection_deadline = '${deadline}'
+      validated_at = '2027-01-08T12:00:00Z', objection_deadline = '${deadline}', creator_had_rfc = true
     where id = '${m.period}';
     update deliverables set validation = 'valid', validated_by = null, invalid_reason = null
     where id = '${m.deliverable}'`);
@@ -229,19 +229,17 @@ test("a resolution decides every objected Deliverable once and needs a note", as
   refused(await resolve(m.admin, m.objection, valid), 409, "objection_already_resolved");
 });
 
-test("upholding a video or week Objection invalidates the Deliverable and clears validated pay", async () => {
+test("upholding a video or week Objection invalidates the Deliverable, recalculates pay and replaces the settlement", async () => {
   const [video, week] = await Promise.all([market(), market()]);
   const deadline = "2027-02-01T15:30:00Z";
   await object(video, { kind: "video", validatedPay: 60000, deadline });
   await object(week, { kind: "week", validatedPay: 570000, deadline });
-  const counts = async (m) => (await rows(`select
-      (select count(*)::int from breakdowns where period_id = '${m.period}') as breakdowns,
-      (select count(*)::int from movement_allocations where obligation_id = '${m.period}') as allocations,
-      (select count(*)::int from money_movements m where m.id in
-        (select movement_id from movement_allocations where obligation_id = '${m.period}')) as movements`))[0];
-  const before = [await counts(video), await counts(week)];
+  const snapshot = (m) => rows(`select b.id, b.kind, b.total_cents, b.supersedes_id,
+      (select coalesce(sum(amount_cents), 0) from breakdown_lines l where l.breakdown_id = b.id) as lines
+    from breakdowns b where b.period_id = '${m.period}' order by b.kind, b.created_at, b.id`);
+  const before = [await snapshot(video), await snapshot(week)];
 
-  for (const [m, pay] of [[video, 60000], [week, 570000]]) {
+  for (const [index, m] of [[0, video], [1, week]]) {
     const response = await resolve(m.admin, m.objection,
       resolution([decide(m.deliverable, true)], "La Marca tiene razón"));
     assert.equal(response.status, 200, JSON.stringify(response.body));
@@ -251,22 +249,36 @@ test("upholding a video or week Objection invalidates the Deliverable and clears
       from periods p join deliverables d on d.period_id = p.id
       where p.id = '${m.period}' and d.id = '${m.deliverable}'`);
     assert.equal(row.status, "validated");
-    assert.equal(row.validated_pay_cents, null, `pay ${pay}`);
+    // Its only Deliverable is now invalid, so the Period pays 0.
+    assert.equal(row.validated_pay_cents, 0);
     assert.equal(iso(row.objection_deadline), iso(deadline));
     assert.deepEqual([row.validation, row.invalid_reason, row.validated_by],
       ["invalid", "late", m.admin.id]);
+    const after = await snapshot(m);
+    assert.deepEqual(after.filter((b) => b.kind === "charge"), before[index].filter((b) => b.kind === "charge"));
+    const oldSettlement = before[index].find((b) => b.kind === "settlement");
+    const current = after.filter((b) => b.kind === "settlement"
+      && !after.some((other) => other.supersedes_id === b.id));
+    assert.equal(current.length, 1);
+    assert.notEqual(current[0].id, oldSettlement.id);
+    assert.equal(current[0].supersedes_id, oldSettlement.id);
+    assert.deepEqual([current[0].total_cents, current[0].lines], [0, 0]);
   }
-  assert.deepEqual([await counts(video), await counts(week)], before);
 });
 
 test("rejecting an Objection changes neither the Deliverable nor validated pay", async () => {
   const m = await market();
   const deadline = "2027-02-01T15:30:00Z";
   await object(m, { validatedPay: 60000, deadline });
+  const snapshot = () => rows(`select b.id, b.kind, b.total_cents, b.supersedes_id,
+      (select count(*)::int from breakdown_lines l where l.breakdown_id = b.id) as lines
+    from breakdowns b where b.period_id = '${m.period}' order by b.kind, b.created_at, b.id`);
+  const before = await snapshot();
   const response = await resolve(m.admin, m.objection,
     resolution([decide(m.deliverable, false)], "Sin fundamento"));
   assert.equal(response.status, 200, JSON.stringify(response.body));
   assert.equal(response.body.status, "rejected");
+  assert.deepEqual(await snapshot(), before);
   const [row] = await rows(`select p.status, p.validated_pay_cents, p.validated_at, p.objection_deadline,
       d.validation, d.validated_by, d.invalid_reason, o.status as objection_status,
       o.resolved_by, o.resolution_note
@@ -280,11 +292,15 @@ test("rejecting an Objection changes neither the Deliverable nor validated pay",
     ["rejected", m.admin.id, "Sin fundamento"]);
 });
 
-test("a mixed decision upholds the Objection and invalidates only the upheld Deliverable", async () => {
+test("a mixed decision upholds the Objection, invalidates only the upheld Deliverable and replaces the settlement", async () => {
   const m = await market();
   const deadline = "2027-02-01T15:30:00Z";
   await object(m, { kind: "week", validatedPay: 570000, deadline });
   const second = await addDeliverable(m, 2);
+  const snapshot = () => rows(`select b.id, b.kind, b.total_cents, b.supersedes_id,
+      (select coalesce(sum(amount_cents), 0) from breakdown_lines l where l.breakdown_id = b.id) as lines
+    from breakdowns b where b.period_id = '${m.period}' order by b.kind, b.created_at, b.id`);
+  const before = await snapshot();
   const response = await resolve(m.admin, m.objection,
     resolution([decide(m.deliverable, true), decide(second, false)], "Una sí y otra no"));
   assert.equal(response.status, 200, JSON.stringify(response.body));
@@ -299,8 +315,16 @@ test("a mixed decision upholds the Objection and invalidates only the upheld Del
   ]);
   const [period] = await rows(`select status, validated_pay_cents, objection_deadline
     from periods where id = '${m.period}'`);
+  // One of the two Deliverables remains valid: 60000 * 1 / 2.
   assert.deepEqual([period.status, period.validated_pay_cents, iso(period.objection_deadline)],
-    ["validated", null, iso(deadline)]);
+    ["validated", 30000, iso(deadline)]);
+  const after = await snapshot();
+  assert.deepEqual(after.filter((b) => b.kind === "charge"), before.filter((b) => b.kind === "charge"));
+  const oldSettlement = before.find((b) => b.kind === "settlement");
+  const current = after.filter((b) => b.kind === "settlement" && !after.some((other) => other.supersedes_id === b.id));
+  assert.equal(current.length, 1);
+  assert.equal(current[0].supersedes_id, oldSettlement.id);
+  assert.equal(current[0].total_cents, current[0].lines);
 });
 
 test("upholding a bonus Objection leaves its Deliverable valid", async () => {

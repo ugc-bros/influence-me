@@ -261,6 +261,49 @@ export async function listPeriods(db: Session["db"], contractId: string) {
     .map(({ objection, ...period }) => ({ ...period, objection: objection && objectionOf(objection) }));
 }
 
+const breakdownFields = "id,period_id,kind,currency,total_cents,created_at," +
+  "lines:breakdown_lines(line_type,breakdown_line_types(name),rate,base_cents,amount_cents,position)";
+
+type BreakdownRow = {
+  id: string;
+  period_id: string;
+  kind: string;
+  currency: string;
+  total_cents: number;
+  created_at: string;
+  lines: {
+    line_type: string;
+    breakdown_line_types: { name: string };
+    rate: number | null;
+    base_cents: number | null;
+    amount_cents: number;
+    position: number;
+  }[];
+};
+
+const breakdownOf = ({ lines, ...breakdown }: BreakdownRow) => ({
+  ...breakdown,
+  lines: lines.toSorted((a, b) => a.position - b.position)
+    .map(({ line_type, breakdown_line_types, rate, base_cents, amount_cents, position }) => ({
+      line_type, name: breakdown_line_types.name, rate, base_cents, amount_cents, position,
+    })),
+});
+
+/** The current Breakdown the caller can see: the charge for the Brand, the settlement for the Creator. */
+export async function readBreakdown(db: Session["db"], periodId: string) {
+  const periodNotFound = () => new ApiError(404, "period_not_found", "No encontramos ese Periodo.");
+  if (!isUuid(periodId)) throw periodNotFound();
+  // Whoever is on both sides of the Contract sees two; the charge comes first.
+  const row = queryData(await db.from("current_breakdowns").select(breakdownFields)
+    .eq("period_id", periodId).order("kind").limit(1).maybeSingle());
+  if (row) return breakdownOf(row as unknown as BreakdownRow);
+  // Row policies hide Periods from anyone who is not a party, and hide the other
+  // side's Breakdown, so a missing Breakdown here may only mean there is none yet.
+  const period = queryData(await db.from("periods").select("id").eq("id", periodId).maybeSingle());
+  if (!period) throw periodNotFound();
+  throw new ApiError(404, "breakdown_not_found", "Este Periodo todavía no tiene Desglose.");
+}
+
 const objectionRefusals: Record<string, ApiError> = {
   already_objected: new ApiError(409, "period_already_objected", "Este Periodo ya tiene una Objeción."),
   not_validated: new ApiError(409, "period_not_validated", "Este Periodo todavía no se valida."),

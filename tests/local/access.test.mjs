@@ -193,6 +193,12 @@ test("only the server runs its functions", async () => {
     ["resolve_objection", {
       resolved_id: randomUUID(), admin_id: id, decisions: [], note: "", client_ip: "203.0.113.7", client_agent: "", call_id: "x",
     }],
+    ["charge_breakdown_lines", { billed_id: randomUUID(), mxn_per_usd: null }],
+    ["settlement_breakdown_lines", { settled_id: randomUUID(), pay_cents: 0 }],
+    ["issue_settlement", { settled_id: randomUUID() }],
+    ["validate_period", { validated_id: randomUUID() }],
+    ["validate_ended_weeks", {}],
+    ["validated_pay_for", { checked_period_id: randomUUID() }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["set_brand_onboarding_answers", {
       changed_brand_id: randomUUID(), new_goal: null, new_experience: null, new_target_age_ranges: null, new_target_description: null,

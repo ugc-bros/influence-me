@@ -24,6 +24,7 @@ import styles from "./CreatorOpportunities.module.css";
 import { Checking } from "./SampleOnly";
 import { CanvasDeliverables } from "./CanvasDeliverables";
 import { ContractDeliverables } from "./ContractDeliverables";
+import { ContractPeriods } from "./ContractPeriods";
 
 /** A contract with the name of its campaign and, for the brand, of its creator. */
 type Row = Contract & { title: string; creator?: string };
@@ -266,6 +267,9 @@ function Detail({ contract, party, onChanged, onClose }: {
             )}
             {contract.kind === "canvas" && !["pending_signature", "cancelled"].includes(contract.status) && (
               <CanvasDeliverables contract={contract} party={party} />
+            )}
+            {!["pending_signature", "cancelled"].includes(contract.status) && (
+              <ContractPeriods contract={contract} party={party} />
             )}
             <div className={styles.drawerSection}>
               <h3 className={styles.drawerOverline}>{es ? "Firmas" : "Signatures"}</h3>

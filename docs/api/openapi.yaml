@@ -736,6 +736,96 @@ paths:
         "403": { $ref: "#/components/responses/AdminForbidden" }
         "500": { $ref: "#/components/responses/Internal" }
 
+  /api/v1/admin/objections:
+    get:
+      tags: [Admin]
+      summary: List the Objections
+      description: "`status=open` is the queue."
+      operationId: listObjections
+      parameters:
+        - name: status
+          in: query
+          description: Without it, all of them.
+          schema: { type: string, enum: [open, upheld, rejected] }
+      responses:
+        "200":
+          description: The Objections, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [objections]
+                properties:
+                  objections:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminObjection" }
+        "400":
+          description: "`invalid_status`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/admin/objections/{objectionId}/resolve:
+    parameters:
+      - name: objectionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Admin]
+      summary: Resolve an Objection
+      description: "Needs the `objection.resolve` permission and a sign-in in the last 10 minutes. Decides every Deliverable objected to, only once, and returns the Period to `validated` with the same deadline. If the Brand wins any, `validated_pay_cents` becomes null; no money moves. It is recorded in the audit log."
+      operationId: resolveObjection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliverables, resolution_note]
+              properties:
+                deliverables:
+                  type: array
+                  minItems: 1
+                  description: One for each Deliverable objected to.
+                  items:
+                    type: object
+                    required: [deliverable_id, upheld]
+                    properties:
+                      deliverable_id: { type: string, format: uuid }
+                      upheld: { type: boolean, description: Whether the Brand is right about it. }
+                resolution_note: { type: string, minLength: 1, maxLength: 2000, description: Why. Both sides read it. }
+      responses:
+        "200":
+          description: The Objection, with its result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objection" }
+        "400":
+          description: "`invalid_deliverables`: one is missing, repeated or not objected to. `invalid_resolution_note`. `invalid_body`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`not_admin`, `permission_required`: no Staff role of the caller grants `objection.resolve`. `identification_required`: the caller has to sign in again. `terms_pending`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: "`objection_not_found`: it does not exist or its identifier is not a UUID."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`objection_already_resolved`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
   /api/v1/webhooks/stripe:
     post:
       tags: [Stripe]
@@ -2242,6 +2332,57 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "500": { $ref: "#/components/responses/Internal" }
+  /api/v1/periods/{periodId}/objections:
+    parameters:
+      - name: periodId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Contracts]
+      summary: Object to a Period
+      description: "For any Member of the Brand of its Contract, once per Period and before its `objection_deadline`. The Period becomes `objected`. No Period reaches `validated` until there are charges, so for now a real one always answers `period_not_validated`."
+      operationId: raiseObjection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code, description, deliverable_ids]
+              properties:
+                reason_code: { $ref: "#/components/schemas/ObjectionReason" }
+                description: { type: string, minLength: 20, maxLength: 2000, description: What was not met. Both sides and the Admin read it. }
+                deliverable_ids:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                  description: All the Deliverables objected to, which have to be `valid`. In a `bonus` Period, the ones of the same Contract whose Publication is objected to.
+      responses:
+        "201":
+          description: The Objection.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objection" }
+        "400":
+          description: "`invalid_reason_code`: the reason is not of the list of that kind of Period. `invalid_description`. `invalid_deliverable_ids`: there are none, or one is repeated, not `valid` or not of that Period. `invalid_body`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/TermsPending" }
+        "404":
+          description: "`period_not_found`: it does not exist, its identifier is not a UUID or the caller is not a Member of its Brand."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: "`period_already_objected`: it has an Objection, open or resolved. `period_not_validated`. `objection_window_closed`: the 48 hours passed."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
   /api/v1/rate-cards/current:
     get:
       tags: [Campaigns]
@@ -3253,7 +3394,7 @@ components:
     PeriodKind: { type: string, enum: [week, bonus, video], description: "`week` and `bonus` in Canvas, `video` in Classic UGC." }
     Period:
       type: object
-      required: [id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents, validated_pay_cents, validated_at, objection_deadline, settled_at, holdback_release_due_on, created_at, updated_at]
+      required: [id, period_kind, sequence, starts_on, ends_on, status, agreed_pay_cents, validated_pay_cents, validated_at, objection_deadline, settled_at, holdback_release_due_on, created_at, updated_at, objection]
       properties:
         id: { type: string, format: uuid }
         period_kind: { $ref: "#/components/schemas/PeriodKind" }
@@ -3262,13 +3403,110 @@ components:
         ends_on: { type: string, format: date, description: Provisional until both sides sign. }
         status: { type: string, enum: [scheduled, charge_failed, funded, validated, objected, settled, cancelled] }
         agreed_pay_cents: { type: integer, description: In MXN, with its share of the Add-ons. 0 in a `bonus` Period. }
-        validated_pay_cents: { type: [integer, "null"], description: In MXN. }
+        validated_pay_cents: { type: [integer, "null"], description: In MXN. Null again after an Objection the Brand won, until it is recalculated. }
         validated_at: { type: [string, "null"], format: date-time }
         objection_deadline: { type: [string, "null"], format: date-time }
         settled_at: { type: [string, "null"], format: date-time }
         holdback_release_due_on: { type: [string, "null"], format: date, description: When the Holdback is paid. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        objection:
+          description: The only one it can have, or null.
+          oneOf:
+            - $ref: "#/components/schemas/Objection"
+            - type: "null"
+    ObjectionReason:
+      type: string
+      enum: [brief_not_met, late, add_on_missing, post_removed, invalid_views]
+      description: "`video`: brief_not_met, late or add_on_missing. `week`: those and post_removed. `bonus`: post_removed or invalid_views."
+    Objection:
+      type: object
+      description: Without who raised or resolved it.
+      required: [id, period_id, reason_code, description, status, created_at, resolved_at, resolution_note, deliverables]
+      properties:
+        id: { type: string, format: uuid }
+        period_id: { type: string, format: uuid }
+        reason_code: { $ref: "#/components/schemas/ObjectionReason" }
+        description: { type: string }
+        status: { type: string, enum: [open, upheld, rejected], description: "`upheld` if the Brand is right about at least one Deliverable." }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolution_note: { type: [string, "null"] }
+        deliverables:
+          type: array
+          items:
+            type: object
+            required: [deliverable_id, upheld]
+            properties:
+              deliverable_id: { type: string, format: uuid }
+              upheld: { type: [boolean, "null"], description: Null while the Objection is open. }
+    AdminObjection:
+      type: object
+      required: [id, reason_code, description, status, created_at, resolved_at, resolution_note, period, contract, campaign, brand, creator, deliverables]
+      properties:
+        id: { type: string, format: uuid }
+        reason_code: { $ref: "#/components/schemas/ObjectionReason" }
+        description: { type: string }
+        status: { type: string, enum: [open, upheld, rejected] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolution_note: { type: [string, "null"] }
+        period:
+          type: object
+          required: [id, period_kind, sequence, starts_on, ends_on, validated_at, objection_deadline]
+          properties:
+            id: { type: string, format: uuid }
+            period_kind: { $ref: "#/components/schemas/PeriodKind" }
+            sequence: { type: integer }
+            starts_on: { type: string, format: date }
+            ends_on: { type: string, format: date }
+            validated_at: { type: [string, "null"], format: date-time }
+            objection_deadline: { type: [string, "null"], format: date-time }
+        contract:
+          type: object
+          required: [id, kind]
+          properties:
+            id: { type: string, format: uuid }
+            kind: { type: string, enum: [classic, canvas] }
+        campaign:
+          type: object
+          required: [id, title, brief]
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string }
+            brief: { type: string }
+        brand:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        creator:
+          type: object
+          required: [id, username, display_name]
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            display_name: { type: string }
+        deliverables:
+          type: array
+          description: By `sequence`.
+          items:
+            type: object
+            required: [deliverable_id, upheld, sequence, due_at, submitted_at, publication]
+            properties:
+              deliverable_id: { type: string, format: uuid }
+              upheld: { type: [boolean, "null"], description: Null while the Objection is open. }
+              sequence: { type: integer }
+              due_at: { type: string, format: date-time }
+              submitted_at: { type: [string, "null"], format: date-time, description: When the last Version arrived. Null in Canvas. }
+              publication:
+                type: [object, "null"]
+                required: [platform, url, published_at]
+                properties:
+                  platform: { type: string, enum: [tiktok, instagram, youtube] }
+                  url: { type: string }
+                  published_at: { type: string, format: date-time }
     Refund:
       type: object
       required: [id, amount_cents, currency, status, stripe_object_id, occurred_at, created_at, charge]

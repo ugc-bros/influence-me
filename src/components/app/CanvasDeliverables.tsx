@@ -7,6 +7,7 @@ import { callApi } from "@/lib/api-client";
 import { BUSINESS_TIME_ZONE, canvasWeeks, currentWeekId, isLate, type CanvasPeriod, type CanvasWeek } from "@/lib/canvas-deliverables";
 import type { Contract, Party } from "@/lib/contract-view";
 import type { DeliverableRow } from "@/lib/deliverable-client";
+import { reasonLabel } from "@/lib/objection-view";
 import type { PublicationPlatform } from "@/lib/publication-link";
 import type { Text } from "@/lib/creator-onboarding";
 import { useLocale } from "@/lib/i18n";
@@ -273,7 +274,12 @@ function DeliverableItem({
       {deliverable.validation && (
         <p className={shared.note}>{validationLabels[deliverable.validation][es ? 1 : 0]}</p>
       )}
-      {deliverable.invalid_reason && <p className={shared.note}>{deliverable.invalid_reason}</p>}
+      {deliverable.invalid_reason && (
+        <p className={shared.note}>
+          {es ? "Motivo: " : "Reason: "}
+          {reasonLabel(deliverable.invalid_reason, es)}
+        </p>
+      )}
       {canRecord && <RecordPublication deliverable={deliverable} contract={contract} onSaved={onChanged} />}
     </li>
   );

@@ -21,7 +21,8 @@ The tables of the three journeys exist. With the API you can already:
 - create more Campaigns as drafts, list, read and edit them, read the current Rate card, and publish, close and archive Campaigns (the Brand's step 5; publishing [does not need a Subscription or a card yet](contracts.md#status-of-a-campaign));
 - list the open Campaigns that a Creator's Level reaches, apply to one with a Price, and list one's own Candidacies (the Creator's steps 5 and 6, without answering Invitations and [without Verification yet](contracts.md#campaigns));
 - accept a Price, which draws up the Contract, and list, read and [sign](contracts.md#drawing-up-and-signing) Contracts (step 7 of both, without charging the Brand);
-- read the Deliverables and the Periods of a Contract, upload the Versions of its Classic UGC Deliverables and decide them, record the Publications of its Canvas Deliverables, and read a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing moves money or resolves Objections yet);
+- read the Deliverables and the Periods of a Contract, upload the Versions of its Classic UGC Deliverables and decide them, record the Publications of its Canvas Deliverables, and read a Creator's Payouts and referred Brands (part of the Creator's steps 8 and 9; nothing moves money yet);
+- object to a validated Period, and resolve the Objection as an Admin (part of the Brand's step 8; [nothing validates a Period yet](contracts.md#objections-and-objection_deliverables), so no real Period can be objected to);
 - read the Plans and their prices, without signing in, save the Brand's card, and subscribe to a Plan, pause it, resume it or stop its renewal (the Brand's steps 2 and 3, without Tax documents).
 
 The rest is pending. The current campaign and submission screens use [other tables](README.md#tables-behind-the-current-screens) and do not follow these journeys. The detail by route is in [endpoints.md](../api/endpoints.md).
@@ -165,7 +166,7 @@ flowchart LR
 | --- | --- | --- |
 | Sign in | Being active staff | Reads `staff_members` and writes `admin_sessions` |
 | Verify Creators | `creator.verify` | `creators.status` (`active` or back to `onboarding`), `creator_level_changes` (`reason = initial`), `creator_test_videos.reviewed_by`, `reviewed_at` and `review_note` |
-| Resolve Objections | `objection.resolve` | `objections`, `objection_deliverables.upheld`, `deliverables.validation`, `breakdowns`, `money_movements` |
+| Resolve Objections | `objection.resolve` | `objections`, `objection_deliverables.upheld`, `deliverables.validation`, `periods`. Pending, with the charges: `breakdowns`, `money_movements` |
 | Issue Warnings | `warning.issue` | `warnings`, `creator_level_changes` |
 | Review Justified days | `justified_day.review` | `justified_days.status` and `reviewed_by`. If accepted: `periods` and `contracts.ends_on`. Only the ones with evidence; the others are accepted on their own. |
 | Resolve Appeals | `appeal.resolve` | `appeals`, `warnings.status → overturned`, `creator_level_changes` (`reason = appeal`) |

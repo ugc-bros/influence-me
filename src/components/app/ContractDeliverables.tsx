@@ -19,6 +19,7 @@ import {
 } from "@/lib/deliverable-client";
 import { useLocale } from "@/lib/i18n";
 import type { Text } from "@/lib/creator-onboarding";
+import { reasonLabel } from "@/lib/objection-view";
 import hub from "./brand/hub.module.css";
 import styles from "./ContractDeliverables.module.css";
 
@@ -272,6 +273,7 @@ function DeliverableCard({
     typeof maxRounds === "number" && versions.length > maxRounds;
   const canDecide = party === "brand" && classic && ["active", "paused"].includes(contract.status) &&
     deliverable.status === "submitted" && latest !== undefined && latest.decision === null;
+  const invalid = deliverable.validation === "invalid";
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -335,10 +337,17 @@ function DeliverableCard({
             {es ? `Vence ${when(deliverable.due_at, es)}` : `Due ${when(deliverable.due_at, es)}`}
           </p>
         </div>
-        <span className={`${hub.chip} ${statusChips[deliverable.status]}`}>
-          {text(statusLabels[deliverable.status], es)}
+        <span className={`${hub.chip} ${invalid ? hub.chip_changes : statusChips[deliverable.status]}`}>
+          {invalid ? (es ? "Inválida" : "Invalid") : text(statusLabels[deliverable.status], es)}
         </span>
       </div>
+
+      {invalid && deliverable.invalid_reason && (
+        <p className={styles.note}>
+          {es ? "Motivo: " : "Reason: "}
+          {reasonLabel(deliverable.invalid_reason, es)}
+        </p>
+      )}
 
       {error && <Alert tone="error">{errorText(error, es)}</Alert>}
 

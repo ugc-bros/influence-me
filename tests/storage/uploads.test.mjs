@@ -42,8 +42,9 @@ async function upload(user, body, file) {
   return { id, key: saved.file_key };
 }
 
-async function readVideo(user, version, part = 0) {
-  const response = await fetch(`${origin}/api/v1/deliverable-versions/${version}/video?part=${part}`, {
+const versionVideo = (version) => `/api/v1/deliverable-versions/${version}/video`;
+async function readVideo(user, path) {
+  const response = await fetch(`${origin}${path}?part=0`, {
     headers: { Authorization: "Bearer " + await tokenOf(user) },
   });
   assert.equal(response.status, 200);
@@ -53,7 +54,7 @@ async function readVideo(user, version, part = 0) {
   return Buffer.from(await response.arrayBuffer());
 }
 const readRefused = async (user, version, status, code, query = "") =>
-  refused(await call(user, `/api/v1/deliverable-versions/${version}/video${query}`), status, code);
+  refused(await call(user, versionVideo(version) + query), status, code);
 
 /** A brand and a creator with an active Classic contract. No route creates contracts yet. */
 async function market() {
@@ -99,7 +100,7 @@ test("the video of a deliverable belongs to the parties of its contract", async 
 
   await readRefused(creator, version, 404, "video_not_found");
   await set("deliverable_versions", version, `video_asset_id = '${file_key}'`);
-  for (const who of [creator, mine.owner, mine.member]) assert.ok((await readVideo(who, version)).equals(clip));
+  for (const who of [creator, mine.owner, mine.member]) assert.ok((await readVideo(who, versionVideo(version))).equals(clip));
   await readRefused(null, version, 401, "unauthenticated");
   for (const who of outsiders) await readRefused(who, version, 404, "version_not_found");
   for (const missing of ["x", randomUUID()]) await readRefused(creator, missing, 404, "version_not_found");
@@ -208,6 +209,24 @@ test("a portfolio video belongs to the creator", async () => {
   refused(await start(outsider, body), 403, "not_creator");
   refused(await complete(outsider, saved.id, body), 403, "not_creator");
   refused(await start(ana, { ...body, content_type: "image/png" }), 400, "invalid_content_type");
+
+  const [ids] = await sql(`select (select id from formats where is_active limit 1) as format_id,
+    (select id from sectors where is_active limit 1) as sector_id`);
+  const add = async (media) => {
+    const { status, body: video } = await call(ana, "/api/v1/me/portfolio-videos", {
+      method: "POST", body: { brand_name: "Orbit", product_name: "Notes", language: "es", ...ids, ...media },
+    });
+    assert.equal(status, 201, JSON.stringify(video));
+    return `/api/v1/me/portfolio-videos/${video.id}/video`;
+  };
+  const path = await add({ video_asset_id: saved.key });
+  assert.ok((await readVideo(ana, path)).equals(clip));
+  refused(await call(null, path), 401, "unauthenticated");
+  refused(await call(outsider, path), 403, "not_creator");
+  refused(await call(await creator(), path), 404, "portfolio_video_not_found");
+  refused(await call(ana, "/api/v1/me/portfolio-videos/x/video"), 404, "portfolio_video_not_found");
+  for (const part of ["-1", "x", "1"]) refused(await call(ana, `${path}?part=${part}`), 400, "invalid_part");
+  refused(await call(ana, await add({ source_url: "https://example.com/video" })), 404, "video_not_found");
 });
 
 test("the file must be what was announced", async () => {

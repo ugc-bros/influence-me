@@ -15,10 +15,14 @@ const mebibytes = (limit: number) =>
 // Lowercase, as the database writes it: it becomes part of the key.
 const id = z.guid().toLowerCase();
 
+/** The images a brand logo may be, and how much it may weigh. The screen checks them before uploading. */
+export const logoTypes = ["image/png", "image/jpeg", "image/webp"] as const;
+export const maxLogoBytes = 5 * 1024 * 1024;
+
 export const uploadRules = z.discriminatedUnion("purpose", [
   z.object({
-    purpose: z.literal("logo"), brand_id: id, size: mebibytes(5), checksum: sha256,
-    content_type: z.enum(["image/png", "image/jpeg", "image/webp"], chooseType),
+    purpose: z.literal("logo"), brand_id: id, size: mebibytes(maxLogoBytes / 1024 / 1024), checksum: sha256,
+    content_type: z.enum(logoTypes, chooseType),
   }),
   z.object({
     purpose: z.literal("evidence"), contract_id: id, size: mebibytes(10), checksum: sha256,
@@ -28,6 +32,10 @@ export const uploadRules = z.discriminatedUnion("purpose", [
     purpose: z.literal("deliverable_video"), deliverable_id: id, size: mebibytes(maxVideoBytes / 1024 / 1024),
     checksum: sha256, content_type: z.enum(mediaType.options, chooseType),
   }),
+  z.object({
+    purpose: z.literal("portfolio_video"), size: mebibytes(maxVideoBytes / 1024 / 1024),
+    checksum: sha256, content_type: z.enum(mediaType.options, chooseType),
+  }),
 ]);
 export type Upload = z.output<typeof uploadRules>;
 
@@ -35,6 +43,7 @@ export const logoFolder = (brandId: string) => `brands/${brandId}/logo`;
 export const evidenceFolder = (contractId: string) => `contracts/${contractId}/evidence`;
 export const deliverableFolder = (contractId: string, deliverableId: string) =>
   `contracts/${contractId}/deliverables/${deliverableId}`;
+export const portfolioFolder = (creatorId: string) => `creators/${creatorId}/portfolio`;
 
 export const documentFolder = (contractId: string) => `contracts/${contractId}/document`;
 

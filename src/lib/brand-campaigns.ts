@@ -3,6 +3,7 @@ import { findMember, isUuid, type Permission, requirePermission } from "@/lib/br
 import { chooseRequirements, offeredRange, reachesMinimum, type Terms } from "@/lib/campaign-input";
 import type { RateCard } from "@/lib/first-campaign";
 import { checkAddOns, currentRateCard } from "@/lib/rate-card";
+import { markOverdue } from "@/lib/subscription";
 
 // The campaigns of the marketplace. The saved briefs of the current screens are in campaigns.ts.
 
@@ -140,6 +141,7 @@ export async function publishCampaign(campaign: Campaign) {
       "La Campaña no llega al mínimo de Canvas. Sube la tarifa o busca más Creadoras.",
     );
   }
+  await markOverdue();
   await changeStatus("publish_campaign", {
     published_id: campaign.id,
     seen_updated_at: campaign.updated_at,

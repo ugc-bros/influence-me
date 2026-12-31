@@ -44,7 +44,7 @@ The database applies row-level security (RLS) to every table:
 
 - **The browser only reads**, and each person reads their own: the Creator, what belongs to their profile and their Contracts; the Member, what belongs to their Brands. The exception is an [open Campaign](contracts.md#campaigns), which every Creator who meets its minimum Level reads.
 - **Writing belongs to the server**, which skips the policies. That is why each route checks who is calling and filters by that person.
-- **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations` and `stripe_webhook_events`.
+- **A table without grants is internal**: only the server uses it. They are `creator_level_changes`, the staff tables, `admin_sessions`, `impersonation_sessions`, `admin_audit_log`, `obligations`, `money_movements`, `movement_allocations`, `stripe_webhook_events` and `subscription_attempts`.
 - **Some readable tables have internal columns**, such as `brands.stripe_customer_id` or `warnings.issued_by`. Grants are given column by column.
 - **`can_use_app`** is a restrictive policy added to the others. It hides everything from anyone who is suspended or has not accepted the current terms, except what they need to read and accept them, and the public profiles.
 
@@ -70,6 +70,10 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `use_admin_session` | Records the use of an Admin's session and says whether it has expired. |
 | `current_terms`, `accept_terms` | The current version of the terms and its acceptance. |
 | `current_plans` | The Plans with their [current version](catalog.md#plan_versions-) and its prices. |
+| `open_subscription_attempt` | Opens an [attempt](catalog.md#subscription_attempts) to subscribe or resume, or returns the open one, if the Brand can and the Plan has a price. |
+| `save_subscription`, `record_subscription_charge` | Copy a [Subscription](catalog.md#subscriptions) from Stripe unless a later read already did, and record a paid invoice once, with its Obligation, Movement and Allocations. |
+| `pause_subscription` | Pauses a monthly Subscription that is paid, if the Brand has no active Contracts. |
+| `mark_overdue_subscriptions` | Moves the Subscriptions whose charge failed 24 hours ago to `past_due`. |
 | `current_rate_card` | The [current Rate card](catalog.md#rate_cards-), with its Level rates and its Add-ons. |
 | `create_campaign`, `update_draft_campaign` | Create a Campaign as a draft, or change one that is still a draft, together with its Add-ons. |
 | `publish_campaign`, `close_campaign`, `archive_campaign` | [Change the status of a Campaign](contracts.md#status-of-a-campaign), if it is in the right one. Publishing also checks the Brand, its Subscription and the limit of open Campaigns; archiving expires the Candidacies that wait. |
@@ -77,10 +81,21 @@ Only the server runs these functions. The ones that save do it all or nothing an
 | `contract_draft` | What a Candidacy that waits for the Brand would agree, with the current template. Saves nothing: the route writes the document with it. |
 | `accept_candidacy` | Accepts the Price and [draws up the Contract](contracts.md#drawing-up-and-signing) with its terms, Periods, Deliverables and document, if what the document says is still what would be agreed. |
 | `sign_contract` | Signs a Contract for one side, if it could start. The second signature makes it `active`. |
+| `submit_deliverable_version` | Adds the next Version of a Classic UGC Deliverable and leaves it `submitted`, if its Contract is active, it waits for a video and rounds remain. |
+| `decide_deliverable_version` | Writes the Brand's decision on a Version once and moves its Deliverable to `approved` (valid) or `changes_requested`, if the Contract is `active` or `paused`, the Version is the latest and the rounds allow it. After an approval it calls `validate_period` on the video Period in the same transaction. |
+| `record_deliverable_publication` | Records the [Publication](contracts.md#publications) of a pending Canvas Deliverable and leaves it `submitted`, if the social account is the Creator's and of the same network, the link and date are valid and the post is not in another Deliverable. |
+| `raise_objection` | Creates the [Objection](contracts.md#objections-and-objection_deliverables) to a validated Period and leaves it `objected`, if its deadline has not passed, it has none yet, and the reason and the Deliverables are of that Period. |
+| `resolve_objection` | Decides each Deliverable of an Objection once, returns its Period to `validated` and writes the audit log. If the Brand wins in a `video` or `week`, it recalculates `validated_pay_cents` and issues a new settlement Breakdown; the charge is not touched. It moves no money. |
+| `charge_breakdown_lines`, `settlement_breakdown_lines` | Return the lines of a charge or settlement Breakdown, in whole cents, without saving them. |
+| `issue_settlement` | Issues the current settlement Breakdown of a Period from its validated pay, once; a changed amount replaces it. |
+| `validate_period` | Validates a `funded` `video` or `week`: fills `validated_at`, `validated_pay_cents` and `objection_deadline` (48 hours), moves it to `validated` and issues its settlement. A `video` needs its Deliverable approved and valid; a `week` must be over and counts Publications published inside it. A `bonus` is `not_supported`. |
+| `validate_ended_weeks` | Validates every `funded` week whose last day passed and returns how many it validated and how many failed. It skips rows locked by another run and leaves a `WARNING` for each failure. Nothing calls it yet: there is no schedule or route. |
+| `validated_pay_for` | The shared formula for a validated pay: agreed pay times valid Deliverables over all Deliverables of the Period. Used by `validate_period` and `resolve_objection`. |
 | `build_first_campaign` | Creates the first Campaign as a draft and finishes the onboarding, unless the Brand already finished it. |
 | `set_brand_onboarding_answers` | Saves the onboarding answers that arrive, unless the Brand already finished it. |
 | `listed_creators` | The Creators that a Brand can choose from: complete profile (the state only counts in Mexico), not suspended or banned. Until Verification exists, they may be unverified. Also returns their code, which the routes never send. |
 | `set_creator_niches`, `set_creator_social_accounts` | Replace the whole list. |
+| `create_portfolio_video`, `update_portfolio_video` | Add or change a [portfolio video](identity.md#portfolio): at most 24 per Creator, ordered by `position`, with at least one file or link. |
 | `set_creator_private_details`, `set_creator_tax_profile` | Save the private details, with the minimum age, and the Tax data. |
 
 There is one view, [`current_breakdowns`](money.md#the-current_breakdowns-view): the current Breakdowns, without the ones that a correction replaced. Reports read from it, never from `breakdowns`.
@@ -136,12 +151,12 @@ erDiagram
 
 ## Tables behind the current screens
 
-The campaign, submission and catalog screens do not use the model above yet. They use tables of their own, created in the [first three migrations](../../migrations):
+The campaign and submission screens do not use the model above yet. They use tables of their own, created in the [first three migrations](../../migrations):
 
 | Table | What it stores |
 | --- | --- |
 | `profiles` | Whether the account uses the screens as a Brand or as a Creator, its name and its language. |
-| `creator_profiles` | The portfolios of the public catalog. |
+| `creator_profiles` | Legacy sample catalog rows. The public catalog (`/creators` and `/creator/[handle]`) reads `creators` and `portfolio_videos` server-side instead. |
 | `workspace_campaigns` | The saved briefs. They are not `campaigns`, which depend on a Rate card and lead to Contracts. |
 | `campaign_assignments` | Which Creator a brief was assigned to. |
 | `workspace_deliverables` | The versions submitted for an assignment and their review. They are not `deliverables`, which depend on a Contract. |
@@ -152,7 +167,7 @@ The browser does write to these, under their own policies.
 
 The migrations insert `breakdown_line_types`, `add_on_types`, `plans` with the first version of each one and its prices, version 1 of the [Rate card](catalog.md#rate_cards-), `niches`, `sectors`, `formats`, the Brand roles and permissions, the staff roles and permissions, the `platform_terms` and `contract` templates with their version 1, which is fictional.
 
-An Admin will publish the next versions of the Rate card and of the Plans. The local seed `pnpm seed:demo` adds a fictional Rate card, with version 0. There are no rows in `staff_role_permissions`: which permissions each Staff role gets is still undefined.
+An Admin will publish the next versions of the Rate card and of the Plans. The local seed `pnpm seed:demo` adds a fictional Rate card, with version 0. In `staff_role_permissions`, only `objection.resolve` is assigned, to `support` and `superadmin`; which Staff role gets the other permissions is still undefined.
 
 ## Without a table yet
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { ok, register, signIn, sql } from "../local/helpers.mjs";
 import { call, refused } from "./call.mjs";
@@ -364,4 +365,32 @@ test("member limits default to 1 without open subscription, do not double-count 
     join brand_roles r on r.id = m.role_id
     where m.user_id = '${raceOwner.id}' and r.brand_id is null and r.key = 'owner'`);
   assert.equal(Number(ownedCount.owned), 1);
+});
+
+test("two answers at once to one invitation leave a single answer", async (t) => {
+  const [owner, twice, both] = await Promise.all([register(), register(), register()]);
+  t.after(() => Promise.all([owner, twice, both].map((u) => ok(u.client.auth.signOut()))));
+  const brand = await newBrand(owner, "Marca Doble");
+  await subscribe(brand.id, "scale");
+  const invite = async ({ email }) => {
+    const { status, body } = await post(owner, `/api/v1/brands/${brand.id}/member-invitations`, { email, role_key: "member" });
+    assert.equal(status, 201, JSON.stringify(body));
+    return `/api/v1/me/member-invitations/${body.id}`;
+  };
+  const [twicePath, bothPath] = [await invite(twice), await invite(both)];
+
+  const accepted = await Promise.all([post(twice, `${twicePath}/accept`), post(twice, `${twicePath}/accept`)]);
+  assert.deepEqual(accepted.map((r) => r.status).sort(), [201, 409]);
+  refused(accepted.find((r) => r.status === 409), 409, "invitation_not_pending");
+
+  // Hold the Brand until both wait for it, the order in which they could deadlock. Straight to
+  // the database, because the backend retries a deadlock and hides it.
+  await call(both, "/api/v1/me");
+  const answer = async (name) => (await sql(`select outcome from ${name}_brand_member_invitation('${both.id}', '${bothPath.split("/").at(-1)}')`))[0].outcome;
+  const held = sql(`select id from brands where id = '${brand.id}' for update; select pg_sleep(1.5)`);
+  await delay(400);
+  const declining = answer("decline");
+  await delay(400);
+  assert.deepEqual(await Promise.all([declining, answer("accept"), held.then(() => "released")]),
+    ["saved", "invitation_not_pending", "released"]);
 });

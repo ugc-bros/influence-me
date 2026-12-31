@@ -33,6 +33,7 @@ const catalogs = [
 const internal = [
   "creator_level_changes", "staff_members", "staff_roles", "staff_permissions", "staff_role_permissions", "staff_member_roles",
   "impersonation_sessions", "admin_audit_log", "admin_sessions", "obligations", "money_movements", "movement_allocations", "stripe_webhook_events",
+  "subscription_attempts",
 ];
 // Covered by rls.test.mjs.
 const workspace = ["profiles", "creator_profiles", "campaign_assignments", "workspace_campaigns", "workspace_deliverables"];
@@ -89,7 +90,7 @@ test("each table shows a person only the rows of their own brand or creator prof
   await t.test("internal columns stay on the server", async () => {
     for (const [who, table, column] of [
       [owner, "brands", "stripe_customer_id"], [owner, "rate_cards", "notes"], [owner, "document_signers", "ip"], [owner, "document_signers", "user_agent"],
-      [owner, "objections", "resolved_by"], [creator, "creator_payout_accounts", "disabled_reason"],
+      [owner, "objections", "resolved_by"], [owner, "brand_member_invitations", "responded_by"], [creator, "creator_payout_accounts", "disabled_reason"],
       [creator, "creator_test_videos", "review_note"], [creator, "warnings", "issued_by"],
     ]) await denied(who.from(table).select(column));
   });
@@ -182,6 +183,26 @@ test("only the server runs its functions", async () => {
     ["sign_contract", {
       signed_id: randomUUID(), signer_id: id, signer_party: "creator", signer_method: "click", client_ip: "203.0.113.7", client_agent: "",
     }],
+    ["submit_deliverable_version", { submitted_id: randomUUID(), video_key: "onset/video" }],
+    ["record_deliverable_publication", {
+      recorded_id: randomUUID(), owner_id: randomUUID(), account_id: randomUUID(), post_platform: "tiktok",
+      post_url: "https://www.tiktok.com/@a/video/1", post_external_id: "1", posted_at: "2026-01-01T00:00:00Z",
+    }],
+    ["decide_deliverable_version", {
+      decided_id: randomUUID(), decider_id: id, version_decision: "approved", version_comment: null,
+    }],
+    ["raise_objection", {
+      objected_id: randomUUID(), raiser_id: id, objection_reason: "late", objection_description: "", delivery_ids: [],
+    }],
+    ["resolve_objection", {
+      resolved_id: randomUUID(), admin_id: id, decisions: [], note: "", client_ip: "203.0.113.7", client_agent: "", call_id: "x",
+    }],
+    ["charge_breakdown_lines", { billed_id: randomUUID(), mxn_per_usd: null }],
+    ["settlement_breakdown_lines", { settled_id: randomUUID(), pay_cents: 0 }],
+    ["issue_settlement", { settled_id: randomUUID() }],
+    ["validate_period", { validated_id: randomUUID() }],
+    ["validate_ended_weeks", {}],
+    ["validated_pay_for", { checked_period_id: randomUUID() }],
     ["create_brand", { account_id: id, brand_name: "A", brand_country: "MX", brand_currency: "MXN", used_referral_code: null }],
     ["create_creator", {
       account_id: id, new_username: "ana_test", new_display_name: "Ana", new_country: null, new_state: null,
@@ -208,5 +229,15 @@ test("only the server runs its functions", async () => {
     ["set_creator_tax_profile", {
       profile_id: randomUUID(), new_rfc: "", new_curp: null, new_legal_name: "", new_tax_regime: "", new_zip_code: "",
     }],
+    ["create_portfolio_video", { profile_id: randomUUID(), new_video: {} }],
+    ["open_subscription_attempt", { subscribing_id: randomUUID(), chosen_plan_id: randomUUID(), chosen_months: 1, skip_trial: true }],
+    ["save_subscription", {
+      stripe_id: "", seen_attempt_id: randomUUID(), read_at: "2026-01-01", stripe_status: "active", ending: false, paid_from: null, paid_to: null,
+    }],
+    ["record_subscription_charge", {
+      charged_id: randomUUID(), invoice_id: "", total: 1, paid_currency: "MXN", covers_start: "2026-01-01", covers_end: "2026-01-02", movement: null,
+    }],
+    ["pause_subscription", { paused_brand_id: randomUUID() }], ["mark_overdue_subscriptions", {}],
+    ["update_portfolio_video", { profile_id: randomUUID(), video_id: randomUUID(), changes: {} }],
   ]) for (const who of [client, anon]) assert.equal((await who.rpc(name, args)).error?.code, "42501", name);
 });

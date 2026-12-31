@@ -70,7 +70,7 @@ To publish:
 - The Offered rate, half time and the Add-ons are valid in the current Rate card, which becomes the Campaign's. If they are not, the Brand corrects the draft: publishing never changes an amount.
 - A Canvas Campaign reaches the [Campaign minimum](catalog.md#rate_cards-).
 
-Temporary, until the API can start a Subscription and save a card: a Brand that never had a Subscription publishes with the limit of the current Basic Plan, and the card is not checked.
+Temporary: a Brand that never had a Subscription publishes with the limit of the current Basic Plan, and the card is not checked.
 
 `campaign_add_ons` (`campaign_id`, `add_on_key`) lists the Add-ons that the Campaign asks for; they are copied to the Contract when signing. The Brand defines them once, and they apply equally to every Creator in the Campaign. They are not negotiated with each Creator: the Contract is a template, and negotiating inside the platform would complicate the flow.
 
@@ -146,7 +146,7 @@ A Campaign does not say how many videos or months it asks of each Creator, so fo
 | `max_revision_rounds` | 1 |
 | `usage_license_months` | 12 |
 | `bonus_validation_days` | 7 |
-| `processing_fee_rate`, `processing_fee_fixed_cents` | 4.5% and MXN 3 per charge. |
+| `processing_fee_rate`, `processing_fee_fixed_cents` | 4.5% and MXN 3 per video in Classic UGC, or per charge in Canvas (one a week). |
 | `vat_rate` | 16% |
 
 `contract_add_ons.expires_on` stays null: from which day a license or an exclusivity counts is still undefined.
@@ -164,7 +164,7 @@ Each signature checks that the Contract could start, so either side can be refus
 
 The Creator's own signature also needs [their Verification and a working Payout account](identity.md#creator_payout_accounts).
 
-The charge is pending: nothing charges the Brand yet. The Periods of an `active` Contract stay `scheduled`, which means "not charged yet", and there is no Breakdown or Movement until there is a real charge.
+The charge is pending: nothing charges the Brand yet. The Periods of an `active` Contract stay `scheduled`, which means "not charged yet", and there is no Breakdown or Movement until there is a real charge. **No real Period reaches `funded` until there are charges**; only tests and the local seed mark one `funded`, with SQL.
 
 | Column | Type | Note |
 | --- | --- | --- |
@@ -302,18 +302,20 @@ When a Justified day is accepted:
 | `status` | `text` | `pending`, `submitted`, `changes_requested`, `approved`, `missed`, `excused`. |
 | `validation` | `text?` | `valid` or `invalid`. Filled in when validating. |
 | `validated_by` | `text?` | → `users`. Null if it was automatic. |
-| `invalid_reason` | `text?` | |
+| `invalid_reason` | `text?` | Its `reason_code` after an Objection resolved in the Brand's favor, or `not_published` / `published_late` when a `week` is validated and the Deliverable did not arrive in time. |
 
 Which states each type of Contract uses:
 
 | Type | `status` | `validation` |
 | --- | --- | --- |
 | Classic UGC | `pending`, `submitted`, `changes_requested` (and back to `submitted` with each round) and `approved`. | It becomes `valid` when approved. Only an Objection resolved in the Brand's favor turns it `invalid`. |
-| Canvas | `pending` and `submitted`, when the Creator records the Publication. The Brand does not approve: `changes_requested` and `approved` are not used. | The platform sets it when it validates the week. |
+| Canvas | `pending` and `submitted`, when the Creator records the Publication. The Brand does not approve: `changes_requested` and `approved` are not used. | The platform sets it when it validates the week: `valid` if the Publication's `published_at` falls on or before `ends_on` in the business zone (even if it was late for its own `due_at`), and `invalid` if it was `pending` or published after the week, which also moves it to `missed`. |
 
-In both types, `missed` is a Deliverable that did not arrive on time and `excused` is one that fell on a Justified day: it does not count and it moves.
+In both types, `missed` is a Deliverable that did not arrive on time and `excused` is one that fell on a Justified day: it does not count and it moves. An `excused` Deliverable is left as it is when its week is validated and is not paid in that week. See the [validation rules and the exact formula for an incomplete week](money.md#how-a-funded-period-is-validated).
 
-If the rounds of changes (`max_revision_rounds`) run out and the Brand still does not approve, there is no other round: it approves, or it opens an Objection with a reason from the Contract.
+If the rounds of changes (`max_revision_rounds`) run out and the Brand still does not approve, there is no other round: the last Version can only be approved. The approval opens the 48 hours to object, and that is when the Brand claims a reason from the Contract. When the Period of that video is `funded`, approving also calls `validate_period` in the same transaction and issues its settlement. If the Period is not `funded`, the approval is saved and the Period stays as it is; the future charge calls `validate_period` after marking it `funded`, and the 48 hours run from then. Pending: nothing approves a Version on its own when its deadline passes.
+
+The status of the Contract does not matter to validation: a charged Period is settled even if the Contract ended.
 
 ### `deliverable_versions` 🔒
 
@@ -332,6 +334,8 @@ Classic UGC only. Round `0` is the original.
 
 The decision is written only once; after that the row does not change.
 
+The Creator adds a Version only while the Deliverable is `pending` or `changes_requested`, the Contract is `active` and Classic UGC, and there are rounds left (`round 0` is the original; each change round up to `max_revision_rounds` adds one). Adding a Version moves the Deliverable to `submitted`. While the Contract is `active` or `paused`, any Member of the Brand can decide the latest Version. The decision writes `decision`, `decision_comment`, `decided_by` and `decided_at`, and moves the Deliverable to `approved` (with `validation = valid` and `validated_by`) or `changes_requested`. It cannot ask for changes once the last round is submitted.
+
 ### `publications`
 
 Canvas only. Unique key: `deliverable_id`.
@@ -343,6 +347,8 @@ Canvas only. Unique key: `deliverable_id`.
 | `url` | `text` | |
 | `external_post_id` | `text` | Unique together with `platform`: the same video is not recorded twice. |
 | `published_at` | `timestamptz` | |
+
+The Creator records the Publication of a pending Canvas Deliverable while its Contract is `active`, with one of their own social accounts of the network of `platform`. The link is HTTPS, reaches 500 characters, belongs to `platform` and carries the video id; short links are not accepted. `external_post_id` is that video id, and the same `platform` and `external_post_id` cannot be registered on another Deliverable. `published_at` cannot be in the future nor on a day before `starts_on` of the Contract. The Deliverable becomes `submitted` in the same transaction. Its `due_at` is not checked: a late Deliverable and one of a future week are both accepted while it is `pending`. Recording a Publication and validating the week lock the Deliverable: a Publication whose `published_at` is inside the week is never missed because of a concurrent validation, and one accepted after the week still leaves its Deliverable `missed` with `published_late`.
 
 ### `view_readings` 🔒
 
@@ -359,9 +365,9 @@ This table will grow the most: about 2 to 4 rows a day per Publication.
 
 | Column | Type | Note |
 | --- | --- | --- |
-| `period_id` | `uuid` | → `periods` |
+| `period_id` | `uuid` | → `periods`. Unique: a Period is objected to only once. |
 | `raised_by` | `text` | → `users` |
-| `reason_code` | `text` | A reason from the contract; "I didn't like it" is not an option. |
+| `reason_code` | `text` | A reason from the Contract, from the closed list below; "I didn't like it" is not an option. |
 | `description` | `text` | |
 | `status` | `text` | `open`, `upheld`, `rejected`. |
 | `resolved_by` | `text?` | → `users` |
@@ -369,6 +375,26 @@ This table will grow the most: about 2 to 4 rows a day per Publication.
 | `resolution_note` | `text?` | |
 
 `objection_deliverables` (`objection_id`, `deliverable_id`, `upheld?`) lists the Deliverables objected to and the result of each one. `upheld` is null while the Objection is open, true if the Admin sided with the Brand on that Deliverable and false if not.
+
+Reasons, by the kind of Period:
+
+| `reason_code` | Meaning | `video` | `week` | `bonus` |
+| --- | --- | --- | --- | --- |
+| `brief_not_met` | It does not meet the brief. | Yes | Yes | |
+| `late` | It arrived late. | Yes | Yes | |
+| `add_on_missing` | An agreed Add-on is missing. | Yes | Yes | |
+| `post_removed` | The Publication was deleted or is no longer public. | | Yes | Yes |
+| `invalid_views` | The views are not authentic. | | | Yes |
+
+The template of the Contract is still fictional and does not list them; the real one must.
+
+Raising one (`raise_objection`):
+
+- Any Member of the Brand can, while the Period is `validated` and before its `objection_deadline`. The Period becomes `objected` in the same transaction.
+- It names every Deliverable it objects to, all of them `valid`. The ones of a `week` or `video` belong to that Period. The ones of a `bonus` belong to the weeks of the same Contract and have a Publication.
+- There is one per Period, also after it is resolved, and it cannot be withdrawn.
+
+A `funded` `video` or `week` becomes `validated` through `validate_period`: a video when its Deliverable is approved, a week when its last day has passed (see [money.md](money.md#how-a-funded-period-is-validated)). `validate_ended_weeks` is what a scheduled task would call for weeks, but nothing calls it yet. **No real Period reaches `funded` until there are charges**, so no real Period can be objected to yet.
 
 What happens to a Deliverable with `upheld` true depends on the Period objected to:
 
@@ -379,4 +405,6 @@ What happens to a Deliverable with `upheld` true depends on the Period objected 
 
 The Objection becomes `upheld` if at least one of its Deliverables is, and `rejected` if none is.
 
-An Objection to a View bonus needs no other table: each Canvas Deliverable has a single Publication, so the `objection_deliverables` row says which one it is. The bonus is charged after resolving it, on the views that remained, so there is nothing to return.
+Resolving one (`resolve_objection`) happens only once. It decides every Deliverable objected to, writes the [audit log](identity.md#admin_audit_log-) and returns the Period to `validated` with the same `objection_deadline`: there are no other 48 hours. It moves no money. If the Brand wins anything in a `video` or `week`, it recalculates `periods.validated_pay_cents` in the same transaction with the same formula (without the `invalid` Deliverables; a `video` becomes 0) and issues a new settlement Breakdown through `supersedes_id`; the charge Breakdown is never touched and the deadline stays. If the Objection is rejected, nothing is recalculated or issued. A `bonus` keeps `validated_pay_cents` null: nobody records views yet.
+
+An Objection to a View bonus needs no other table: each Canvas Deliverable has a single Publication, so the `objection_deliverables` row says which one it is. The bonus is charged after resolving it, on the views that remained, so there is nothing to return. Validating a bonus still needs view readings and a check that the published video belongs to the Creator; until both exist, the bonus keeps `validated_pay_cents` null.

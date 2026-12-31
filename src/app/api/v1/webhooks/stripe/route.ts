@@ -1,4 +1,5 @@
 import { route } from "@/lib/api";
-import { receiveEvent, settleMovement } from "@/lib/stripe";
+import { receiveEvent } from "@/lib/stripe";
+import { handlePlatformEvent } from "@/lib/subscription";
 
-export const POST = route((request) => receiveEvent(request, "STRIPE_WEBHOOK_SECRET", settleMovement));
+export const POST = route((request) => receiveEvent(request, "STRIPE_WEBHOOK_SECRET", handlePlatformEvent));

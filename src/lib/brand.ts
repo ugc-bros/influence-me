@@ -1,4 +1,4 @@
-import { ApiError, queryData, requireSession, serverData } from "@/lib/api";
+import { ApiError, queryData, requireSession, serverData, serverDatabase } from "@/lib/api";
 
 export const brandFields =
   "id,name,website_url,category,description,logo_file_key,country,charge_currency,onboarding_step,status";
@@ -35,6 +35,16 @@ export async function requireBrandMember(
   if (permission) requirePermission(member, permission);
 
   return { ...session, brandId };
+}
+
+/** Like requireBrandMember, for the owner alone. No permission says who the owner is, so it checks the Role. */
+export async function requireBrandOwner(request: Request, context: BrandContext) {
+  const session = await requireBrandMember(request, context);
+  const owner = serverData(await serverDatabase().from("brand_members").select("brand_roles!inner(key)")
+    .eq("brand_id", session.brandId).eq("user_id", session.userId)
+    .eq("brand_roles.key", "owner").is("brand_roles.brand_id", null).maybeSingle());
+  if (!owner) throw new ApiError(403, "permission_required", "Solo la persona dueña de la Marca puede hacer esto.");
+  return session;
 }
 
 /** Refuses whoever is not a member, or whose role does not grant the permission. */

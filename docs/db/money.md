@@ -2,7 +2,7 @@
 
 Part of the [database design](README.md). Conventions and notation are in the README.
 
-Outside the database, only the Periods exist: they are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. Stripe's events are received and move a Movement to its final state, but nothing creates Movements: the charges, the transfers and the Payouts are missing. The API already reads the Periods of a Contract, a Creator's Payouts and the Brands they referred; the route that reads a Breakdown is missing.
+Outside the database, only the Periods and the [Subscription charges](catalog.md#subscriptions) exist. The Periods are created with the [Contract](contracts.md#drawing-up-and-signing) and stay `scheduled`. Stripe's events move a Movement to its final state, and a paid Subscription invoice creates its Subscription charge with its Movement and Allocations. The charges for Periods, the transfers and the Payouts are missing. The API already reads the Periods of a Contract, a Period's Breakdown, a Creator's Payouts and the Brands they referred.
 
 Three pieces, from what was agreed to what really moved:
 
@@ -147,7 +147,8 @@ A subtype of Obligation: a stretch of a Contract with its own cycle of validatio
 | `starts_on`, `ends_on` | `date` | The Period's month, for the Ambassador discount, comes from `starts_on`. |
 | `status` | `text` | See the cycle below. |
 | `agreed_pay_cents` | `bigint` | Agreed pay of this Period, in MXN. In Canvas, the days of the week times the base divided by 30: an incomplete week is paid in proportion (see [contracts.md](contracts.md#contract_canvas_terms)). It includes this Period's share of the Add-ons. In a `bonus` Period it is 0: the bonus is known when the views are validated. |
-| `validated_pay_cents` | `bigint?` | Filled in when validating. |
+| `creator_had_rfc` | `boolean?` | Whether the Creator had an RFC when the Period was charged. Filled together with `funded`; null before. It decides the Withholding (50% with an RFC, 100% without) and which Creator fee rate applies. |
+| `validated_pay_cents` | `bigint?` | Filled in when validating. When an [Objection](contracts.md#objections-and-objection_deliverables) in a `video` or `week` is resolved in the Brand's favor, it is recalculated in the same transaction without the `invalid` Deliverables and a new settlement Breakdown is issued; the charge Breakdown is untouched. In a `bonus` Period it stays null after an `upheld` Objection: nobody records views yet. |
 | `validated_at` | `timestamptz?` | |
 | `objection_deadline` | `timestamptz?` | Validation plus 48 hours. It applies to all three types of Period, `bonus` included. |
 | `settled_at` | `timestamptz?` | |
@@ -161,15 +162,42 @@ Cycle of `status`:
 | `scheduled` | Not charged yet. |
 | `charge_failed` | The charge did not go through; the Period does not start. |
 | `funded` | Charged and frozen in the Creator's account. |
-| `validated` | Validated; the 48-hour window is running. |
+| `validated` | Validated; the 48-hour window is running, or it passed and the Period waits to be released. A `funded` `video` or `week` is moved here by `validate_period`. An Objection returns here when resolved, with the same deadline. |
 | `objected` | There is an open Objection. |
 | `settled` | What was validated was released and the rest was returned. |
 | `cancelled` | The contract ended before it was charged. |
 
 How each type of Period starts:
 
-- **Canvas**: one Period per week, each with its own charge on day 1. A month is 30 days, so it has 4 full weeks and one of 2 days. At the end, a `bonus` Period is charged after the views are validated. That is why its order is different: `scheduled`, `validated` (views validated, 7 to 14 days after the end), `funded` (charged to the Brand and transferred) and `settled`. The Brand has 48 hours to object to the bonus. They run from the moment the views are validated, and the bonus is charged when they pass without an Objection. If it objects, the Period goes through `objected` and what remains validated after resolving it is charged. What it objects to are Publications: the views of the ones the Admin discards stop counting, and their Deliverables stay valid (see [contracts.md](contracts.md#objections-and-objection_deliverables)). That way a bonus that was already charged never has to be returned.
+- **Canvas**: one Period per week, each with its own charge on day 1. A month is 30 days, so it has 4 full weeks and one of 2 days. At the end, a `bonus` Period is charged after the views are validated. That is why its order is different: `scheduled`, `validated` (views validated, 7 to 14 days after the end), `funded` (charged to the Brand and transferred) and `settled`. The Brand has 48 hours to object to the bonus. They run from the moment the views are validated, and the bonus is charged when they pass without an Objection. If it objects, the Period goes through `objected` and what remains validated after resolving it is charged. What it objects to are Publications: the views of the ones the Admin discards stop counting, and their Deliverables stay valid (see [contracts.md](contracts.md#objections-and-objection_deliverables)). That way a bonus that was already charged never has to be returned. Validating a bonus still needs the view readings and a check that the published video belongs to the Creator; until both exist, nothing validates a bonus and `validated_pay_cents` stays null.
 - **Classic UGC**: one Period per video. All are charged together when signing, with a single charge split among them (see the examples). Each one is released separately, 48 hours after its video is approved.
+
+### How a funded Period is validated
+
+Only a `video` or `week` Period in `funded` can be validated. **No real Period reaches `funded` until there are charges**: nothing charges the Brand yet, so today only the local seed and the tests mark a Period `funded`, with SQL. The future charge will fill `creator_had_rfc` and `funded` together and call `validate_period` right after; the 48 hours run from then.
+
+`validate_period` runs in one transaction and locks the Period first:
+
+- **`video`**: its Deliverable must be `approved` and `valid`. Pay is the agreed pay of the Period. The status of the Contract does not matter: a charged Period is settled even if the Contract ended.
+- **`week`**: its last day must have passed (`business_date(now()) > ends_on`). A Deliverable counts if it is `submitted` and its Publication's `published_at` falls on or before `ends_on` in the business zone; it gets `validation = valid` with `validated_by` null. A Publication that is late for its own `due_at` but inside the week counts in full, and the Brand can still object to it with `late`. A `pending` Deliverable, or one published after `ends_on`, becomes `missed` and `invalid` with `invalid_reason` `not_published` or `published_late`, and is not paid. An `excused` Deliverable is left as it is and is not paid in this week.
+- On success it sets `validated_at`, `validated_pay_cents`, `objection_deadline` = `validated_at` + 48 hours, moves the Period to `validated` and calls `issue_settlement`. Retries and simultaneous calls validate and issue only once.
+- It answers `saved`, `not_found`, `already_validated` (the Period is `validated`, `objected` or `settled`), `not_funded`, `not_ready` (video not approved, or week not over) or `not_supported` (for a `bonus`).
+
+**The exact rule for an incomplete week.** Let `valid` be the Deliverables of the Period with `validation = valid` and `status <> 'excused'`, and let `all` be **every** Deliverable of the Period, including `pending`, `missed` and `excused`:
+
+```
+validated_pay_cents = round(agreed_pay_cents * valid / all)   to the nearest cent
+```
+
+A week with none `valid`, or with no Deliverables, validates with `0`. In half time the same formula uses the Deliverables the half-time Contract has (15 a month instead of 30).
+
+Example: a week with an agreed pay of MXN 1,400.00 and 7 Deliverables: 5 are valid (one of them published after its own `due_at` but inside the week), 1 stays `pending` and becomes `missed`, and 1 is `excused`. Only the 5 valid ones enter the numerator; all 7 enter the denominator:
+
+| Agreed pay | Valid | All Deliverables | Pay |
+| --- | --- | --- | --- |
+| 140000 | 5 | 7 | `round(140000 * 5 / 7) = 100000` (MXN 1,000.00) |
+
+`validate_ended_weeks()` would be what a scheduled task calls: it runs `validate_period` on every `funded` week whose last day passed, skips rows locked by another run, and returns how many it validated and how many failed. A Period that fails leaves a `WARNING` in the server log and does not stop the rest; the caller has to raise an alarm if `failed` is not 0. **Nothing calls it yet**: there is no schedule or route.
 
 ### `referral_bonuses`
 
@@ -256,6 +284,31 @@ One row per line of the Breakdown, with the rate that produced it and the result
 In the charge, `base_pay` is the Base pay and `add_on` is what the Add-ons add. Both belong to the Creator, and together they make the Agreed pay, `periods.agreed_pay_cents`.
 
 What each type means, whose money it is and whether it counts as revenue is in [`breakdown_line_types`](#breakdown_line_types), below.
+
+### Calculating a Breakdown
+
+Two database functions return the lines of a Breakdown without saving them:
+
+- `charge_breakdown_lines(period_id, mxn_per_usd)`: the charge, in the Contract's Charge currency. `mxn_per_usd` is Stripe's direction (MXN per 1 USD) and is required for a USD Contract and forbidden for an MXN one. A `bonus` Period raises until views are recorded.
+- `settlement_breakdown_lines(period_id, pay_cents)`: the settlement, always in MXN, from the validated pay.
+
+`issue_settlement(period_id)` saves the settlement with the total of its lines. It inserts nothing if the current settlement already has the same `validated_pay` amount, and returns its id. When the amount changed, it creates a new Breakdown with `supersedes_id` pointing to the current one. It locks the Period so simultaneous calls issue once, and never touches the charge.
+
+Every line is rounded to the nearest cent on its own, half away from zero, and keeps its rate and base. Lines of 0 are omitted, except `base_pay` in the charge and `validated_pay` in the settlement. `total_cents` is the sum of the lines.
+
+The lines of the **charge**, in order:
+
+- `base_pay` and `add_on` (one per Add-on, by `add_on_key`, with its rate): the Period's Agreed pay. The Contract's Add-ons and its Fixed fee are split among its Periods as [`accept_candidacy`](contracts.md#drawing-up-and-signing) does, accumulated to the end of the Period minus accumulated to its start: videos in Classic UGC, days of the Contract in Canvas, by `sequence`. With several Add-ons, the partial sums ordered by key are split so that the lines add up to the split of the total; over all Periods they equal each `contract_add_ons.amount_cents` and the Fixed fee.
+- `fixed_fee`.
+- `brand_fee`: its rate on the Agreed pay, not on the Fixed fee.
+- `processing_fee`: its rate on everything before it, Fixed fee included, plus the whole fixed amount (MXN 3) in every Period.
+- `vat`: its rate on everything before it.
+
+In a USD Contract, the peso amounts (`base_pay`, each `add_on`, `fixed_fee` and the fixed processing amount) are converted to cents of USD with `mxn_per_usd` before the rates are applied.
+
+The lines of the **settlement**, in order: `validated_pay`, `vat`, `vat_withheld`, `creator_fee`, `creator_fee_vat`, `holdback`. Deductions are negative and `base_cents` is positive. `vat_withheld` is 50% of the VAT with an RFC and 100% without; `creator_fee` uses `creator_fee_rate` or `creator_fee_rate_without_rfc`; `holdback` is `holdback_rate` of the validated pay. Both RFC decisions read `periods.creator_had_rfc`, which the charge fills with `funded`.
+
+`creator_fee_discount`, `holdback_discount`, `unrecovered_processing_fee` and `refund_to_brand` are not calculated yet: nothing originates them.
 
 ### Example Breakdown
 
@@ -347,7 +400,7 @@ Example. An Objection cancels the video of Period `P1` and a new settlement is i
 
 `B2` stays in `breakdowns` as history, but it is no longer part of any sum.
 
-A unique index on `supersedes_id` prevents two corrections from pointing to the same Breakdown; without it, both would appear as current. The view uses `security_invoker`, so each person only sees their own Breakdowns.
+A unique index on `supersedes_id` prevents two corrections from pointing to the same Breakdown; without it, both would appear as current. Another partial unique index leaves only one first Breakdown per Period and kind (`period_id, kind` where `supersedes_id IS NULL`). The view uses `security_invoker`, so each person only sees their own Breakdowns.
 
 ### `breakdown_line_types`
 

@@ -13,7 +13,7 @@ export type Contract = {
   status: "pending_signature" | "active" | "paused" | "completed" | "terminated" | "cancelled";
   starts_on: string;
   ends_on: string;
-  classic_terms: { video_count: number; price_per_video_cents: number } | null;
+  classic_terms: { video_count: number; price_per_video_cents: number; max_revision_rounds?: number } | null;
   canvas_terms: { months: number; monthly_base_cents: number } | null;
   signed_by: Party[];
 };

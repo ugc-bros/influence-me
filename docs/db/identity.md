@@ -87,7 +87,7 @@ The use of each Admin session, to apply its limits. It does not store tokens, an
 | `logo_file_key` | `text?` | Key of the logo in file storage, for example `onset/brands/<id>/logo/<upload>`. |
 | `country` | `text` | ISO 3166-1 alpha-2 code, such as `MX`. |
 | `charge_currency` | `text` | `MXN` if the country is `MX`, `USD` otherwise (`CHECK`). Copied to each Contract when signing. |
-| `stripe_customer_id` | `text?` | Unique. The saved card lives in Stripe. |
+| `stripe_customer_id` | `text?` | Unique. Created the first time the owner saves a card, which lives in Stripe. |
 | `referred_by_creator_id` | `uuid?` | → `creators`. The Creator whose referral link the Brand signed up with. Filled in when the Brand is created and never changed; the Creator cannot be suspended or banned at that moment. The Referral bonus comes from here ([money.md](money.md#referral_bonuses)). |
 | `onboarding_step` | `text?` | The current one of the 7 steps: `goal`, `experience`, `target`, `website`, `research`, `plan` or `build`. Starts at `goal` and is null once finished. Only this column says that the onboarding finished, not `status`: a Brand suspended halfway has not finished it. |
 | `status` | `text` | `onboarding`, `active`, `suspended`, `closed`. |
@@ -127,7 +127,7 @@ Pending and historical invitations to join a Brand. Nobody enters a Brand withou
 | `status` | `text` | `pending`, `accepted`, `declined`, `cancelled`, `expired`. |
 | `expires_at` | `timestamptz` | 7 days after creation. |
 | `responded_at` | `timestamptz?` | Set when `accepted`, `declined` or `cancelled`; null while `pending` or `expired`. |
-| `responded_by` | `text?` | → `users`. Who accepted, declined or cancelled it. |
+| `responded_by` | `text?` | → `users`. Who accepted, declined or cancelled it. The browser cannot read it: it would tell the Brand the account behind an email. |
 
 Rules:
 
@@ -135,7 +135,7 @@ Rules:
 - Inviting requires `members.manage`, and the offered Role cannot contain permissions that the caller's Role does not grant (`403` `role_not_allowed`).
 - Creating an invitation gives the same `201` response whether or not an account exists for that email, and never reveals whether it belongs to a Creator or to the owner of another Brand.
 - Member limit: non-deleted Members plus pending unexpired invitations count towards the limit. Without an open Subscription (or when the only Subscription is `ended`), the limit is `1` (only the owner). With an open Subscription, the limit is its `plan_versions.max_members` (`null` means unlimited). The limit is checked under a `brands` row lock both when inviting and when accepting (without double-counting the invitation being accepted).
-- Accepting locks `users` before `brands` (matching `create_brand` and `create_creator`), so simultaneous acceptance and Creator/Brand creation cannot bypass single-account or single-owner rules.
+- Accepting and declining lock `users` before `brands` (matching `create_brand` and `create_creator`), so simultaneous acceptance and Creator/Brand creation cannot bypass single-account or single-owner rules.
 
 ### `brand_roles`, `brand_permissions`, `brand_role_permissions`
 
@@ -163,15 +163,17 @@ The API also applies two rules about the accounts:
 
 ### `brand_tax_profiles`
 
-The Brand's Tax data, separate from its profile. Primary key: `brand_id`.
+The Brand's Tax data, separate from its profile. Primary key: `brand_id`. Error messages and logs never repeat this data.
 
 | Column | Type | Note |
 | --- | --- | --- |
-| `rfc` | `text` | A generic one for foreign brands. |
-| `legal_name` | `text` | Registered company name. |
-| `tax_regime` | `text` | Code from the SAT catalog. |
-| `zip_code` | `text` | Tax address. |
-| `cfdi_use` | `text` | Code from the SAT catalog. |
+| `rfc` | `text` | Stored in uppercase. For Mexico: a 12-character company RFC or 13-character individual RFC, excluding generic SAT RFCs. For foreign brands: `XEXX010101000`. |
+| `legal_name` | `text` | Registered company or individual name, up to 300 characters. |
+| `tax_regime` | `text` | Code from the SAT catalog matching the RFC entity type, or `616` for foreign brands. |
+| `zip_code` | `text` | Tax address: 5 digits for Mexico, or up to 20 characters for foreign brands. |
+| `cfdi_use` | `text` | Code from the SAT catalog matching the RFC entity type, or `S01` for foreign brands. |
+
+When a Brand switches its `country` between `MX` and another country, its `brand_tax_profiles` row is deleted in the same transaction (`update_brand`). Switching between two foreign countries keeps the row. Saving tax data (`set_brand_tax_profile`) locks the Brand row so concurrent edits cannot leave tax data from the wrong country.
 
 ## Creators
 
@@ -319,6 +321,10 @@ The starting rows of the three catalogs and how to choose among them are in [ugc
 
 A social account is identified by its network and its `handle`, stored in lowercase and without the @: while those stay the same it keeps its `id`, even if its `url` changes. Changing the `handle` means removing one account and adding another. The Creator can have several on the same network, but cannot remove one that already has Publications. The ones they add are `declared`; in a `connected` one, the `url` they send is ignored, so that the label does not vouch for another address.
 
+A portfolio video needs a file, an external link or both. The API creates them as `declared`; `verified` means the platform checked it, such as work done here. The `video_asset_id` is a key under `onset/creators/{creatorId}/portfolio/`, uploaded with purpose `portfolio_video`, and the file must exist in storage. A Creator that changes `position` sends `1` to `1000`. The videos are ordered by `position`, then oldest first; a new one goes at the end. At most 24 per Creator: `create_portfolio_video` locks the `creators` row before counting, so two calls at once cannot go over the limit, and `update_portfolio_video` checks that the row belongs to the Creator.
+
+The public catalog and public profile (`/creators` and `/creator/[handle]`) read active Creators (`status = active`) and their public fields server-side. They show all of their portfolio videos in order, with the `verified` or `declared` label of each one, and never expose `video_asset_id`, `user_id`, `referral_code`, private data or calculated metrics that do not exist yet. A non-active Creator answers `404` and does not appear in the catalog. The demo without a configured backend keeps its sample JSON.
+
 Figures that can be calculated (rating, median views, % on time, "New") are not stored: they are calculated from contracts and deliverables. If that turns out slow, a summary table is added.
 
 ## The platform's team (staff)
@@ -343,7 +349,7 @@ Access rules that the application applies, not the database:
 
 - An Admin is anyone with an active row in `staff_members`. The first one is inserted by hand in the database; the others are added with the `staff.manage` permission.
 - The staff signs in with the same methods as any User: Google, Apple or an email code.
-- Sensitive actions require having signed in within the last 10 minutes: resolving an Objection, publishing a Rate card, opening an Impersonation, reading Tax data and managing the staff. After that, the API rejects the action with an answer that the client recognizes, and the client asks the Admin to sign in again. `requireAdmin`, in `src/lib/api.ts`, already checks it; the Admin routes are pending.
+- Sensitive actions require having signed in within the last 10 minutes: resolving an Objection, publishing a Rate card, opening an Impersonation, reading Tax data and managing the staff. After that, the API rejects the action with an answer that the client recognizes, and the client asks the Admin to sign in again. `requireAdmin`, in `src/lib/api.ts`, already checks it, and also the permission of the action. Resolving an Objection uses both; the other sensitive routes are pending.
 - An Admin session is shorter than a normal User's (see [Access and sessions](#access-and-sessions)).
 
 **The first Admin.** They first sign in to the platform once, so that their User exists. Then, in the database:
@@ -355,7 +361,15 @@ WHERE lower(email) = lower('ana@example.com') AND status = 'active'
 RETURNING user_id;
 ```
 
-It must return one row; if it returns none, that email has no active User. They are recorded as added by themselves, because there is no other Admin yet. It takes effect immediately; if their Session was already past an Admin's limits, they have to sign in again. Staff roles are assigned separately, in `staff_member_roles`.
+It must return one row; if it returns none, that email has no active User. They are recorded as added by themselves, because there is no other Admin yet. It takes effect immediately; if their Session was already past an Admin's limits, they have to sign in again. Staff roles are assigned separately, in `staff_member_roles`. Without one, an Admin has no permissions. Until there is a route for it, also by hand:
+
+```sql
+INSERT INTO staff_member_roles (staff_user_id, role_id, granted_by)
+SELECT s.user_id, r.id, s.user_id
+  FROM staff_members s JOIN users u ON u.id = s.user_id, staff_roles r
+ WHERE lower(u.email) = lower('ana@example.com') AND r.key = 'support'
+RETURNING staff_user_id;
+```
 
 ### `staff_roles`, `staff_permissions`, `staff_role_permissions`, `staff_member_roles`
 
@@ -365,7 +379,7 @@ Separate from the Brand roles. If they shared tables, a mistake when assigning a
 | --- | --- | --- |
 | `staff_roles` | `key`, `name` | Starts with `support`, `finance`, `superadmin`. |
 | `staff_permissions` | `key` (primary key), `description` | `creator.verify`, `objection.resolve`, `warning.issue`, `appeal.resolve`, `justified_day.review`, `rate_card.publish`, `tax_data.read`, `impersonate`, `staff.manage`. |
-| `staff_role_permissions` | `role_id`, `permission_key` | Composite primary key. |
+| `staff_role_permissions` | `role_id`, `permission_key` | Composite primary key. `support` and `superadmin` have `objection.resolve`; which role gets each of the others is still undefined. |
 | `staff_member_roles` | `staff_user_id`, `role_id`, `granted_by`, `granted_at` | Granting or removing a role also goes to the audit log. |
 
 ### `impersonation_sessions` 🔒

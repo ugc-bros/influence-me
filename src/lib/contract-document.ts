@@ -68,7 +68,7 @@ function fees({ contract, classic }: ContractDraft) {
   return [
     `Comisión a la Marca: ${percent(contract.brand_fee_rate)} del pago pactado.`,
     ...(classic?.fixed_fee_cents ? [`Cargo fijo a la Marca: ${pesos(classic.fixed_fee_cents)}.`] : []),
-    `Procesamiento a la Marca: ${percent(contract.processing_fee_rate)} más ${pesos(contract.processing_fee_fixed_cents)} por cobro.`,
+    `Procesamiento a la Marca: ${percent(contract.processing_fee_rate)} más ${pesos(contract.processing_fee_fixed_cents)} ${classic ? "por video" : "por cobro"}.`,
     `Comisión a la Creadora: ${percent(contract.creator_fee_rate)}, o ${percent(contract.creator_fee_rate_without_rfc)} sin RFC.`,
     `Reserva: ${percent(contract.holdback_rate)} del pago validado de la Creadora.`,
     `IVA: ${percent(contract.vat_rate)}. Moneda de cobro a la Marca: ${contract.charge_currency}.`,

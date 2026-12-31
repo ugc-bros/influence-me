@@ -509,6 +509,32 @@
   color: #747e9c;
 }
 
+.clipLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  width: fit-content;
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--color-action);
+}
+
+.clipLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.emptyNote {
+  padding: 2rem 1.25rem;
+  border-radius: 18px;
+  border: 1.5px dashed #d4ddf2;
+  background: #fbfcff;
+  text-align: center;
+  font-size: 0.88rem;
+  color: #6b7593;
+}
+
 /* Starting Rates */
 .pricingGrid {
   display: grid;

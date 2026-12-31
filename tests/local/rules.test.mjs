@@ -32,9 +32,10 @@ async function outcomes(cases) {
     do $cases$
     declare
       failed text; other uuid;
-      period uuid := (select id from periods order by created_at desc limit 1);
+      -- now() is the start of this transaction: other files add their own rows at the same time.
+      period uuid := (select id from periods where created_at = now());
       contract uuid := (select contract_id from periods where id = period);
-      subscription uuid := (select subscription_id from subscription_charges order by created_at desc limit 1);
+      subscription uuid := (select subscription_id from subscription_charges where created_at = now());
       bonus uuid := (select id from referral_bonuses where qualifying_period_id = period);
       movement uuid := (select movement_id from movement_allocations where obligation_id = period);
       bill uuid := (select id from breakdowns where period_id = period and kind = 'charge');
@@ -132,7 +133,11 @@ test("the database refuses what would break money, contracts and records", async
     allocate_more: [allocate(1, "processing"), overdrawn],
     movement_without_date: [`insert into money_movements (kind, amount_cents, currency, status, stripe_object_id, idempotency_key)
       values ('charge', 1, 'MXN', 'succeeded', 'ch_none', 'key_none');`, "23514 money_movements_succeeded_has_date"],
-    // A breakdown is replaced once, with known line types.
+    // One first breakdown per Period and kind, and a breakdown is replaced once, with known line types.
+    first_charge_again: [`insert into breakdowns (period_id, kind, currency, total_cents) values (period, 'charge', 'MXN', 0);`,
+      "23505 breakdowns_first_per_period_kind_key"],
+    first_settlement_again: [`insert into breakdowns (period_id, kind, currency, total_cents) values (period, 'settlement', 'MXN', 0);`,
+      "23505 breakdowns_first_per_period_kind_key"],
     replace_breakdown: [`insert into breakdowns (period_id, kind, currency, total_cents, supersedes_id) values (period, 'settlement', 'MXN', 0, pay);`, "ok"],
     replace_again: [`insert into breakdowns (period_id, kind, currency, total_cents, supersedes_id) values (period, 'settlement', 'MXN', 0, pay);`,
       "23505 breakdowns_supersedes_id_key"],
@@ -169,15 +174,15 @@ test("the database refuses what would break money, contracts and records", async
       "23503 brand_onboarding_answers_own_campaign"],
     second_system_owner: ["insert into brand_roles (key, name) values ('owner', 'Other');", "23505 brand_roles_brand_id_key_key"],
     duplicate_pending_member_invitation: [`insert into brand_member_invitations (brand_id, email, role_id, invited_by, expires_at)
-      select brand_id, upper(email), role_id, invited_by, now() + interval '7 days' from brand_member_invitations limit 1;`,
+      select brand_id, upper(email), role_id, invited_by, now() + interval '7 days' from brand_member_invitations where created_at = now() limit 1;`,
       "23505 brand_member_invitations_one_pending"],
-    reinvite_after_declined: [`update brand_member_invitations set status = 'declined', responded_at = now(), responded_by = invited_by;
+    reinvite_after_declined: [`update brand_member_invitations set status = 'declined', responded_at = now(), responded_by = invited_by where created_at = now();
       insert into brand_member_invitations (brand_id, email, role_id, invited_by, expires_at)
-      select brand_id, email, role_id, invited_by, now() + interval '7 days' from brand_member_invitations limit 1;`, "ok"],
+      select brand_id, email, role_id, invited_by, now() + interval '7 days' from brand_member_invitations where created_at = now() limit 1;`, "ok"],
     invitation_expires_in_past: [`insert into brand_member_invitations (brand_id, email, role_id, invited_by, expires_at)
-      select brand_id, 'past@example.com', role_id, invited_by, now() from brand_member_invitations limit 1;`,
+      select brand_id, 'past@example.com', role_id, invited_by, now() from brand_member_invitations where created_at = now() limit 1;`,
       "23514 brand_member_invitations_expires_after_created"],
-    accepted_invitation_without_responded_at: [`update brand_member_invitations set status = 'accepted';`,
+    accepted_invitation_without_responded_at: [`update brand_member_invitations set status = 'accepted' where created_at = now();`,
       "23514 brand_member_invitations_responded_at_matches_status"],
     accept_terms_twice: [`insert into terms_acceptances (user_id, template_version_id, ip, user_agent)
       select user_id, template_version_id, ip, user_agent from terms_acceptances;`, "23505 terms_acceptances_user_version_brand_key"],

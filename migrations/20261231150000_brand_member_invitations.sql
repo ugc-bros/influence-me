@@ -1,14 +1,14 @@
--- Invitaciones de Miembro de Marca, lectura de Miembros y bloqueo al crear
--- perfil de Creadora.
+-- Brand member invitations, reading the Members, and a lock when creating a
+-- Creator profile.
 --
--- El navegador nunca escribe en brand_member_invitations; solo los Miembros
--- con members.manage pueden leer las de su Marca.
+-- The browser never writes to brand_member_invitations; only Members with
+-- members.manage can read their Brand's.
 --
--- Orden estricto de bloqueos para evitar interbloqueos entre operaciones
--- concurrentes: users -> brands -> brand_member_invitations.
+-- Whoever answers an invitation takes the locks in this order, so that two
+-- answers at once do not deadlock: users -> brands -> brand_member_invitations.
 
 -- ---------------------------------------------------------------------------
--- Tabla de invitaciones y RLS
+-- Invitations table and row policies
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE brand_member_invitations (
@@ -31,7 +31,7 @@ CREATE TABLE brand_member_invitations (
             OR (status IN ('accepted', 'declined', 'cancelled') AND responded_at IS NOT NULL))
 );
 
--- Una sola invitación pendiente por correo (sin distinguir mayúsculas) y Marca.
+-- A single pending invitation per email (ignoring case) and Brand.
 CREATE UNIQUE INDEX brand_member_invitations_one_pending
     ON brand_member_invitations (brand_id, lower(email))
     WHERE status = 'pending';
@@ -44,11 +44,11 @@ CREATE INDEX brand_member_invitations_brand_id_idx
     ON brand_member_invitations (brand_id);
 
 COMMENT ON TABLE brand_member_invitations IS
-    'Invitaciones para sumarse a una Marca con un Rol. Vencen a los 7 días y nunca exponen datos de la Marca a terceros.';
+    'Invitations to join a Brand with a Role. They expire after 7 days and never show the Brand''s data to third parties.';
 COMMENT ON COLUMN brand_member_invitations.email IS
-    'Correo invitado en minúsculas. Al aceptar o listar se compara contra auth."user".email, no contra users.email.';
+    'Invited email, in lowercase. Accepting and listing compare it with auth."user".email, not with users.email.';
 COMMENT ON COLUMN brand_member_invitations.responded_by IS
-    'Quien aceptó, rechazó o canceló la invitación. Nulo mientras sigue pendiente o si venció.';
+    'Who accepted, declined or cancelled the invitation. Null while it is pending or if it expired. The browser cannot read it: it would tell the Brand the account behind an email.';
 
 CREATE FUNCTION private.my_brands_with_permission(required_permission text) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -71,16 +71,18 @@ CREATE POLICY can_use_app ON brand_member_invitations AS RESTRICTIVE FOR ALL TO 
 CREATE POLICY brand_member_invitations_read ON brand_member_invitations FOR SELECT TO authenticated
     USING (brand_id IN (SELECT private.my_brands_with_permission('members.manage')));
 
-GRANT SELECT ON brand_member_invitations TO authenticated;
+-- Without responded_by, which is the account behind the email of whoever declined.
+GRANT SELECT (id, brand_id, email, role_id, invited_by, status, expires_at, responded_at,
+              created_at, updated_at) ON brand_member_invitations TO authenticated;
 
 -- ---------------------------------------------------------------------------
--- Crear perfil de Creadora con bloqueo de Usuario
+-- Creating a Creator profile with the User locked
 -- ---------------------------------------------------------------------------
 
--- Aparta la fila de users antes de revisar brand_members, con el mismo bloqueo
--- que usan create_brand y accept_brand_member_invitation. Solo la ejecuta el
--- servidor (service_role). outcome: saved, already_creator,
--- already_brand_member o username_taken.
+-- Locks the users row before checking brand_members, with the same lock as
+-- create_brand and accept_brand_member_invitation. Only the server
+-- (service_role) runs it. outcome: saved, already_creator,
+-- already_brand_member or username_taken.
 CREATE FUNCTION public.create_creator(
     account_id text,
     new_username text,
@@ -145,12 +147,12 @@ END
 $$;
 
 -- ---------------------------------------------------------------------------
--- Miembros e invitaciones de una Marca
+-- Members and invitations of a Brand
 -- ---------------------------------------------------------------------------
 
--- Miembros vigentes de una Marca. Quien borró su cuenta (users.status = deleted
--- o cuenta activa cuya fila en auth."user" ya no existe) no aparece; un Usuario
--- suspendido sí.
+-- Current Members of a Brand. Whoever deleted their account (users.status = deleted,
+-- or an active row whose auth."user" no longer exists) does not appear; a suspended
+-- User does.
 CREATE FUNCTION public.list_brand_members(target_brand_id uuid)
 RETURNS TABLE (user_id text, display_name text, email text, role jsonb)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -166,7 +168,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
        AND (u.status = 'suspended' OR (u.status = 'active' AND a.id IS NOT NULL))
 $$;
 
--- Invitaciones pendientes y no vencidas de una Marca, las más recientes primero.
+-- Pending, unexpired invitations of a Brand, the newest first.
 CREATE FUNCTION public.list_brand_member_invitations(target_brand_id uuid)
 RETURNS TABLE (
     id uuid,
@@ -191,12 +193,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
      ORDER BY i.created_at DESC, i.id
 $$;
 
--- Crea una invitación de Miembro. Aparta la Marca con FOR UPDATE para que dos
--- peticiones simultáneas no rebasen el límite ni dupliquen el mismo correo.
--- Sin Suscripción abierta el límite es 1 (solo el dueño); una terminada cuenta
--- como no tener.
+-- Creates a member invitation. Locks the Brand with FOR UPDATE so that two requests
+-- at once neither exceed the limit nor repeat an email. Without an open Subscription
+-- the limit is 1 (only the owner); an ended one counts as none.
 -- outcome: saved, brand_not_found, permission_required, invalid_role_key,
--- role_not_allowed, already_member, invitation_exists o member_limit_reached.
+-- role_not_allowed, already_member, invitation_exists or member_limit_reached.
 CREATE FUNCTION public.create_brand_member_invitation(
     target_brand_id uuid,
     actor_user_id text,
@@ -236,7 +237,7 @@ BEGIN
         RETURN;
     END IF;
 
-    -- El Rol debe existir en la Marca o ser de sistema (el de sistema prevalece).
+    -- The Role must be the Brand's own or a system one (the system one wins).
     SELECT r.* INTO offered_role
       FROM public.brand_roles r
      WHERE r.key = target_role_key
@@ -248,7 +249,7 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Nadie puede invitar con un Rol que tenga permisos que quien llama no tiene.
+    -- Nobody can offer a Role with permissions they do not have.
     IF EXISTS (
         SELECT 1
           FROM public.brand_role_permissions target_p
@@ -264,7 +265,7 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Vence las pendientes expiradas para liberar su lugar y permitir re-invitar.
+    -- Expires the overdue ones, which frees their slot and lets the email be invited again.
     UPDATE public.brand_member_invitations i
        SET status = 'expired', updated_at = issued_at
      WHERE i.brand_id = target_brand_id
@@ -345,9 +346,9 @@ BEGIN
 END
 $$;
 
--- Cancela una invitación pendiente de la Marca y libera su lugar.
+-- Cancels a pending invitation of the Brand and frees its slot.
 -- outcome: saved, brand_not_found, permission_required, invitation_not_found,
--- invitation_expired o invitation_not_pending.
+-- invitation_expired or invitation_not_pending.
 CREATE FUNCTION public.cancel_brand_member_invitation(
     target_brand_id uuid,
     actor_user_id text,
@@ -417,12 +418,11 @@ END
 $$;
 
 -- ---------------------------------------------------------------------------
--- Invitaciones vistas y respondidas por la persona invitada
+-- Invitations as the invited person sees and answers them
 -- ---------------------------------------------------------------------------
 
--- Solo las invitaciones pendientes y vigentes cuyo correo coincide con el
--- correo actual de la cuenta en auth."user". No devuelve brand_id ni otros
--- datos de la Marca.
+-- Only the pending, unexpired invitations to the current email of the account in
+-- auth."user". Returns neither brand_id nor other data of the Brand.
 CREATE FUNCTION public.list_my_member_invitations(account_id text)
 RETURNS TABLE (
     id uuid,
@@ -450,12 +450,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
      ORDER BY i.created_at DESC, i.id
 $$;
 
--- Acepta una invitación dirigida al correo actual de la cuenta en auth."user".
--- Bloquea primero users y luego brands para evitar carreras con create_creator,
--- create_brand y otras aceptaciones/invitaciones simultáneas sin interbloqueo.
+-- Accepts an invitation to the current email of the account in auth."user". Locks
+-- users and then brands, so it cannot race with create_creator, create_brand or
+-- other invitations and answers.
 -- outcome: saved, invitation_not_found, invitation_expired,
 -- invitation_not_pending, already_creator, already_member, already_brand_owner
--- o member_limit_reached.
+-- or member_limit_reached.
 CREATE FUNCTION public.accept_brand_member_invitation(
     account_id text,
     target_invitation_id uuid)
@@ -471,7 +471,7 @@ DECLARE
     used_slots    bigint;
     decided_at    timestamptz := now();
 BEGIN
-    -- Orden de bloqueo: users -> brands -> brand_member_invitations.
+    -- Lock order: users -> brands -> brand_member_invitations.
     PERFORM 1 FROM public.users u WHERE u.id = account_id FOR UPDATE;
     IF NOT FOUND THEN
         RETURN QUERY SELECT 'invitation_not_found', NULL::jsonb;
@@ -499,7 +499,7 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Para cualquier otra persona es como si no existiera, incluso vencida o respondida.
+    -- For anyone else it does not exist, not even expired or answered.
     IF lower(inv.email) <> lower(account_email) THEN
         RETURN QUERY SELECT 'invitation_not_found', NULL::jsonb;
         RETURN;
@@ -548,7 +548,7 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Vence otras invitaciones expiradas de la Marca antes de contar lugares.
+    -- Expires the other overdue invitations of the Brand before counting slots.
     UPDATE public.brand_member_invitations i
        SET status = 'expired', updated_at = decided_at
      WHERE i.brand_id = inv.brand_id
@@ -566,7 +566,7 @@ BEGIN
     END IF;
 
     IF member_limit IS NOT NULL THEN
-        -- La invitación que se acepta no se cuenta dos veces.
+        -- The invitation being accepted is not counted twice.
         SELECT (
             SELECT count(*)
               FROM public.brand_members m
@@ -611,9 +611,9 @@ BEGIN
 END
 $$;
 
--- Rechaza una invitación dirigida al correo actual de la cuenta en auth."user"
--- y libera su lugar.
--- outcome: saved, invitation_not_found, invitation_expired o invitation_not_pending.
+-- Declines an invitation to the current email of the account in auth."user" and
+-- frees its slot.
+-- outcome: saved, invitation_not_found, invitation_expired or invitation_not_pending.
 CREATE FUNCTION public.decline_brand_member_invitation(
     account_id text,
     target_invitation_id uuid)
@@ -624,6 +624,9 @@ DECLARE
     inv_brand_id  uuid;
     inv           public.brand_member_invitations;
 BEGIN
+    -- Saving responded_by locks users too. Taken first, as when accepting, so that
+    -- accepting and declining at once do not deadlock.
+    PERFORM 1 FROM public.users u WHERE u.id = account_id FOR UPDATE;
     SELECT a.email INTO account_email FROM auth."user" a WHERE a.id = account_id;
     IF account_email IS NULL THEN
         RETURN QUERY SELECT 'invitation_not_found';

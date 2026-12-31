@@ -41,6 +41,7 @@ function initials(name: string): string {
 
 export function CreatorCatalog({
   creators,
+  source,
 }: {
   creators: CreatorProfile[];
   source: "amplify" | "demo";
@@ -124,8 +125,8 @@ export function CreatorCatalog({
             </div>
             <p className={styles.subtitle}>
               {es
-                ? "Explora portafolios reales de UGC y Canvas, compara tarifas y revisa entregas verificadas."
-                : "Browse real UGC & Canvas portfolios, compare rates, and inspect verified delivery metrics."}
+                ? "Explora portafolios reales de UGC y Canvas y conoce su trabajo."
+                : "Browse real UGC & Canvas portfolios and see their work."}
             </p>
           </div>
 
@@ -270,7 +271,15 @@ export function CreatorCatalog({
         </div>
 
         {/* 2-Column Elevated Creator Cards */}
-        {filtered.length === 0 ? (
+        {creators.length === 0 ? (
+          <div className={styles.emptyCard} role="status">
+            <p>
+              {es
+                ? "Todavía no hay creadores públicos."
+                : "There are no public creators yet."}
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className={styles.emptyCard} role="status">
             <p>
               {es
@@ -291,7 +300,7 @@ export function CreatorCatalog({
               <article key={creator.handle} className={styles.card}>
                 <div className={styles.cardTop}>
                   <div className={styles.identity}>
-                    {creator.handle === "daniela-ugc" ? (
+                    {source === "demo" && creator.handle === "daniela-ugc" ? (
                       <Image
                         src="/creators/creator-hero-portrait.jpg"
                         alt={creator.displayName}
@@ -335,38 +344,59 @@ export function CreatorCatalog({
                     </div>
                   </div>
 
-                  <div className={styles.rateCol}>
-                    <strong>
-                      {es ? "desde" : "from"} ${creator.ugcRateUsd}
-                    </strong>
-                    <span>Canvas ${creator.canvasBaseUsd}/mo</span>
-                  </div>
+                  {(creator.ugcRateUsd !== undefined || creator.canvasBaseUsd !== undefined) && (
+                    <div className={styles.rateCol}>
+                      {creator.ugcRateUsd !== undefined && (
+                        <strong>
+                          {es ? "desde" : "from"} ${creator.ugcRateUsd}
+                        </strong>
+                      )}
+                      {creator.canvasBaseUsd !== undefined && (
+                        <span>Canvas ${creator.canvasBaseUsd}/mo</span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                <p className={styles.tagline}>{creator.tagline}</p>
+                {creator.tagline && <p className={styles.tagline}>{creator.tagline}</p>}
 
-                {/* Real Visual Reel Previews */}
+                {/* Demo covers are illustrative; real creators show their own data only. */}
                 <div className={styles.clipsRow}>
                   {creator.featuredClips.slice(0, 3).map((clip, i) => {
                     const img = REEL_COVERS[(cIdx + i) % REEL_COVERS.length];
                     return (
                       <Link
-                        key={`${creator.handle}-${clip.brand}-${clip.product}`}
+                        key={`${creator.handle}-${clip.brand}-${clip.product}-${i}`}
                         href={`/creator/${creator.handle}`}
                         className={styles.clipThumb}
+                        style={source === "demo" ? undefined : {
+                          background: `linear-gradient(135deg, ${creator.accentColor}, #171c37)`,
+                        }}
                       >
-                        <Image
-                          src={img}
-                          alt={clip.brand}
-                          fill
-                          sizes="160px"
-                          className={styles.clipImg}
-                        />
+                        {source === "demo" && (
+                          <Image
+                            src={img}
+                            alt={clip.brand}
+                            fill
+                            sizes="160px"
+                            className={styles.clipImg}
+                          />
+                        )}
                         <span className={styles.clipGrad} />
                         <span className={styles.clipBrand}>{clip.brand}</span>
                         <span className={styles.clipViews}>
-                          <Play size={9} fill="currentColor" />
-                          <span>{clip.views}</span>
+                          {source === "demo" ? (
+                            <>
+                              <Play size={9} fill="currentColor" />
+                              <span>{clip.views}</span>
+                            </>
+                          ) : (
+                            <span>
+                              {clip.verification === "verified"
+                                ? es ? "Verificado" : "Verified"
+                                : es ? "Declarado" : "Declared"}
+                            </span>
+                          )}
                         </span>
                       </Link>
                     );
@@ -374,14 +404,18 @@ export function CreatorCatalog({
                 </div>
 
                 <div className={styles.tagsLine}>
-                  <div className={styles.platformsRow}>
-                    {(["tiktok", "instagram", "youtube", "facebook"] as const).map(
-                      (p) => (
-                        <PlatformMark key={p} platform={p} size={15} />
-                      ),
-                    )}
-                  </div>
-                  <span className={styles.dot}>·</span>
+                  {source === "demo" && (
+                    <>
+                      <div className={styles.platformsRow}>
+                        {(["tiktok", "instagram", "youtube", "facebook"] as const).map(
+                          (p) => (
+                            <PlatformMark key={p} platform={p} size={15} />
+                          ),
+                        )}
+                      </div>
+                      <span className={styles.dot}>·</span>
+                    </>
+                  )}
                   <div className={styles.nicheRow}>
                     {creator.niches.map((niche) => (
                       <span key={niche} className={styles.nicheChip}>
@@ -392,20 +426,29 @@ export function CreatorCatalog({
                 </div>
 
                 <div className={styles.cardFoot}>
-                  <div className={styles.stats}>
-                    <span>
-                      <strong>{creator.completedJobs}</strong>{" "}
-                      {es ? "entregas" : "jobs"}
-                    </span>
-                    <span className={styles.starStat}>
-                      <Star size={12} fill="currentColor" />
-                      <strong>{creator.rating.toFixed(1)}</strong>
-                    </span>
-                    <span>
-                      <strong>{creator.onTimePct}%</strong>{" "}
-                      {es ? "a tiempo" : "on-time"}
-                    </span>
-                  </div>
+                  {(creator.completedJobs !== undefined || creator.rating !== undefined ||
+                    creator.onTimePct !== undefined) && (
+                    <div className={styles.stats}>
+                      {creator.completedJobs !== undefined && (
+                        <span>
+                          <strong>{creator.completedJobs}</strong>{" "}
+                          {es ? "entregas" : "jobs"}
+                        </span>
+                      )}
+                      {creator.rating !== undefined && (
+                        <span className={styles.starStat}>
+                          <Star size={12} fill="currentColor" />
+                          <strong>{creator.rating.toFixed(1)}</strong>
+                        </span>
+                      )}
+                      {creator.onTimePct !== undefined && (
+                        <span>
+                          <strong>{creator.onTimePct}%</strong>{" "}
+                          {es ? "a tiempo" : "on-time"}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <Link
                     href={`/creator/${creator.handle}`}

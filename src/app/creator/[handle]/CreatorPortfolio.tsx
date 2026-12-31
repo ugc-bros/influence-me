@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   Clock3,
@@ -58,6 +59,7 @@ function initials(name: string): string {
 
 export function CreatorPortfolio({
   creator,
+  demo,
 }: {
   creator: CreatorProfile;
   demo: boolean;
@@ -166,7 +168,7 @@ export function CreatorPortfolio({
         <section className={styles.heroCard}>
           <div className={styles.heroTop}>
             <div className={styles.identity}>
-              {creator.handle === "daniela-ugc" ? (
+              {demo && creator.handle === "daniela-ugc" ? (
                 <Image
                   src="/creators/creator-hero-portrait.jpg"
                   alt={creator.displayName}
@@ -192,24 +194,34 @@ export function CreatorPortfolio({
                 </div>
                 <div className={styles.metaLine}>
                   <span className={styles.handle}>@{creator.handle}</span>
-                  <span className={styles.dot}>·</span>
-                  <span className={styles.locSpan}>
-                    <MapPin size={12} aria-hidden="true" />
-                    <span>{creator.location}</span>
-                  </span>
-                  <span className={styles.dot}>·</span>
-                  <span>{creator.languages.join(" / ")}</span>
+                  {creator.location && (
+                    <>
+                      <span className={styles.dot}>·</span>
+                      <span className={styles.locSpan}>
+                        <MapPin size={12} aria-hidden="true" />
+                        <span>{creator.location}</span>
+                      </span>
+                    </>
+                  )}
+                  {creator.languages.length > 0 && (
+                    <>
+                      <span className={styles.dot}>·</span>
+                      <span>{creator.languages.join(" / ")}</span>
+                    </>
+                  )}
                 </div>
 
-                {/* Connected Channels with Live Views */}
-                <div className={styles.networkPills}>
-                  {CHANNEL_REACH.map((ch) => (
-                    <span key={ch.id} className={styles.networkChip}>
-                      <PlatformMark platform={ch.id} size={15} />
-                      <span>{ch.views}</span>
-                    </span>
-                  ))}
-                </div>
+                {/* Sample networks belong to the demo; real profiles omit unverified accounts. */}
+                {demo && (
+                  <div className={styles.networkPills}>
+                    {CHANNEL_REACH.map((ch) => (
+                      <span key={ch.id} className={styles.networkChip}>
+                        <PlatformMark platform={ch.id} size={15} />
+                        <span>{ch.views}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -245,7 +257,9 @@ export function CreatorPortfolio({
             </div>
           </div>
 
-          <p className={styles.bio}>{creator.bio}</p>
+          {(creator.bio || creator.tagline) && (
+            <p className={styles.bio}>{creator.bio || creator.tagline}</p>
+          )}
 
           <div className={styles.tagRow}>
             {creator.niches.map((niche) => (
@@ -260,30 +274,39 @@ export function CreatorPortfolio({
             ))}
           </div>
 
-          {/* 3 Tinted Horizontal Studio KPI Cards */}
-          <dl className={styles.kpiRow}>
-            <div className={`${styles.kpiTile} ${styles.kpiBlue}`}>
-              <dt>
-                <TrendingUp size={14} />
-                <span>{es ? "Vistas promedio" : "Median views"}</span>
-              </dt>
-              <dd>{(creator.medianViews / 1000).toFixed(1)}K</dd>
-            </div>
-            <div className={`${styles.kpiTile} ${styles.kpiGreen}`}>
-              <dt>
-                <Clock3 size={14} />
-                <span>{es ? "Entregas a tiempo" : "On-time rate"}</span>
-              </dt>
-              <dd>{creator.onTimePct}%</dd>
-            </div>
-            <div className={`${styles.kpiTile} ${styles.kpiIndigo}`}>
-              <dt>
-                <CheckCircle2 size={14} />
-                <span>{es ? "Campañas completadas" : "Completed briefs"}</span>
-              </dt>
-              <dd>{creator.completedJobs}</dd>
-            </div>
-          </dl>
+          {/* Only calculated figures are shown; live profiles omit them until they exist. */}
+          {(creator.medianViews !== undefined || creator.onTimePct !== undefined ||
+            creator.completedJobs !== undefined) && (
+            <dl className={styles.kpiRow}>
+              {creator.medianViews !== undefined && (
+                <div className={`${styles.kpiTile} ${styles.kpiBlue}`}>
+                  <dt>
+                    <TrendingUp size={14} />
+                    <span>{es ? "Vistas promedio" : "Median views"}</span>
+                  </dt>
+                  <dd>{(creator.medianViews / 1000).toFixed(1)}K</dd>
+                </div>
+              )}
+              {creator.onTimePct !== undefined && (
+                <div className={`${styles.kpiTile} ${styles.kpiGreen}`}>
+                  <dt>
+                    <Clock3 size={14} />
+                    <span>{es ? "Entregas a tiempo" : "On-time rate"}</span>
+                  </dt>
+                  <dd>{creator.onTimePct}%</dd>
+                </div>
+              )}
+              {creator.completedJobs !== undefined && (
+                <div className={`${styles.kpiTile} ${styles.kpiIndigo}`}>
+                  <dt>
+                    <CheckCircle2 size={14} />
+                    <span>{es ? "Campañas completadas" : "Completed briefs"}</span>
+                  </dt>
+                  <dd>{creator.completedJobs}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         </section>
 
         {/* Verified Showcase Section */}
@@ -291,225 +314,290 @@ export function CreatorPortfolio({
           <div className={styles.sectionHead}>
             <div>
               <span className={styles.overline}>
-                {es ? "Portafolio verificado" : "Verified showcase"}
+                {demo
+                  ? es ? "Portafolio verificado" : "Verified showcase"
+                  : es ? "Portafolio" : "Portfolio"}
               </span>
-              <h2>{es ? "Clips destacados" : "Featured work"}</h2>
+              <h2>
+                {demo
+                  ? es ? "Clips destacados" : "Featured work"
+                  : es ? "Videos" : "Videos"}
+              </h2>
             </div>
 
-            <SegmentedControl
-              label={es ? "Filtrar por categoría" : "Filter showcase"}
-              variant="studio"
-              size="sm"
-              value={selectedSector}
-              onChange={(next) => {
-                setSelectedSector(next);
-                setPlayingClipKey(null);
-              }}
-              options={sectors.map((sector) => ({
-                value: sector,
-                label: sector === "All" ? (es ? "Todos" : "All") : sector,
-              }))}
-            />
+            {sectors.length > 1 && (
+              <SegmentedControl
+                label={es ? "Filtrar por categoría" : "Filter showcase"}
+                variant="studio"
+                size="sm"
+                value={selectedSector}
+                onChange={(next) => {
+                  setSelectedSector(next);
+                  setPlayingClipKey(null);
+                }}
+                options={sectors.map((sector) => ({
+                  value: sector,
+                  label: sector === "All" ? (es ? "Todos" : "All") : sector,
+                }))}
+              />
+            )}
           </div>
 
-          <div className={styles.clipGrid}>
-            <AnimatePresence mode="popLayout">
-              {clips.map((clip, index) => {
-                const key = `${clip.brand}-${clip.product}`;
-                const isPlaying = playingClipKey === key;
-                const backdrop = REEL_BACKDROPS[index % REEL_BACKDROPS.length];
-                return (
-                  <motion.article
-                    key={key}
-                    layout
-                    initial={{ opacity: 0, scale: 0.94 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.92 }}
-                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                    className={styles.clipCard}
-                  >
-                    <div className={styles.clipStage}>
-                      {isPlaying ? (
-                        <>
-                          <video
-                            src="/demo/orbit-v2.mp4"
-                            poster={backdrop}
-                            controls
-                            autoPlay
-                            playsInline
-                            className={styles.clipVideo}
-                            onEnded={() => setPlayingClipKey(null)}
-                          />
+          {clips.length === 0 ? (
+            <p className={styles.emptyNote}>
+              {es
+                ? "Esta creadora todavía no tiene videos en su portafolio."
+                : "This creator has no portfolio videos yet."}
+            </p>
+          ) : (
+            <div className={styles.clipGrid}>
+              <AnimatePresence mode="popLayout">
+                {clips.map((clip, index) => {
+                  const key = `${clip.brand}-${clip.product}-${index}`;
+                  const isPlaying = playingClipKey === key;
+                  const backdrop = REEL_BACKDROPS[index % REEL_BACKDROPS.length];
+                  return (
+                    <motion.article
+                      key={key}
+                      layout
+                      initial={{ opacity: 0, scale: 0.94 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.92 }}
+                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                      className={styles.clipCard}
+                    >
+                      <div
+                        className={styles.clipStage}
+                        style={demo ? undefined : {
+                          background: `linear-gradient(160deg, ${creator.accentColor}, #171c37)`,
+                        }}
+                      >
+                        {demo && (isPlaying ? (
+                          <>
+                            <video
+                              src="/demo/orbit-v2.mp4"
+                              poster={backdrop}
+                              controls
+                              autoPlay
+                              playsInline
+                              className={styles.clipVideo}
+                              onEnded={() => setPlayingClipKey(null)}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setPlayingClipKey(null)}
+                              className={styles.closeVideoBtn}
+                              aria-label={es ? "Cerrar video" : "Close video"}
+                            >
+                              <X size={13} />
+                            </button>
+                          </>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => setPlayingClipKey(null)}
-                            className={styles.closeVideoBtn}
-                            aria-label={es ? "Cerrar video" : "Close video"}
+                            onClick={() => setPlayingClipKey(key)}
+                            className={styles.clipPosterBtn}
+                            aria-label={`${es ? "Reproducir" : "Play"} ${clip.brand}`}
                           >
-                            <X size={13} />
+                            <Image
+                              src={backdrop}
+                              alt={`${clip.brand} ${clip.product}`}
+                              fill
+                              sizes="(max-width: 760px) 100vw, 33vw"
+                              className={styles.clipImg}
+                            />
+                            <span className={styles.clipGrad} aria-hidden="true" />
+                            <span className={styles.clipTopPill}>
+                              {clip.sector}
+                            </span>
+                            {clip.durationSec !== undefined && (
+                              <span className={styles.clipPlayPill}>
+                                <Play size={16} fill="currentColor" />
+                                <span>{clip.durationSec}s</span>
+                              </span>
+                            )}
+                            {clip.views && (
+                              <span className={styles.clipViewsPill}>
+                                {clip.views} {es ? "vistas" : "views"}
+                              </span>
+                            )}
                           </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setPlayingClipKey(key)}
-                          className={styles.clipPosterBtn}
-                          aria-label={`${es ? "Reproducir" : "Play"} ${clip.brand}`}
-                        >
-                          <Image
-                            src={backdrop}
-                            alt={`${clip.brand} ${clip.product}`}
-                            fill
-                            sizes="(max-width: 760px) 100vw, 33vw"
-                            className={styles.clipImg}
-                          />
-                          <span className={styles.clipGrad} aria-hidden="true" />
-                          <span className={styles.clipTopPill}>
-                            {clip.sector}
-                          </span>
-                          <span className={styles.clipPlayPill}>
-                            <Play size={16} fill="currentColor" />
-                            <span>{clip.durationSec}s</span>
-                          </span>
-                          <span className={styles.clipViewsPill}>
-                            {clip.views} {es ? "vistas" : "views"}
-                          </span>
-                        </button>
-                      )}
-                    </div>
+                        ))}
+                        {!demo && (
+                          <>
+                            <span className={styles.clipGrad} aria-hidden="true" />
+                            {clip.sector && (
+                              <span className={styles.clipTopPill}>{clip.sector}</span>
+                            )}
+                            {clip.isFeatured && (
+                              <span className={styles.clipPlayPill}>
+                                {es ? "Destacado" : "Featured"}
+                              </span>
+                            )}
+                            {clip.verification && (
+                              <span className={styles.clipViewsPill}>
+                                {clip.verification === "verified"
+                                  ? es ? "Verificado" : "Verified"
+                                  : es ? "Declarado" : "Declared"}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
 
-                    <div className={styles.clipCaption}>
-                      <strong>
-                        {clip.brand} · {clip.product}
-                      </strong>
-                      <span>{clip.format}</span>
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </AnimatePresence>
-          </div>
+                      <div className={styles.clipCaption}>
+                        <strong>
+                          {clip.brand} · {clip.product}
+                        </strong>
+                        <span>
+                          {clip.format}
+                          {clip.language ? ` · ${clip.language.toUpperCase()}` : ""}
+                        </span>
+                        {!demo && clip.sourceUrl && (
+                          <a
+                            href={clip.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={styles.clipLink}
+                          >
+                            {es ? "Ver video" : "Watch video"}
+                            <ArrowUpRight size={12} aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                    </motion.article>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          )}
         </section>
 
-        {/* Starting Rates & Packages Section */}
-        <section className={styles.section} aria-label="Creator rates">
-          <div className={styles.sectionHead}>
-            <div>
-              <span className={styles.overline}>
-                {es ? "Paquetes disponibles" : "Available packages"}
-              </span>
-              <h2>{es ? "Tarifas base" : "Starting rates"}</h2>
+        {/* Rates are shown only when the profile has real stored prices. */}
+        {(creator.ugcRateUsd !== undefined || creator.canvasBaseUsd !== undefined) && (
+          <section className={styles.section} aria-label="Creator rates">
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.overline}>
+                  {es ? "Paquetes disponibles" : "Available packages"}
+                </span>
+                <h2>{es ? "Tarifas base" : "Starting rates"}</h2>
+              </div>
+
+              <SegmentedControl
+                label={es ? "Moneda" : "Currency"}
+                variant="studio"
+                size="sm"
+                value={currency}
+                onChange={setCurrency}
+                options={[
+                  { value: "USD" as const, label: "USD" },
+                  { value: "MXN" as const, label: "MXN" },
+                  { value: "EUR" as const, label: "EUR" },
+                ]}
+              />
             </div>
 
-            <SegmentedControl
-              label={es ? "Moneda" : "Currency"}
-              variant="studio"
-              size="sm"
-              value={currency}
-              onChange={setCurrency}
-              options={[
-                { value: "USD" as const, label: "USD" },
-                { value: "MXN" as const, label: "MXN" },
-                { value: "EUR" as const, label: "EUR" },
-              ]}
-            />
-          </div>
+            <div className={styles.pricingGrid}>
+              {creator.ugcRateUsd !== undefined && (
+                <article className={styles.priceCard}>
+                  <span className={styles.overline}>
+                    {es ? "UGC clásico · por video" : "Classic UGC · per video"}
+                  </span>
+                  <div className={styles.priceRow}>
+                    <strong className={styles.priceBig}>
+                      <AnimatedNumber
+                        value={creator.ugcRateUsd}
+                        format={fmtRate}
+                        duration={300}
+                      />
+                    </strong>
+                    <span className={styles.priceCurrency}>{currency}</span>
+                  </div>
+                  <ul className={styles.priceList}>
+                    <li>
+                      <Check size={14} strokeWidth={2.6} />
+                      <span>
+                        {es
+                          ? "Video vertical HD (15 a 60 s) adaptado a tu brief"
+                          : "Vertical HD video (15 to 60s) tailored to your brief"}
+                      </span>
+                    </li>
+                    <li>
+                      <Check size={14} strokeWidth={2.6} />
+                      <span>
+                        {es
+                          ? "1 ronda de ajustes incluida con notas por segundo"
+                          : "1 revision round included with timestamped notes"}
+                      </span>
+                    </li>
+                    <li>
+                      <Check size={14} strokeWidth={2.6} />
+                      <span>
+                        {es
+                          ? "Derechos de uso orgánico por 12 meses"
+                          : "12-month organic usage rights included"}
+                      </span>
+                    </li>
+                  </ul>
+                </article>
+              )}
 
-          <div className={styles.pricingGrid}>
-            <article className={styles.priceCard}>
-              <span className={styles.overline}>
-                {es ? "UGC clásico · por video" : "Classic UGC · per video"}
-              </span>
-              <div className={styles.priceRow}>
-                <strong className={styles.priceBig}>
-                  <AnimatedNumber
-                    value={creator.ugcRateUsd}
-                    format={fmtRate}
-                    duration={300}
-                  />
-                </strong>
-                <span className={styles.priceCurrency}>{currency}</span>
-              </div>
-              <ul className={styles.priceList}>
-                <li>
-                  <Check size={14} strokeWidth={2.6} />
-                  <span>
-                    {es
-                      ? "Video vertical HD (15 a 60 s) adaptado a tu brief"
-                      : "Vertical HD video (15 to 60s) tailored to your brief"}
-                  </span>
-                </li>
-                <li>
-                  <Check size={14} strokeWidth={2.6} />
-                  <span>
-                    {es
-                      ? "1 ronda de ajustes incluida con notas por segundo"
-                      : "1 revision round included with timestamped notes"}
-                  </span>
-                </li>
-                <li>
-                  <Check size={14} strokeWidth={2.6} />
-                  <span>
-                    {es
-                      ? "Derechos de uso orgánico por 12 meses"
-                      : "12-month organic usage rights included"}
-                  </span>
-                </li>
-              </ul>
-            </article>
-
-            <article className={`${styles.priceCard} ${styles.priceCardFeatured}`}>
-              <div className={styles.priceHeadLine}>
-                <span className={styles.overline}>
-                  {es
-                    ? "Retainer Canvas · 30 videos / mes"
-                    : "Canvas Retainer · 30 videos / mo"}
-                </span>
-                <span className={styles.bonusPill}>
-                  +${spec.canvasCpmUsd}/1k {es ? "vistas" : "views"}
-                </span>
-              </div>
-              <div className={styles.priceRow}>
-                <strong className={styles.priceBig}>
-                  <AnimatedNumber
-                    value={creator.canvasBaseUsd}
-                    format={fmtRate}
-                    duration={300}
-                  />
-                </strong>
-                <span className={styles.priceCurrency}>
-                  {currency} / {es ? "mes" : "mo"}
-                </span>
-              </div>
-              <ul className={styles.priceList}>
-                <li>
-                  <Check size={14} strokeWidth={2.6} />
-                  <span>
-                    {es
-                      ? "Publicado de forma orgánica en las redes de la creadora"
-                      : "Posted natively across the creator's connected channels"}
-                  </span>
-                </li>
-                <li>
-                  <Check size={14} strokeWidth={2.6} />
-                  <span>
-                    {es
-                      ? "Conteo automático de vistas verificadas para bonos"
-                      : "Automated verified view tracking for performance bonuses"}
-                  </span>
-                </li>
-                <li>
-                  <Check size={14} strokeWidth={2.6} />
-                  <span>
-                    {es
-                      ? "Calendario semanal y pagos protegidos vía Onset"
-                      : "Weekly cadence and protected payouts via Onset"}
-                  </span>
-                </li>
-              </ul>
-            </article>
-          </div>
-        </section>
+              {creator.canvasBaseUsd !== undefined && (
+                <article className={`${styles.priceCard} ${styles.priceCardFeatured}`}>
+                  <div className={styles.priceHeadLine}>
+                    <span className={styles.overline}>
+                      {es
+                        ? "Retainer Canvas · 30 videos / mes"
+                        : "Canvas Retainer · 30 videos / mo"}
+                    </span>
+                    <span className={styles.bonusPill}>
+                      +${spec.canvasCpmUsd}/1k {es ? "vistas" : "views"}
+                    </span>
+                  </div>
+                  <div className={styles.priceRow}>
+                    <strong className={styles.priceBig}>
+                      <AnimatedNumber
+                        value={creator.canvasBaseUsd}
+                        format={fmtRate}
+                        duration={300}
+                      />
+                    </strong>
+                    <span className={styles.priceCurrency}>
+                      {currency} / {es ? "mes" : "mo"}
+                    </span>
+                  </div>
+                  <ul className={styles.priceList}>
+                    <li>
+                      <Check size={14} strokeWidth={2.6} />
+                      <span>
+                        {es
+                          ? "Publicado de forma orgánica en las redes de la creadora"
+                          : "Posted natively across the creator's connected channels"}
+                      </span>
+                    </li>
+                    <li>
+                      <Check size={14} strokeWidth={2.6} />
+                      <span>
+                        {es
+                          ? "Conteo automático de vistas verificadas para bonos"
+                          : "Automated verified view tracking for performance bonuses"}
+                      </span>
+                    </li>
+                    <li>
+                      <Check size={14} strokeWidth={2.6} />
+                      <span>
+                        {es
+                          ? "Calendario semanal y pagos protegidos vía Onset"
+                          : "Weekly cadence and protected payouts via Onset"}
+                      </span>
+                    </li>
+                  </ul>
+                </article>
+              )}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Smooth Animated Quick Invite Modal */}

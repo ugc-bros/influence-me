@@ -215,11 +215,13 @@ The server talks to Stripe with these values. Set them only on the server.
 | Setting | Purpose |
 | --- | --- |
 | `STRIPE_SECRET_KEY` | The key of the platform's account, with [Connect](https://dashboard.stripe.com/connect) on. Use a test key outside production. |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe`, for events of your account: `charge.succeeded`, `charge.failed`, `refund.updated` and `refund.failed`. |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe`, for events of your account: `charge.succeeded`, `charge.failed`, `refund.updated`, `refund.failed`, `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. |
 | `STRIPE_CONNECT_WEBHOOK_SECRET` | Signing secret of the endpoint `/api/v1/webhooks/stripe/connect`, for events of connected accounts: `account.updated`. |
-| `ONSET_APP_ORIGIN` | Public origin of the app, such as `https://example.com`, where Stripe sends a Creator back. Without it, the origin of the request. |
+| `ONSET_APP_ORIGIN` | Public origin of the app, such as `https://example.com`, where Stripe sends a Creator or a Brand back. Without it, the origin of the request. |
 
-`pnpm dev:video` replaces them and points the app at a stand-in for Stripe that `tests/api/payout-account.test.mjs` starts, so the tests never reach a real account. To try a Stripe test account, put the key in `.env`, which Git ignores, and use `aws amplifygen3 local run`.
+In the Dashboard, set Billing > Revenue recovery > [Retries](https://docs.stripe.com/billing/revenue-recovery/smart-retries) to cancel the subscription when every retry fails: until then an unpaid Subscription stays `past_due`. The app creates one product per Plan, `onset_basic`, `onset_growth` and `onset_scale`, the first time someone subscribes to it.
+
+`pnpm dev:video` replaces them and points the app at a stand-in for Stripe that `tests/fixtures/stripe.mjs` starts, so the tests never reach a real account. To try a Stripe test account, put the key in `.env`, which Git ignores, and use `aws amplifygen3 local run`.
 
 ### Sign-in
 

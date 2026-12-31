@@ -59,19 +59,46 @@ Whoever has already paid keeps their version until they renew.
 | `status` | `text` | `trialing`, `active`, `paused`, `past_due`, `ended`. See below. |
 | `current_term_starts_on` | `date` | |
 | `paid_through` | `date` | No contract can end after this date. |
-| `stripe_subscription_id` | `text?` | Unique. |
+| `stripe_subscription_id` | `text?` | Unique. It changes each time the Subscription is resumed. |
+| `cancel_at_period_end` | `boolean` | The Brand asked not to renew. It stays current until `paid_through` and then becomes `ended`. |
+| `payment_failed_at` | `timestamptz?` | When the charge that is still unpaid failed. Null when nothing is owed. |
+| `synced_at` | `timestamptz` | When this copy was read from Stripe. An older read never replaces it. |
 
 Values of `status`:
 
 | State | Meaning |
 | --- | --- |
-| `trialing` | A free trial of 1 month. During the trial, Contracts last at most 1 month. The Brand can skip it and pay its first Subscription charge. |
+| `trialing` | A free trial of 1 month, only in the first Subscription of a Brand and for any term. It needs a saved card, which is charged when the trial ends. During the trial, Contracts last at most 1 month. The Brand can skip it when subscribing and pay its first Subscription charge. |
 | `active` | Paid and current. |
-| `paused` | Monthly only, and only if the Brand has no active Contracts. The Brand cannot publish Campaigns. |
+| `paused` | Monthly only, and only if the Brand has no `active` or `paused` Contracts. The Brand cannot publish Campaigns. The days left of the month are lost, and resuming charges a new month. |
 | `past_due` | The Subscription charge failed and 24 hours went by without a fix. The Brand cannot publish Campaigns or sign new Contracts until it pays. Its active Contracts are not touched. |
 | `ended` | It ended and was not renewed. The Brand cannot publish Campaigns. |
 
-A month without a charge. If a Creator fails and there is no Replacement within 72 hours, that month of the Subscription is not charged. It is recorded by moving `paid_through` one month forward, without creating a Subscription charge.
+How it follows Stripe:
+
+- **Stripe Billing renews and charges it**, for the same term. The webhooks only say which subscription to read again, so repeated or late events change nothing.
+- **`paid_through` only moves with a paid invoice**, never with a pending one, and never goes back.
+- **The 24 hours before `past_due`** count from `payment_failed_at`. Nothing runs on a schedule: `mark_overdue_subscriptions()` runs before the status is read or used to publish, invite or sign. Saving another card tries the unpaid invoice again.
+- **A pause ends the subscription in Stripe**, and resuming creates another for the same row.
+- **VAT.** The MXN price includes 16%. The USD price is charged as published, with a VAT of 0.
+- Not implemented: moving a Subscription to a newer version of its Plan when it renews. Stripe keeps charging the price it was bought at.
+
+### `subscription_attempts`
+
+Internal. An attempt to subscribe or resume that Stripe has not answered yet, one per Brand. Its `id` is the idempotency key in Stripe, so two calls at once, or another call after a failure, charge once. It is deleted when Stripe creates the subscription or refuses it.
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `brand_id` | `uuid` | Primary key. → `brands` |
+| `id` | `uuid` | Unique. |
+| `subscription_id` | `uuid` | The `id` that the new Subscription will have, or the one of the Subscription being resumed. No foreign key: a new one does not exist yet. |
+| `plan_version_id` | `uuid` | → `plan_versions` |
+| `term_months`, `currency`, `amount_cents` | | What will be charged. |
+| `trial_ends_at` | `timestamptz?` | Null if it is charged now. |
+
+### A month without a charge
+
+If a Creator fails and there is no Replacement within 72 hours, that month of the Subscription is not charged. It is recorded by moving `paid_through` one month forward, without creating a Subscription charge.
 
 ### `subscription_charges` 🔒
 
@@ -85,7 +112,7 @@ The Subscription charge is an Obligation, so its `id` is also a foreign key to `
 | `tax_cents` | `bigint` | VAT included in the total. |
 | `currency` | `text` | |
 | `covers_from`, `covers_to` | `date` | |
-| `stripe_invoice_id` | `text` | Unique. |
+| `stripe_invoice_id` | `text` | Unique. Only paid invoices are stored. |
 
 ## Rate card
 

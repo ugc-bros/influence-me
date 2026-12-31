@@ -15,6 +15,7 @@ import {
   Clapperboard,
   FileText,
   LayoutDashboard,
+  LogOut,
   Megaphone,
   Menu,
   MessageSquareText,
@@ -31,6 +32,7 @@ import {
 } from "lucide-react";
 import { OnsetMark } from "@/components/ui";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { getAmplifyBrowserClient } from "@/lib/amplify-client";
 import { meQuery } from "@/lib/api-client";
 import { useLocale } from "@/lib/i18n";
 import { DEMO_CAMPAIGNS, reviewQueue } from "@/lib/brand-demo";
@@ -229,6 +231,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const es = locale === "es";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -268,7 +271,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const userId = account.kind === "signed-in" ? account.id : "";
   const isAdmin = useQuery({ ...meQuery(userId), enabled: userId !== "" }).data?.data?.is_admin;
   // The sample campaigns are only for the demo. A real account gets its own from the API.
-  const demo = account.kind === "demo" || account.kind === "signed-out";
+  const demo = !signingOut && (account.kind === "demo" || account.kind === "signed-out");
   const inBrand = !pathname.startsWith("/app/creator");
   const { brand } = useBrands(inBrand ? account : NO_ACCOUNT);
   const { creator } = useCreator(inBrand ? NO_ACCOUNT : account);
@@ -333,10 +336,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push(next === "creator" ? "/app/creator" : "/app/brand");
   }
 
+  async function handleSignOut() {
+    setSigningOut(true);
+    const result = await getAmplifyBrowserClient()?.auth.signOut().catch(() => null);
+    const failed = es ? "No se pudo cerrar la sesión. Inténtalo de nuevo." : "Could not sign out. Please try again.";
+    // The SDK forgets the session even when the server refuses. A full load reads the real one
+    // again, so /login offers the retry, and it drops the cached data of this account.
+    window.location.assign(result && !result.error ? "/login" : `/login?error=${encodeURIComponent(failed)}`);
+  }
+
   function handleSelectCreatorProfile(id: string) {
     saveWorkspaceProfile({ activeCreatorProfileId: id });
     setProfileMenuOpen(false);
   }
+
+  const identity = (
+    <>
+      <span className={styles.profileAvatar} aria-hidden="true">
+        {initials(workspaceName)}
+      </span>
+      <div className={styles.profileSwitchMeta}>
+        <strong>{workspaceName}</strong>
+        <span>
+          {isCreator ? creator && `@${creator.username}` : es ? "Brand Hub · Activo" : "Brand Hub · Active"}
+        </span>
+      </div>
+    </>
+  );
 
   return (
     <div className={`${styles.appShell} ${styles.appShellCreator}`}>
@@ -382,18 +408,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Identity card of a brand or of a real creator, who has one profile */}
         {(!isCreator || !demo) && (
-          <div className={styles.profileSwitchWrap}>
-            <div className={styles.profileSwitchBtn} style={{ cursor: "default" }}>
-              <span className={styles.profileAvatar} aria-hidden="true">
-                {initials(workspaceName)}
-              </span>
-              <div className={styles.profileSwitchMeta}>
-                <strong>{workspaceName}</strong>
-                <span>
-                  {isCreator ? creator && `@${creator.username}` : es ? "Brand Hub · Activo" : "Brand Hub · Active"}
-                </span>
-              </div>
-            </div>
+          <div ref={profileMenuRef} className={styles.profileSwitchWrap}>
+            {account.kind === "signed-in" || signingOut ? (
+              <>
+                <button
+                  type="button"
+                  className={styles.profileSwitchBtn}
+                  aria-label={[es ? "Cuenta" : "Account", workspaceName].filter(Boolean).join(" · ")}
+                  aria-controls="account-menu"
+                  aria-expanded={profileMenuOpen}
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                >
+                  {identity}
+                  <ChevronsUpDown size={15} className={styles.profileChevron} aria-hidden="true" />
+                </button>
+                <div
+                  id="account-menu"
+                  className={styles.profileMenu}
+                  hidden={!profileMenuOpen}
+                  inert={!profileMenuOpen}
+                >
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={handleSignOut}
+                    className={`${styles.profileOption} text-[0.82rem] font-medium`}
+                  >
+                    <span className={styles.profileOptionLeft}>
+                      <LogOut size={15} aria-hidden="true" />
+                      {signingOut
+                        ? es ? "Cerrando sesión..." : "Signing out..."
+                        : es ? "Cerrar sesión" : "Sign out"}
+                    </span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className={styles.profileSwitchBtn} style={{ cursor: "default" }}>{identity}</div>
+            )}
           </div>
         )}
 
